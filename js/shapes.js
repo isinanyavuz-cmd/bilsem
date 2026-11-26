@@ -59,14 +59,17 @@
   function one(f) {
     const sh = SHAPES[f.shape], col = f.color === 'ink' ? { fill: INK } : COLORS[f.color];
     const size = f.size || 1;
-    let body;
+    // yumuşak gölge: şeklin hafif kaydırılmış koyu kopyası
+    let body = '<g transform="translate(2.5 4)" fill="' + INK + '" fill-opacity="0.16" stroke="' + INK + '" stroke-opacity="0.16" stroke-width="5">' + sh.d + '</g>';
     if (f.fill === 'empty') {
       // içi boş: koyu çizgiyle çevrili renkli halka; sarı gibi açık renkler de seçilir
-      body = '<g fill="#fff" stroke="' + INK + '" stroke-width="13">' + sh.d + '</g><g fill="none" stroke="' + col.fill + '" stroke-width="7">' + sh.d + '</g>';
+      body += '<g fill="#fff" stroke="' + INK + '" stroke-width="13">' + sh.d + '</g><g fill="none" stroke="' + col.fill + '" stroke-width="7">' + sh.d + '</g>';
     } else if (f.fill === 'stripe') {
-      body = '<g fill="url(#bz-st-' + f.color + ')" stroke="' + INK + '" stroke-width="4">' + sh.d + '</g>';
+      body += '<g fill="url(#bz-st-' + f.color + ')" stroke="' + INK + '" stroke-width="4.5">' + sh.d + '</g>';
     } else {
-      body = '<g fill="' + col.fill + '" stroke="' + INK + '" stroke-width="4">' + sh.d + '</g>';
+      // dolu: yukarıdan aşağı açıktan koyuya geçiş, üstte parlama
+      body += '<g fill="url(#bz-gr-' + f.color + ')" stroke="' + INK + '" stroke-width="4.5">' + sh.d + '</g>' +
+        '<g clip-path="url(#bz-cp-' + f.shape + ')"><ellipse cx="-13" cy="-20" rx="17" ry="9" transform="rotate(-28 -13 -20)" fill="#fff" fill-opacity="0.5"/></g>';
     }
     const t = [];
     if (f.rot) t.push('rotate(' + f.rot + ')');
@@ -273,10 +276,25 @@
   }
 
   /* Çizgili dolgu desenleri; sayfada bir kez bulunmalı. */
+  /* Rengi beyaza (t>0) ya da koyuya (t<0) doğru karıştırır. */
+  function mix(hex, t) {
+    const n = parseInt(hex.slice(1), 16), to = t > 0 ? 255 : 20, k = Math.abs(t);
+    return '#' + [16, 8, 0].map((s) => {
+      const v = Math.round(((n >> s) & 255) * (1 - k) + to * k);
+      return v.toString(16).padStart(2, '0');
+    }).join('');
+  }
   function defs() {
+    const grads = COLOR_IDS.concat('ink').map((id) => {
+      const c = id === 'ink' ? INK : COLORS[id].fill;
+      return '<linearGradient id="bz-gr-' + id + '" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0" stop-color="' + mix(c, id === 'ink' ? 0.18 : 0.32) + '"/><stop offset="0.55" stop-color="' + c + '"/>' +
+        '<stop offset="1" stop-color="' + mix(c, -0.16) + '"/></linearGradient>';
+    }).join('');
+    const clips = Object.keys(SHAPES).map((id) => '<clipPath id="bz-cp-' + id + '">' + SHAPES[id].d + '</clipPath>').join('');
     return '<svg class="bz-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>' + COLOR_IDS.map((id) =>
       '<pattern id="bz-st-' + id + '" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
-      '<rect width="12" height="12" fill="#fff"/><rect width="6" height="12" fill="' + COLORS[id].fill + '"/></pattern>').join('') + '</defs></svg>';
+      '<rect width="12" height="12" fill="#fff"/><rect width="6" height="12" fill="' + COLORS[id].fill + '"/></pattern>').join('') + grads + clips + '</defs></svg>';
   }
 
   Bilsem.Shapes = {
