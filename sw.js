@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const CACHE = 'bilsem-v1';
+const CACHE = 'bilsem-v2';
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const SCOPE = new URL(self.registration.scope);
 
@@ -42,6 +42,8 @@ self.addEventListener('install', (e) => {
       await cache.put(indexUrl, res);
       const files = Array.from(html.matchAll(/(?:href|src)="((?:css|js)\/[^"]+)"/g)).map((m) => new URL(m[1], SCOPE).href);
       files.push(new URL('js/vendor/firebase.js', SCOPE).href);
+      /* ana ekran simgesi ve manifest: internetsiz açılışta da görünsün */
+      for (const m of html.matchAll(/href="((?:assets\/icon\/[^"]+)|manifest\.webmanifest|favicon\.ico)"/g)) files.push(new URL(m[1], SCOPE).href);
       await Promise.all(files.map(async (f) => {
         try { const r = await fetch(f); if (r.ok) await put(cache, new Request(f), r); } catch (err) { /* sonra yeniden denenir */ }
       }));
