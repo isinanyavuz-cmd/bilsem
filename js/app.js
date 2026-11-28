@@ -158,17 +158,8 @@
 
   /* ---------- oturum kurma ---------- */
   function makeItems(specs) {
-    const seen = new Set(), items = [];
-    specs.forEach((sp) => {
-      let q = null;
-      for (let t = 0; t < 6; t++) {
-        try { q = B.generate(sp.type, sp.level, rng); } catch (e) { q = null; continue; }
-        const sig = q.prompt + q.stem + (q.memo ? q.memo.html : '') + q.options.map((o) => o.key).sort().join();
-        if (!seen.has(sig)) { seen.add(sig); break; }
-      }
-      if (q) items.push({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '' });
-    });
-    return items;
+    // tekrar engeli ve benzer soruları aralama core.js'de (B.makeRound); testler de aynı yolu kullanır
+    return B.makeRound(specs, rng).map((q) => ({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '' }));
   }
   function begin(s) {
     stopTimers();
@@ -179,7 +170,7 @@
   }
   function startPractice(id, level) {
     const n = Store.data.settings.len;
-    begin({ mode: 'practice', cat: id, level: level, items: makeItems(Array.from({ length: n }, () => ({ type: id, level: level }))) });
+    begin({ mode: 'practice', cat: id, level: level, items: makeItems(B.practiceSpecs(id, level, n)) });   // son sorular bir üst kademeden
   }
   function startDaily(level) {
     const plan = rng.shuffle(Store.dailyPlan(rng, 10));

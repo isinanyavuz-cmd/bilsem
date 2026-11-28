@@ -28,7 +28,8 @@
   }
 
   function buildPattern(rng, level) {
-    const kinds = level === 1 ? ['tile'] : level === 2 ? ['tile', 'tile', 'tile3'] : level === 3 ? ['diag', 'mirror'] : ['rot', 'mirror8', 'rot8'];
+    // 1. kademede yalnız 2x2 kalıp vardı: iki renkle 7 farklı desen, turda tekrar kaçınılmazdı
+    const kinds = level === 1 ? ['tile', 'tile', 'tile3'] : level === 2 ? ['tile', 'tile', 'tile3'] : level === 3 ? ['diag', 'mirror'] : ['rot', 'mirror8', 'rot8'];
     const kind = rng.pick(kinds), k = level === 1 ? 2 : 3, pal = rng.sample(PAL, k);
     let N = 6, g, hole = 2, p = 0, dir = 1, free = true, quad = 0;
     if (kind === 'tile' || kind === 'tile3') {
@@ -95,6 +96,9 @@
     const ds = Q.spread(rng, patch, recolor, G.key, { pool: level >= 3 ? tfs : [] }).concat(rng.shuffle(tfs), rng.shuffle(single)).map(mk);
     const q = { prompt: 'Desendeki boş yere hangi parça gelmeli?', stem: stem };
     q.meta = { kind: P.kind, g: P.g, pal: P.pal, N: P.N, hole: h, r0: P.r0, c0: P.c0, p: P.p, dir: P.dir, patch: patch };
+    // aynı desen, renkleri değişse de aynı soru sayılır: renkler ilk görülme sırasına göre yeniden adlandırılır
+    const ren = new Map();
+    q.sim = P.kind + ':' + P.g.map((row) => row.map((v) => { if (!ren.has(v)) ren.set(v, ren.size); return ren.get(v); }).join('')).join('/');
     q.explain = PATTERN_WHY[P.kind];
     return Q.finish(rng, q, mk(patch), ds);
   };
@@ -186,24 +190,26 @@
 
   B.GEN.roll = function (rng, level) {
     const cols = rng.shuffle(PAL), f0 = { T: cols[0], B: cols[1], E: cols[2], W: cols[3], S: cols[4], N: cols[5] };
-    const steps = level === 1 ? (rng.chance(0.4) ? 0 : 1) : level === 2 ? 1 : level === 3 ? 2 : 3;
+    const steps = level === 1 ? (rng.chance(0.4) ? 0 : 1) : level === 2 ? (rng.chance(0.6) ? 1 : 2) : level === 3 ? 2 : 3;
     let dirs, f, target;
     for (let t = 0; ; t++) {
       if (t > 300) throw new Error('devirme üretilemedi');
       dirs = Array.from({ length: steps }, () => rng.pick(['E', 'S']));
       f = f0;
       dirs.forEach((d) => { f = roll(f, d); });
-      target = steps === 0 ? 'B' : level === 1 ? 'T' : rng.pick(['T', 'T', 'E', 'S']);
+      // 1. kademe: alt yüz ya da bir yan yüzün karşısı (gösterge tablosundan okunur) veya tek devrilmede üst, alt ya da devrilen yan yüz
+      target = steps === 0 ? rng.pick(['B', 'W', 'N']) : level === 1 ? rng.pick(['T', dirs[0], 'B']) : level === 2 && steps === 2 ? 'T' : rng.pick(['T', 'T', 'E', 'S', 'B']);
       if (steps && f[target] === f0[target]) continue;       // hiç değişmeyen yüzü sormayalım
       break;
     }
     const q = { stem: cubeSvg(f0) };
     const order = dirs.map((d) => DIR_WORD[d]);
     const seq = order.map((w, i) => (i ? 'sonra ' : steps > 1 ? 'önce ' : '') + w).join(', ');
-    q.prompt = steps === 0 ? 'Bu küpün altında, yere değen yüz hangi renk?'
+    q.prompt = steps === 0 ? (target === 'B' ? 'Bu küpün altında, yere değen yüz hangi renk?' : 'Bu küpün ' + (target === 'W' ? 'sağ' : 'sol') + ' yüzünün tam karşısındaki yüz hangi renk?')
       : 'Küp ' + seq + ' devriliyor. Her devrilmede küp o taraftaki yüzünün üstüne yatıyor. Sonunda ' + FACE_WORD[target] + ' hangi renk olur?';
     let trace = 'Başta üst ' + nameOf(f0.T) + ', sağ ' + nameOf(f0.E) + ', sol ' + nameOf(f0.S) + '; görünmeyen alt yüz ' + nameOf(f0.B) + '. ';
-    if (steps === 0) trace += 'Alt yüz üst yüzün tam karşısındadır; üst ' + nameOf(f0.T) + ' olduğu için alt ' + nameOf(f0.B) + '.';
+    if (steps === 0) trace += target === 'B' ? 'Alt yüz üst yüzün tam karşısındadır; üst ' + nameOf(f0.T) + ' olduğu için alt ' + nameOf(f0.B) + '.'
+      : 'Karşılıklı yüzler tablosuna bak: ' + (target === 'W' ? 'sağ yüz ' + nameOf(f0.E) : 'sol yüz ' + nameOf(f0.S)) + ', karşısındaki yüz ' + nameOf(f0[target]) + '.';
     else {
       let cur = f0;
       dirs.forEach((d) => { cur = roll(cur, d); trace += DIR_WORD[d][0].toUpperCase() + DIR_WORD[d].slice(1) + ' devrilince üst ' + nameOf(cur.T) + ', sağ ' + nameOf(cur.E) + ', sol ' + nameOf(cur.S) + ' olur. '; });
@@ -211,6 +217,7 @@
     }
     q.explain = trace;
     q.meta = { start: f0, dirs: dirs, target: target, answer: f[target] };
+    q.sim = dirs.join('') + '>' + target;          // renkler değişse de aynı devirme ve aynı soru "aynı soru" sayılır
     const correct = f[target], others = PAL.filter((c) => c !== correct);
     return Q.finish(rng, q, colorOpt(correct), rng.shuffle(others).map(colorOpt));
   };
@@ -241,7 +248,7 @@
   }
 
   B.GEN.view = function (rng, level) {
-    const dims = [null, [2, 2], rng.pick([[3, 2], [2, 3]]), [3, 3], rng.pick([[4, 3], [3, 4]])][level], maxH = [0, 3, 3, 3, 4][level];
+    const dims = [null, rng.pick([[2, 2], [3, 2], [2, 3]]), rng.pick([[3, 2], [2, 3]]), [3, 3], rng.pick([[4, 3], [3, 4]])][level], maxH = [0, 3, 3, 3, 4][level];
     // 1. kademede de iki yön ve üç kat: 2 kat ve hep soldan bakınca doğru cevap her soruda aynı çıkıyordu
     const side = rng.pick(['L', 'R']), tone = rng.pick(S.CUBE_TONES);
     let h, vL, vR;
@@ -387,11 +394,13 @@
       const target = S.isoCube({ T: 'paper', S: 'paper', E: 'paper' }, 34);
       q.stem = S.svg(target.w, target.h, target.inner, { maxW: 84 });
       q.meta = { good: good };
+      q.sim = freeKey(good);                       // 11 küp açılımı var: aynı açılım turda tekrar etmesin
       q.explain = 'Küpün 6 yüzü var. Doğru açılımı katlayınca 6 kare tam 6 farklı yüz yapar. ' +
         (level === 1 ? 'Diğerlerinde kareler katlanınca üst üste biner (yan yana 4 karelik blok ya da çok uzun sıra küp yapmaz).' : 'Diğerlerinde en az iki kare katlanınca üst üste biner, bir yüz de boş kalır.');
       Q.finish(rng, q, netOpt(good), cand.map(netOpt));
       const byKey = new Map(cand.map((c) => [netOpt(c).key, c]));
       q.meta.bad = q.options.filter((_, i) => i !== q.answer).map((o) => byKey.get(o.key));
+      q.key = q.options.map((o) => o.key).sort().join();   // gövde hep aynı küp: soruyu şıklar belirler
       return q;
     }
     if (level === 3) {
@@ -400,6 +409,7 @@
       const q = { prompt: 'Bu açılım katlanıp küp yapılınca ' + nameOf(cols[a]) + ' yüzün tam karşısındaki yüz hangi renk olur?' };
       q.stem = S.svg(300, 280, '<g transform="translate(20 10)">' + netDraw(cells, 260, { fills: cols, max: 60 }) + '</g>', { maxW: 340 });
       q.meta = { cells: cells, colors: cols, ask: a, opposite: opp };
+      q.sim = freeKey(cells);
       q.explain = 'Açılımı katlayınca ' + nameOf(cols[a]) + ' yüzün karşısına ' + nameOf(cols[opp]) + ' yüz gelir. Diğer dört renk ' + nameOf(cols[a]) + ' yüzün yanındaki yüzlerdir.';
       const others = [0, 1, 2, 3, 4, 5].filter((i) => i !== a && i !== opp);
       return Q.finish(rng, q, colorOpt(cols[opp]), rng.shuffle(others).map((i) => colorOpt(cols[i])));
@@ -420,6 +430,7 @@
     const q = { prompt: 'Bir küp açılımı için 7 kare çizilmiş ama 1 kare fazla. Hangi kareyi çıkarırsak açılım küp olur?' };
     q.stem = S.svg(300, 280, '<g transform="translate(20 10)">' + netDraw(cells, 260, { labels: label, max: 52 }) + '</g>', { maxW: 340 });
     q.meta = { cells: cells, labels: label, removable: removable.map((i) => label[i]), answer: label[ans] };
+    q.sim = freeKey(good);
     q.explain = 'Küpün 6 yüzü var, açılımda 6 kare olmalı. ' + label[ans] + ' numaralı kareyi çıkarınca kalan 6 kare katlanınca üst üste binmeden 6 farklı yüz oluşturur.';
     return Q.finish(rng, q, Q.num(label[ans]), rng.shuffle(blocked).map((i) => Q.num(label[i])));
   };

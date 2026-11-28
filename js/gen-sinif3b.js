@@ -24,13 +24,13 @@
   const arrowPath = (x0, y0, x1, y1) => S.arrow(x0, y0, x1, y1, { color: T.accent, w: T.W.line, head: 9 });
 
   B.GEN.fold = function (rng, level) {
-    const N = level === 1 || level === 3 ? 4 : 6;
+    const N = level === 1 ? 4 : 6;                           // 3. kademe 4x4'te yalnız 40 farklı soru veriyordu
     const two = level >= 3;
-    const axis = two ? 'both' : level === 1 ? 'v' : rng.pick(['v', 'h']);
+    const axis = two ? 'both' : rng.pick(['v', 'h']);
     const vf = axis === 'v' || axis === 'both', hf = axis === 'h' || axis === 'both';
     const vside = rng.pick(['L', 'R']), hside = rng.pick(['T', 'B']);          // katlanınca kâğıdın kalan yarısı
     const fr = hf ? N / 2 : N, fc = vf ? N / 2 : N, R0 = hf && hside === 'B' ? N / 2 : 0, C0 = vf && vside === 'R' ? N / 2 : 0;
-    const k = level === 1 ? 1 : level === 2 ? 2 : level === 3 ? rng.int(1, 2) : rng.int(2, 3);
+    const k = level === 1 ? rng.int(1, 2) : level === 2 ? 2 : level === 3 ? rng.int(1, 2) : rng.int(2, 3);   // 1. kademe tek delikle yalnız 16 soru vardı
     const folded = rng.sample(Array.from({ length: fr * fc }, (_, i) => [Math.floor(i / fc), i % fc]), k);
     const actual = folded.map((h) => [h[0] + R0, h[1] + C0]);
     const unfold = (cells, v, h) => {
