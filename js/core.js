@@ -188,5 +188,55 @@
     throw last;
   };
 
+  /* ---------- Tur kurma: tekrar engeli ve zorluk ilerleyişi ---------- */
+  /* Sorunun kimliği: çeldiriciler hariç (onlar her üretimde değişir, aynı soru "yeni" sanılırdı).
+     Gövdesi olmayan sorularda (Farklı Olan gibi) şıkların kendisi sorudur. */
+  const body = (q) => (q.stem || '') + (q.memo ? q.memo.html : '');
+  Bilsem.qKey = function (q) {
+    if (q.key != null) return q.type + ':' + q.key;
+    const b = body(q);
+    return q.prompt + '#' + (b ? b + '#' + q.options[q.answer].key : q.options.map((o) => o.key).sort().join());
+  };
+  /* Benzerlik anahtarı: çocuğun "bunu az önce çözdüm" diyeceği sorular aynı anahtarı taşır.
+     Üretici q.sim verirse o kullanılır (kural türü, yapı); yoksa renkleri silinmiş görsel. */
+  const decolor = (s) => s.replace(/\s(fill|stroke|stop-color|color)="[^"]*"/g, '').replace(/kup-[a-z]+/g, 'kup');
+  Bilsem.qSim = function (q) {
+    if (q.sim != null) return q.type + ':' + q.sim;
+    const b = body(q);
+    return q.prompt + '#' + decolor(b || q.options.map((o) => o.key + o.html).sort().join());
+  };
+
+  /* Alıştırma turu: ilk %70 seçilen kademede, son %30 bir üst kademede (En Zor'da hepsi En Zor).
+     Böylece 8-9-10. sorular gittikçe zorlaşır. */
+  Bilsem.RAMP = 0.3;
+  Bilsem.practiceSpecs = function (type, level, n) {
+    const hard = level < Bilsem.LEVELS.length ? Math.round(n * Bilsem.RAMP) : 0;
+    return Array.from({ length: n }, (_, i) => ({ type: type, level: i >= n - hard ? level + 1 : level }));
+  };
+
+  /* Şartnamelerden soru listesi kurar. Aynı soru (qKey) turda iki kez çıkmaz; benzer soru (qSim) mümkün
+     olduğunca hiç, olmazsa en uzun aradan sonra tekrar eder. */
+  Bilsem.makeRound = function (specs, rng, o) {
+    const tries = (o && o.tries) || 24;
+    const keys = new Set(), lastSim = new Map(), out = [];
+    specs.forEach((sp, i) => {
+      let best = null, bestGap = -1, dup = null;
+      for (let t = 0; t < tries; t++) {
+        let q;
+        try { q = Bilsem.generate(sp.type, sp.level, rng); } catch (e) { continue; }
+        if (keys.has(Bilsem.qKey(q))) { dup = dup || q; continue; }
+        const s = Bilsem.qSim(q), gap = lastSim.has(s) ? i - lastSim.get(s) : Infinity;
+        if (gap > bestGap) { best = q; bestGap = gap; }
+        if (gap === Infinity) break;
+      }
+      best = best || dup;
+      if (!best) return;
+      keys.add(Bilsem.qKey(best));
+      lastSim.set(Bilsem.qSim(best), i);
+      out.push(best);
+    });
+    return out;
+  };
+
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);

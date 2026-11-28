@@ -46,7 +46,7 @@
       for (let i = 0; i < 6; i++) { seq.push(v); v += k * (i + 1); }
       why = 'Artış her adımda büyüyor: +' + k + ', +' + 2 * k + ', +' + 3 * k + ', +' + 4 * k + '…';
     } else if (kind === 'double') {
-      const a = rng.int(1, 3);
+      const a = rng.int(1, 5);
       for (let i = 0; i < 6; i++) seq.push(a * Math.pow(2, i));
       why = 'Her sayı bir öncekinin 2 katı.';
     } else if (kind === 'inter') {
@@ -113,7 +113,7 @@
       for (let i = 0; i < 6; i++) { seq.push(v); v = 2 * v - k; }
       why = 'Her sayı bir öncekinin 2 katının ' + k + ' eksiği.';
     } else {
-      const a = rng.int(1, 3);
+      const a = rng.int(1, 4);
       for (let i = 0; i < 7; i++) seq.push((a + i) * (a + i));
       why = 'Sayılar ' + a + ' × ' + a + ', ' + (a + 1) + ' × ' + (a + 1) + ', ' + (a + 2) + ' × ' + (a + 2) + '… diye gidiyor. Artışlar ikişer büyüyor: +' +
         (2 * a + 1) + ', +' + (2 * a + 3) + ', +' + (2 * a + 5) + '…';
@@ -122,6 +122,7 @@
     const last = seq.length - 1, hole = rng.chance(0.4) ? last : rng.int(Math.min(minHole, last), last);
     q.stem = seqSvg(seq, hole);
     q.meta = { seq: seq, hole: hole, kind: kind };
+    q.sim = kind + ':' + (seq[1] - seq[0]);     // aynı kural ve aynı adım: çocuk için aynı soru
     q.explain = why + ' Boş yere ' + seq[hole] + ' gelmeli.';
     const d = Math.abs(seq[hole] - seq[hole - 1]);
     return Q.finishNum(rng, q, seq[hole], { min: 0, prefer: rng.shuffle([seq[hole - 1] + d + 1, seq[hole] - 2, seq[hole] + 2, seq[hole] + 10]).slice(0, 2) });

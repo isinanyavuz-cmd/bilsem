@@ -116,6 +116,7 @@
     q.stem = S.svg(W, H, inner, { maxW: Math.min(310, W * 1.2) });
     q.explain = why;
     q.meta = Object.assign({ total: total, kind: kind }, dims);
+    q.sim = kind + ':' + total;           // aynı çizim türü ve aynı sonuç: çocuk için aynı soru
     return Q.finishNum(rng, q, total, { min: 1, prefer: prefer });
   }
 
@@ -149,6 +150,7 @@
       prompt: 'Resimde kaç tane ' + label + ' var?',
       stem: S.svg(cols * 100 + 20, rows * 100 + 20, inner, { maxW: cols * 100 + 20 }),
       meta: { total: k, kind: 'scatter' },
+      sim: 'scatter:' + tShape,
     };
     q.explain = 'Soldan sağa, satır satır sayınca ' + k + ' tane ' + label + ' bulunur. Rengi' + (bySize ? ', biçimi ya da boyu' : ' ya da biçimi') + ' farklı olanları sayma.';
     return Q.finishNum(rng, q, k, { min: 1 });
