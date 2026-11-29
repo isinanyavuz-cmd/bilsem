@@ -50,7 +50,7 @@
   const enes = (poz) => '<img class="enes enes-' + poz + '" src="' + ENES[poz] + '" alt="">';
 
   /* Avatar seçilmemişse kil karakteri gösterilir. */
-  const AVATARS = ['🦊', '🐼', '🐯', '🦁', '🐸', '🐶', '🐱', '🐵', '🦄', '🚀', '⭐', '🌈', '⚽', '🎨', '📚', '🌟'];
+  const AVATARS = ['🦊', '🐼', '🦁', '🐸', '🐶', '🦄', '🚀', '⚽'];
   function avatarHtml() {
     const a = Store.data.profile && Store.data.profile.avatar;
     if (a && a.indexOf('data:') === 0) return '<img class="avatar-img" src="' + a + '" alt="">';
@@ -568,8 +568,42 @@
   }
 
   /* ---------- veli paneli ---------- */
+  /* ---------- seviye tespiti (Bilsem.Seviye) ---------- */
+  const CONF = { az: 'az veri, tahmini', orta: 'orta güven', iyi: 'güvenilir' };
+  const fmtLvl = (t) => String(t.toFixed(1)).replace('.', ',');
+  function lvlTag(e) {
+    if (!e) return '<span class="lvl-tag none">—</span>';
+    return '<span class="lvl-tag l' + e.level + (e.conf === 'az' ? ' soft' : '') + '" title="' + CONF[e.conf] + '">' + B.LEVEL_NAMES[e.level] + ' <small>' + fmtLvl(e.theta) + '</small></span>';
+  }
+  /* 1 ile 4.9 arasındaki seviyeyi çubukta gösterir; çizgiler kademe sınırlarıdır */
+  function lvlBar(e) {
+    const w = e ? Math.round(((e.theta - 1) / 3.9) * 100) : 0;
+    return '<span class="lvl-bar" aria-hidden="true">' + (e ? '<i style="width:' + Math.max(3, w) + '%"></i>' : '') + '</span>';
+  }
+  function levelCard(rows) {
+    const who = esc(user && user.name ? user.name : 'Çocuğun');
+    const L = Store.levels();
+    if (!L.all) {
+      return '<div class="card"><h2>Seviye tespiti</h2><p class="note">Seviye, her konuda verilen cevapların doğruluğundan ve süresinden hesaplanır. Henüz yeterli cevap yok; bir konuda en az 3 soru çözülünce burada görünür.</p></div>';
+    }
+    const areas = (B.AREAS || []).map((a) => {
+      const e = L.areas[a.id];
+      return '<div class="lvl-row" style="--area: var(--a-' + a.id + ')"><span class="lvl-name">' + a.formal + '</span>' + lvlBar(e) + (e ? lvlTag(e) : '<span class="lvl-tag none">veri yok</span>') + '</div>';
+    }).join('');
+    const est = rows.filter((r) => r.e && r.e.n >= 3);
+    const slow = est.filter((r) => r.e.speed === 'yavas' && r.e.acc != null && r.e.acc >= 0.6);
+    const rush = est.filter((r) => r.e.rush);
+    const notes = [];
+    if (rush.length) notes.push('<p class="note"><b>Acele ediyor olabilir:</b> ' + rush.map((r) => r.c.name).join(', ') + '. Son cevaplarda birkaç saniyede verilen yanlışlar var; soruyu sonuna kadar okumasını hatırlatın.</p>');
+    if (slow.length) notes.push('<p class="note"><b>Doğru ama yavaş:</b> ' + slow.map((r) => r.c.name + ' (' + r.e.sec + ' sn)').join(', ') + '. Sınavda soru başına süre sınırlı; bu konularda aynı kademede biraz daha pratik hız kazandırır.</p>');
+    return '<div class="card"><h2>' + who + ' şu an hangi seviyede?</h2>' +
+      '<div class="lvl-all"><b>' + B.LEVEL_NAMES[L.all.level] + '</b><span>genel seviye · ' + fmtLvl(L.all.theta) + ' / 4 · ' + L.all.n + ' cevaba göre, ' + CONF[L.all.conf] + '</span></div>' +
+      '<div class="lvl-rows">' + areas + '</div>' + notes.join('') +
+      '<p class="note">Nasıl hesaplanır: her konuda son 40 cevaba bakılır; hangi kademede çözüldüğü, doğru olup olmadığı ve ne kadar sürdüğü birlikte değerlendirilir. Bir kademedeki soruların yaklaşık %70\'ini doğru yapıyorsa o kademededir. Hızlı doğru cevaplar seviyeyi daha çok yükseltir; uzun süren doğrular da sayılır ama biraz daha az. Son cevaplar daha ağır basar. Az veride tahmin temkinlidir, birkaç cevapla birden değişmez. Alıştırmadaki "Sana uygun seviye" ve Günün Görevi\'ndeki "Bana uygun" seçeneği bu seviyeyi kullanır.</p></div>';
+  }
+
   function parentView() {
-    const rows = B.CATS.map((c) => ({ c: c, s: Store.cat(c.id) }));
+    const rows = B.CATS.map((c) => ({ c: c, s: Store.cat(c.id), e: Store.level(c.id) }));
     const seen = rows.reduce((a, r) => a + r.s.seen, 0), ok = rows.reduce((a, r) => a + r.s.ok, 0), ms = rows.reduce((a, r) => a + r.s.ms, 0);
     const set = Store.data.settings;
     const weak = rows.filter((r) => r.s.seen >= 5 && r.s.ok / r.s.seen < 0.7).sort((a, b) => a.s.ok / a.s.seen - b.s.ok / b.s.seen).slice(0, 3);
@@ -593,10 +627,10 @@
         (strong.length ? '<p class="note"><b>Güçlü olduğu konular:</b> ' + strong.map((r) => r.c.name).join(', ') + '.</p>' : '');
     }
 
-    const table = '<div class="table-wrap"><table><thead><tr><th>Konu</th><th class="num">Çözülen</th><th class="num">Doğru</th><th class="num">Ort. süre</th><th>Son cevaplar</th><th class="num">Yıldız</th></tr></thead><tbody>' +
+    const table = '<div class="table-wrap"><table><thead><tr><th>Konu</th><th>Seviye</th><th class="num">Çözülen</th><th class="num">Doğru</th><th class="num">Ort. süre</th><th>Son cevaplar</th><th class="num">Yıldız</th></tr></thead><tbody>' +
       rows.map((r) => {
         const s = r.s, acc = s.seen ? pct(s.ok, s.seen) : null;
-        return '<tr style="--area: var(--a-' + r.c.area + ')"><td><span class="dot"></span>' + r.c.name + '</td><td class="num">' + s.seen + '</td>' +
+        return '<tr style="--area: var(--a-' + r.c.area + ')"><td><span class="dot"></span>' + r.c.name + '</td><td>' + lvlTag(r.e) + '</td><td class="num">' + s.seen + '</td>' +
           '<td class="num">' + (acc == null ? '—' : '<span class="pill ' + (s.seen >= 5 && acc < 70 ? 'weak' : s.seen >= 5 && acc >= 90 ? 'strong' : '') + '">%' + acc + '</span>') + '</td>' +
           '<td class="num">' + (s.seen ? Math.round(s.ms / s.seen / 1000) + ' sn' : '—') + '</td>' +
           '<td><span class="dots">' + s.recent.slice(-10).map((v) => '<i class="' + (v ? '' : 'x') + '"></i>').join('') + '</span></td>' +
@@ -613,6 +647,7 @@
       '<div class="tile"><b>' + (seen ? '%' + pct(ok, seen) : '—') + '</b><span>doğru cevap oranı</span></div>' +
       '<div class="tile"><b>' + Math.round(ms / 60000) + ' dk</b><span>soru başında geçen süre</span></div>' +
       '<div class="tile"><b>' + Store.streak() + '</b><span>gün üst üste çalışma</span></div></div>' +
+      levelCard(rows) +
       '<div class="card"><h2>Son 7 gün: çözülen soru sayısı</h2>' + week + '</div>' +
       '<div class="card"><h2>Öneriler</h2>' + advice + '</div>' +
       '<div class="card"><h2>Konulara göre durum</h2>' + table + '</div>' +
@@ -711,7 +746,8 @@
         '<button type="button" class="avatar-opt' + (!a ? ' on' : '') + '" data-act="avatar-set" data-v="" aria-label="Kil karakteri" aria-pressed="' + (!a) + '">' + I.avatar + '</button>' +
         AVATARS.map((e) => '<button type="button" class="avatar-opt' + (a === e ? ' on' : '') + '" data-act="avatar-set" data-v="' + e + '" aria-label="' + e + '" aria-pressed="' + (a === e) + '">' + e + '</button>').join('') +
         '</div>' +
-        '<div class="sheet-actions"><label class="btn btn-ghost avatar-file">Fotoğraf seç<input type="file" accept="image/*" data-file="avatar" hidden></label></div>' +
+        '<div class="sheet-actions"><label class="btn btn-ghost avatar-file" for="avatar-file">' + (sheet.busy ? 'Fotoğraf hazırlanıyor…' : 'Fotoğraf seç') + '</label></div>' +
+        (sheet.err ? '<p class="pin-err" role="alert">' + esc(sheet.err) + '</p>' : '') +
         '<div class="sheet-actions"><button type="button" class="btn btn-bad" data-act="logout">Çıkış yap</button><button type="button" class="btn btn-sun" data-act="close">Tamam</button></div>';
     } else if (sheet.kind === 'unsynced') {
       body = '<div class="sheet-head"><div><h2>İnternet bağlantısı yok</h2><p>Son çalışmalar henüz hesabına gönderilemedi. Şimdi çıkış yaparsan bu cihazdaki son ilerleme kaybolur.</p></div></div>' +
@@ -974,15 +1010,30 @@
     sheet = { kind: 'pin', wrong: true }; render();
     const inp = app.querySelector('#pin'); if (inp) inp.focus();
   });
-  document.addEventListener('change', (e) => {
-    const f = e.target;
-    if (!f || f.dataset.file !== 'avatar' || !f.files || !f.files[0]) return;
-    resizeImage(f.files[0], 160).then((url) => {
+  /* Fotoğraf seçme girdisi #app'in dışında durur: tablette galeri açılınca sayfa arka plana düşer, geri gelince
+     eşitleme ekranı yeniden çizebilir. Girdi ekranla birlikte silinseydi seçilen fotoğrafın "change" olayı kaybolurdu.
+     Girdi gizli ama display:none değil (bazı tarayıcılar display:none girdinin seçicisini açmıyor). */
+  const avatarInput = document.createElement('input');
+  avatarInput.type = 'file';
+  avatarInput.accept = 'image/*';
+  avatarInput.id = 'avatar-file';
+  avatarInput.className = 'file-hidden';
+  avatarInput.tabIndex = -1;
+  avatarInput.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(avatarInput);
+  avatarInput.addEventListener('change', () => {
+    const file = avatarInput.files && avatarInput.files[0];
+    if (!file) return;
+    if (sheet && sheet.kind === 'account') { sheet.busy = true; sheet.err = ''; render(); }
+    resizeImage(file, 160).then((url) => {
       Store.data.profile = Store.data.profile || { avatar: null };
       Store.data.profile.avatar = url;
-      Store.save(); render();
-    }).catch(() => { authErr = ''; });
-    f.value = '';
+      Store.save();
+      if (sheet && sheet.kind === 'account') { sheet.busy = false; sheet.err = ''; }
+      render();
+    }).catch(() => {
+      if (sheet && sheet.kind === 'account') { sheet.busy = false; sheet.err = 'Bu fotoğraf açılamadı. Başka bir fotoğraf seç ya da fotoğrafı JPG olarak kaydedip yeniden dene.'; render(); }
+    }).then(() => { avatarInput.value = ''; });
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && sheet) { sheet = null; render(); return; }
