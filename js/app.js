@@ -50,27 +50,77 @@
   const enes = (poz) => '<img class="enes enes-' + poz + '" src="' + ENES[poz] + '" alt="">';
 
   /* Avatar seçilmemişse kil karakteri gösterilir. */
-  const AVATARS = ['🦊', '🐼', '🐯', '🦁', '🐸', '🐶', '🐱', '🐵', '🦄', '🚀', '⭐', '🌈', '⚽', '🎨', '📚', '🌟'];
+  /* Robot + 8 hazır karakter: 5 hayvan, uzay, spor, sanat (eskiden 16'ydı; benzerleri ayıklandı).
+     Daha önce seçilmiş, listede olmayan bir emoji yine gösterilir. */
+  const AVATARS = ['🦊', '🐼', '🦁', '🐶', '🦄', '🚀', '⚽', '🎨'];
   function avatarHtml() {
     const a = Store.data.profile && Store.data.profile.avatar;
     if (a && a.indexOf('data:') === 0) return '<img class="avatar-img" src="' + a + '" alt="">';
     if (a) return '<span class="avatar-emoji" aria-hidden="true">' + esc(a) + '</span>';
     return I.avatar;
   }
-  function resizeImage(file, px) {
-    return new Promise((resolve, reject) => {
+  /* Seçilen fotoğrafı ortadan kare kırpıp küçültür (JPEG data adresi).
+     Önce createImageBitmap denenir (büyük tablet/telefon fotoğraflarında daha az bellek, EXIF yönü doğru);
+     olmazsa <img> ile çözülür. Çözülemeyen biçimde (ör. bazı tarayıcılarda HEIC) hata verir. */
+  function decodeImage(file) {
+    const viaImg = () => new Promise((resolve, reject) => {
       const img = new Image(), url = URL.createObjectURL(file);
-      img.onload = () => {
-        const side = Math.min(img.width, img.height), sx = (img.width - side) / 2, sy = (img.height - side) / 2;
-        const c = document.createElement('canvas');
-        c.width = c.height = px;
-        c.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, px, px);
-        URL.revokeObjectURL(url);
-        resolve(c.toDataURL('image/jpeg', 0.8));
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Görsel okunamadı.')); };
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
       img.src = url;
     });
+    if (typeof createImageBitmap === 'function') {
+      return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file)).catch(viaImg);
+    }
+    return viaImg();
+  }
+  function resizeImage(file, px) {
+    return decodeImage(file).then((img) => {
+      const w = img.width, h = img.height;
+      if (!w || !h) throw new Error('decode');
+      const side = Math.min(w, h), sx = (w - side) / 2, sy = (h - side) / 2;
+      const c = document.createElement('canvas');
+      c.width = c.height = px;
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, px, px);   // saydam PNG'lerde siyah zemin olmasın
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, sx, sy, side, side, 0, 0, px, px);
+      if (img.close) img.close();
+      const url = c.toDataURL('image/jpeg', 0.85);
+      if (url.indexOf('data:image/jpeg') !== 0) throw new Error('encode');
+      return url;
+    });
+  }
+
+  /* Fotoğraf seçici: ekran her çizildiğinde yeniden kurulmasın diye <body> altında tek, kalıcı bir dosya girişi.
+     (Seçici açıkken bulut eşitlemesi ekranı yeniden çizerse sayfadaki giriş silinir ve seçilen fotoğraf kaybolurdu.)
+     display:none yerine ekran dışında durur; bazı tablet tarayıcıları gizli girişte seçiciyi açmıyor. */
+  let photoInput = null;
+  function pickPhoto() {
+    if (!photoInput) {
+      photoInput = document.createElement('input');
+      photoInput.type = 'file';
+      photoInput.accept = 'image/*';
+      photoInput.setAttribute('aria-hidden', 'true');
+      photoInput.tabIndex = -1;
+      photoInput.style.cssText = 'position:fixed;left:-1000px;top:0;width:1px;height:1px;opacity:0;';
+      photoInput.addEventListener('change', () => {
+        const file = photoInput.files && photoInput.files[0];
+        if (!file) return;
+        resizeImage(file, 160).then((url) => {
+          Store.data.profile = Store.data.profile || { avatar: null };
+          Store.data.profile.avatar = url;
+          Store.save();
+          if (sheet && sheet.kind === 'account') sheet.err = '';
+          render();
+        }).catch(() => {
+          if (sheet && sheet.kind === 'account') { sheet.err = 'Bu fotoğraf açılamadı. Başka bir fotoğraf seç ya da ekran görüntüsü dene.'; render(); }
+        }).then(() => { photoInput.value = ''; });
+      });
+      document.body.appendChild(photoInput);
+    }
+    photoInput.value = '';
+    photoInput.click();
   }
 
   /* kategori simgeleri: soru çizimleriyle aynı şekil kütüphanesinden; renk ve çizgi yalnızca Bilsem.Shapes'ten gelir */
@@ -710,8 +760,11 @@
         '<div class="avatar-grid">' +
         '<button type="button" class="avatar-opt' + (!a ? ' on' : '') + '" data-act="avatar-set" data-v="" aria-label="Kil karakteri" aria-pressed="' + (!a) + '">' + I.avatar + '</button>' +
         AVATARS.map((e) => '<button type="button" class="avatar-opt' + (a === e ? ' on' : '') + '" data-act="avatar-set" data-v="' + e + '" aria-label="' + e + '" aria-pressed="' + (a === e) + '">' + e + '</button>').join('') +
+        // son kutu: kendi fotoğrafı (seçildiyse fotoğraf görünür, dokununca yenisi seçilir)
+        '<button type="button" class="avatar-opt avatar-photo' + (a && a.indexOf('data:') === 0 ? ' on' : '') + '" data-act="avatar-photo" aria-label="Fotoğraf seç">' +
+        (a && a.indexOf('data:') === 0 ? '<img class="avatar-img" src="' + a + '" alt="">' : '<span aria-hidden="true">📷</span>') + '<small>Fotoğraf</small></button>' +
         '</div>' +
-        '<div class="sheet-actions"><label class="btn btn-ghost avatar-file">Fotoğraf seç<input type="file" accept="image/*" data-file="avatar" hidden></label></div>' +
+        (sheet.err ? '<p class="pin-err" role="alert">' + esc(sheet.err) + '</p>' : '') +
         '<div class="sheet-actions"><button type="button" class="btn btn-bad" data-act="logout">Çıkış yap</button><button type="button" class="btn btn-sun" data-act="close">Tamam</button></div>';
     } else if (sheet.kind === 'unsynced') {
       body = '<div class="sheet-head"><div><h2>İnternet bağlantısı yok</h2><p>Son çalışmalar henüz hesabına gönderilemedi. Şimdi çıkış yaparsan bu cihazdaki son ilerleme kaybolur.</p></div></div>' +
@@ -846,9 +899,11 @@
     'reset-ask'() { sheet = { kind: 'reset' }; render(); },
     reset() { Store.reset(); sheet = null; render(); },
     account() { sheet = { kind: 'account' }; render(); },
+    'avatar-photo'() { pickPhoto(); },
     'avatar-set'(el) {
       Store.data.profile = Store.data.profile || { avatar: null };
       Store.data.profile.avatar = el.dataset.v || null;
+      if (sheet) sheet.err = '';
       Store.save(); render();
     },
     'auth-mode'(el) { authMode = el.dataset.mode === 'up' ? 'up' : 'in'; authErr = ''; authInfo = ''; render(); },
@@ -973,16 +1028,6 @@
     if (Store.checkPin(f.querySelector('#pin').value)) { sheet = null; view = 'parent'; render(); window.scrollTo(0, 0); return; }
     sheet = { kind: 'pin', wrong: true }; render();
     const inp = app.querySelector('#pin'); if (inp) inp.focus();
-  });
-  document.addEventListener('change', (e) => {
-    const f = e.target;
-    if (!f || f.dataset.file !== 'avatar' || !f.files || !f.files[0]) return;
-    resizeImage(f.files[0], 160).then((url) => {
-      Store.data.profile = Store.data.profile || { avatar: null };
-      Store.data.profile.avatar = url;
-      Store.save(); render();
-    }).catch(() => { authErr = ''; });
-    f.value = '';
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && sheet) { sheet = null; render(); return; }
