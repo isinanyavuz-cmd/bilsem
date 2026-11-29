@@ -25,6 +25,7 @@ const auth = app ? getAuth(app) : null;
 const db = app ? getFirestore(app) : null;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const L = window.BilsemLogin;   // kullanıcı adıyla giriş (js/kullanici.js)
 
 const MSG = {
   'auth/invalid-credential': 'E-posta ya da şifre yanlış.',
@@ -43,8 +44,10 @@ const MSG = {
   'auth/operation-not-allowed': 'Bu giriş yöntemi Firebase’de açık değil.',
   'auth/unauthorized-domain': 'Bu adres Firebase’de yetkili alan adları arasında değil.',
 };
-function fail(e) {
-  const err = new Error((e && MSG[e.code]) || 'Bir sorun oldu. Tekrar dene.');
+const BAD_LOGIN = ['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/user-not-found', 'auth/wrong-password'];
+function fail(e, byName) {
+  const bad = e && BAD_LOGIN.indexOf(e.code) >= 0;
+  const err = new Error(byName && bad ? 'Kullanıcı adı ya da şifre yanlış.' : (e && MSG[e.code]) || 'Bir sorun oldu. Tekrar dene.');
   err.code = e && e.code;
   return err;
 }
@@ -106,6 +109,13 @@ window.addEventListener('online', () => { if (uid) sync(); });
 document.addEventListener('visibilitychange', () => { if (uid && document.visibilityState === 'visible') sync(); });
 
 /* ---------- giriş ---------- */
+/* Kullanıcı adıysa { name, email } döndürür, e-postaysa null. */
+function byName(raw) {
+  const name = L.username(raw);
+  if (name === null) return null;
+  if (!L.validName(name)) throw new Error('Kullanıcı adı yalnızca harf ve rakam içerebilir (en az 2 karakter).');
+  return { name: name, email: L.emailFor(name, cfg) };
+}
 function emailOf(raw) {
   const e = String(raw || '').trim().toLowerCase();
   if (!e) throw new Error('E-posta adresini yaz.');
@@ -131,21 +141,56 @@ window.BilsemAuth = {
   configured: !!auth,
   async signIn(email, password) {
     need();
-    const e = emailOf(email);
-    try { await signInWithEmailAndPassword(auth, e, password); } catch (err) { throw fail(err); }
+    const u = byName(email);
+    if (!u) {
+      const e = emailOf(email);
+      try { await signInWithEmailAndPassword(auth, e, password); } catch (err) { throw fail(err); }
+      return;
+    }
+    const pw = L.passwordFor(password);
+    try {
+      await signInWithEmailAndPassword(auth, u.email, pw);
+    } catch (err) {
+      // Listedeki çocuk hesabı henüz yoksa ilk girişte açılır. Hesap zaten varsa şifre yanlıştır.
+      const shown = L.autoCreate(u.name);
+      if (!shown || BAD_LOGIN.indexOf(err && err.code) < 0 || String(password || '').length < L.MIN_PW) throw fail(err, true);
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, u.email, pw);
+        await updateProfile(cred.user, { displayName: shown });
+        await cred.user.reload();
+        emitUser(auth.currentUser);    // ilk olay ad yazılmadan gelmiş olabilir
+      } catch (err2) { throw fail(err2.code === 'auth/email-already-in-use' ? err : err2, true); }
+    }
   },
+  /* Hesap aç: kullanıcı adı zorunlu ve ekranda görünen ad olur. E-posta boşsa kullanıcı adıyla giriş yapılan
+     e-postasız bir hesap açılır; e-posta yazılırsa giriş ve şifre kurtarma o e-postayla yapılır. */
   async signUp(email, password, name) {
     need();
-    const e = emailOf(email), pw = passwordOf(password);
-    const shown = String(name || '').trim().slice(0, 30) || e.split('@')[0];
+    const shown = String(name || '').trim().slice(0, 30);
+    if (!shown) throw new Error('Kullanıcı adını yaz.');
+    let e, pw, u = null;
+    if (!String(email || '').trim()) {
+      u = byName(shown);
+      if (!u) throw new Error('Kullanıcı adında @ olmamalı.');
+      if (String(password || '').length < L.MIN_PW) throw new Error('Şifre en az ' + L.MIN_PW + ' karakter olmalı.');
+      e = u.email; pw = L.passwordFor(password);
+    } else {
+      e = emailOf(email); pw = passwordOf(password);
+    }
     try {
       const cred = await createUserWithEmailAndPassword(auth, e, pw);
       await updateProfile(cred.user, { displayName: shown });
-    } catch (err) { throw fail(err); }
+      await cred.user.reload();
+      emitUser(auth.currentUser);      // ilk olay ad yazılmadan gelmiş olabilir
+    } catch (err) {
+      if (u && err && err.code === 'auth/email-already-in-use') throw new Error('Bu kullanıcı adı alınmış. Başka bir ad dene.');
+      throw fail(err, !!u);
+    }
   },
   /* Şifre sıfırlama bağlantısını e-postaya gönderir. Hesabın var olup olmadığı bilgisi verilmez. */
   async forgot(email) {
     need();
+    if (byName(email)) throw new Error('Kullanıcı adıyla açılan hesabın şifresi e-postayla sıfırlanamaz. Veliden yardım iste.');
     const e = emailOf(email);
     try { await sendPasswordResetEmail(auth, e); } catch (err) { throw fail(err); }
   },
@@ -178,6 +223,15 @@ window.BilsemAuth = {
   },
 };
 
+let lastCloud = null, lastOffline = false;
+function emitUser(u) {
+  if (!u || u.uid !== uid) return;
+  const login = L.nameOf(u.email, cfg);           // kullanıcı adı hesabıysa adı
+  const label = u.displayName || (login ? L.shownName(login) : u.email) || 'Hesap';
+  const provider = login ? 'username' : (u.providerData && u.providerData[0] && u.providerData[0].providerId) || 'password';
+  emit({ configured: true, user: { uid: u.uid, name: label, email: login ? '' : u.email || '', login: login || '', provider: provider }, cloud: lastCloud, offline: lastOffline });
+}
+
 if (auth) {
   // Açılır pencere yerine yönlendirme ile dönüldüyse sonucu al (hata varsa olay yoluyla gösterilir).
   getRedirectResult(auth).catch((e) => { if (e && e.code) emit({ configured: true, user: null, error: fail(e).message }); });
@@ -208,9 +262,9 @@ if (auth) {
       dirty = true;
     }
     uid = u.uid;
-    const label = u.displayName || u.email || 'Hesap';
-    const provider = (u.providerData && u.providerData[0] && u.providerData[0].providerId) || 'password';
-    emit({ configured: true, user: { uid: u.uid, name: label, email: u.email || '', provider: provider }, cloud: offline ? null : cloud, offline: offline });
+    lastCloud = offline ? null : cloud;
+    lastOffline = offline;
+    emitUser(u);
   });
 } else {
   emit({ configured: false, user: null });

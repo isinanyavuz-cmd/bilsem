@@ -702,10 +702,10 @@
         '</p></div></div><div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="home">Çık</button><button type="button" class="btn btn-sun" data-act="close">Devam et</button></div>';
     } else if (sheet.kind === 'account') {
       const a = Store.data.profile && Store.data.profile.avatar;
-      const prov = { password: 'E-posta ve şifre', 'google.com': 'Google', 'apple.com': 'Apple' }[user && user.provider] || 'E-posta ve şifre';
+      const prov = { password: 'E-posta ve şifre', username: 'Kullanıcı adı ve şifre', 'google.com': 'Google', 'apple.com': 'Apple' }[user && user.provider] || 'E-posta ve şifre';
       body = '<div class="sheet-head"><div class="acc-big">' + avatarHtml() + '</div><div><h2>' + esc(user ? user.name : 'Hesap') + '</h2><p>Karakterini seç ya da kendi fotoğrafını yükle.</p></div>' + closeBtn + '</div>' +
         '<div class="acc-info"><div><small>Kullanıcı adı</small><b>' + esc(user ? user.name : '—') + '</b></div>' +
-        '<div><small>E-posta</small><b>' + esc(user && user.email ? user.email : '—') + '</b></div>' +
+        (user && user.login ? '<div><small>Giriş adı</small><b>' + esc(user.login) + '</b></div>' : '<div><small>E-posta</small><b>' + esc(user && user.email ? user.email : '—') + '</b></div>') +
         '<div><small>Giriş yöntemi</small><b>' + prov + '</b></div></div>' +
         '<div class="avatar-grid">' +
         '<button type="button" class="avatar-opt' + (!a ? ' on' : '') + '" data-act="avatar-set" data-v="" aria-label="Kil karakteri" aria-pressed="' + (!a) + '">' + I.avatar + '</button>' +
@@ -758,8 +758,10 @@
       '<button type="button" class="' + (authMode === 'in' ? 'on' : '') + '" data-act="auth-mode" data-mode="in" aria-pressed="' + (authMode === 'in') + '">Giriş yap</button>' +
       '<button type="button" class="' + (authMode === 'up' ? 'on' : '') + '" data-act="auth-mode" data-mode="up" aria-pressed="' + (authMode === 'up') + '">Hesap aç</button></div>' +
       '<form data-form="auth" class="pin-form" novalidate>' +
-      '<label class="field"><span>E-posta</span><input name="u" type="email" class="pin-input login-input" autocomplete="email" autocapitalize="none" spellcheck="false" value="' + esc(authName) + '"' + (busy ? ' disabled' : '') + '></label>' +
-      (authMode === 'up' ? '<label class="field"><span>Görünen ad (isteğe bağlı)</span><input name="n" class="pin-input login-input" autocomplete="nickname" maxlength="30"' + (busy ? ' disabled' : '') + '></label>' : '') +
+      (authMode === 'in'
+        ? '<label class="field"><span>Kullanıcı adı ya da e-posta</span><input name="u" type="text" inputmode="email" class="pin-input login-input" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(authName) + '"' + (busy ? ' disabled' : '') + '></label>'
+        : '<label class="field"><span>Kullanıcı adı</span><input name="n" class="pin-input login-input" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30"' + (busy ? ' disabled' : '') + '></label>' +
+          '<label class="field"><span>E-posta (isteğe bağlı)</span><input name="u" type="email" class="pin-input login-input" autocomplete="email" autocapitalize="none" spellcheck="false" value="' + esc(authName) + '"' + (busy ? ' disabled' : '') + '></label>') +
       '<label class="field"><span>Şifre</span><input name="p" type="password" class="pin-input login-input" autocomplete="' + (authMode === 'in' ? 'current-password' : 'new-password') + '"' + (busy ? ' disabled' : '') + '></label>' +
       (authErr ? '<p class="pin-err" role="alert">' + esc(authErr) + '</p>' : '') +
       (authInfo ? '<p class="note" role="status">' + esc(authInfo) + '</p>' : '') +
@@ -769,7 +771,7 @@
       '<div class="login-or"><span>veya</span></div>' +
       '<button type="button" class="btn btn-ghost" data-act="auth-google"' + (busy ? ' disabled' : '') + '>Google ile devam et</button>' +
       '<button type="button" class="btn btn-ghost" data-act="auth-apple"' + (busy ? ' disabled' : '') + '>Apple ile devam et</button>' +
-      (authMode === 'up' ? '<p class="note">Şifre en az 6 karakter. Bu e-posta adresi şifreni unuttuğunda kurtarma bağlantısını almak için kullanılır.</p>' : '') +
+      (authMode === 'up' ? '<p class="note">Kullanıcı adın ekranda görünür. E-posta yazmazsan kullanıcı adınla giriş yaparsın (şifre en az 4 karakter, şifre sıfırlanamaz). E-posta yazarsan e-postanla giriş yaparsın (şifre en az 6 karakter) ve şifreni unutursan kurtarma bağlantısı o adrese gelir.</p>' : '') +
       '</section></div>';
   }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -911,6 +913,7 @@
       render();
       return;
     }
+    if (user && user.uid === d.user.uid) { user = d.user; render(); return; }   // yalnızca ad güncellendi (yeni hesap)
     Store.attach(d.user.uid, d.cloud, d.offline);   // bu cihazdaki kaydı hesabın kaydıyla birleştirir (internet yoksa yerel kayıtla devam)
     takeLoginTry();
     user = d.user; authErr = ''; authName = '';
