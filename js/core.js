@@ -27,7 +27,7 @@
 
   Bilsem.AREAS = [
     { id: 'gorsel', name: 'Şekil Bulmacaları', formal: 'Görsel akıl yürütme' },
-    { id: 'uzamsal', name: 'Yön ve Döndürme', formal: 'Uzamsal düşünme' },
+    { id: 'uzamsal', name: 'Yön ve Dönüş', formal: 'Uzamsal düşünme' },
     { id: 'sayisal', name: 'Sayı Bulmacaları', formal: 'Sayısal akıl yürütme' },
     { id: 'dikkat', name: 'Dikkat ve Hafıza', formal: 'Dikkat ve görsel hafıza' },
     { id: 'sozel', name: 'Mantık Yürütme', formal: 'Mantıksal çıkarım' },
