@@ -27,7 +27,7 @@
 
   Bilsem.AREAS = [
     { id: 'gorsel', name: 'Şekil Bulmacaları', formal: 'Görsel akıl yürütme' },
-    { id: 'uzamsal', name: 'Yön ve Döndürme', formal: 'Uzamsal düşünme' },
+    { id: 'uzamsal', name: 'Yön', formal: 'Uzamsal düşünme' },
     { id: 'sayisal', name: 'Sayı Bulmacaları', formal: 'Sayısal akıl yürütme' },
     { id: 'dikkat', name: 'Dikkat ve Hafıza', formal: 'Dikkat ve görsel hafıza' },
     { id: 'sozel', name: 'Mantık Yürütme', formal: 'Mantıksal çıkarım' },
@@ -39,12 +39,12 @@
     { id: 'analogy', core: true, area: 'gorsel', name: 'Şekil Benzetmesi', desc: 'Aynı kuralı uygula', tip: 'İlk şekil ikinciye dönüşürken ne değişti? Aynı değişikliği üçüncü şekle uygula.' },
     { id: 'fillgap', core: true, area: 'gorsel', name: 'Desen Tamamlama', desc: 'Kopan parçayı bul', tip: 'Boşluğun çevresine bak. Desen tekrar ediyorsa aynı parçayı başka yerde ara; simetrikse karşı tarafa bak.' },
     { id: 'overlay', area: 'gorsel', name: 'Şeffaf Kâğıt', desc: 'Üst üste koyunca ne görünür?', tip: 'Bir karede herhangi bir kâğıtta siyah varsa üst üste koyunca o kare siyah olur. Çevrilecek kâğıdı önce çevir.' },
+    { id: 'stack', area: 'gorsel', name: 'Üst Üste Çizgiler', desc: 'Hangi çizgi üstte, hangisi altta?', tip: 'İki çizginin kesiştiği yere bak: kesintisiz devam eden üstte, arkadan geçen alttadır. Çizgileri ikişer ikişer karşılaştır.' },
     { id: 'sym', core: true, area: 'gorsel', name: 'Simetri', desc: 'Aynadaki yarıyı tamamla', tip: 'Ayna çizgisine yakın kare, öbür yanda da çizgiye yakın olur. Simetri ekseni sayarken şekli kafanda katla.' },
     { id: 'odd', core: true, area: 'gorsel', name: 'Farklı Olan', desc: 'Kurala uymayanı bul', tip: 'Üç şeklin ortak bir özelliği var. O özelliği taşımayan şekli ara.' },
     { id: 'rotate', core: true, area: 'uzamsal', name: 'Döndürme', desc: 'Şekli kafanda çevir', tip: 'Şeklin bir köşesini seç ve dönünce nereye gideceğini düşün.' },
     { id: 'mirror', core: true, area: 'uzamsal', name: 'Ayna Görüntüsü', desc: 'Yansımayı bul', tip: 'Aynada sağ ile sol yer değiştirir. Aynaya yakın olan parça yine aynaya yakın kalır.' },
     { id: 'cubes', core: true, area: 'uzamsal', name: 'Küp Sayma', desc: 'Gizli küpleri unutma', tip: 'Kat kat say. Üstteki küplerin altında da küp olduğunu unutma.' },
-    { id: 'stack', area: 'uzamsal', name: 'Üst Üste Çizgiler', desc: 'Hangi çizgi üstte, hangisi altta?', tip: 'İki çizginin kesiştiği yere bak: kesintisiz devam eden üstte, arkadan geçen alttadır. Çizgileri ikişer ikişer karşılaştır.' },
     { id: 'roll', core: true, area: 'uzamsal', name: 'Küpün Yüzünü Bul', desc: 'Küp yatınca hangi yüz üstte?', tip: 'Karşılıklı yüzleri not al. Küp yan yatınca üst yüz yana gider, karşısındaki yüz üste çıkar.' },
     { id: 'view', core: true, area: 'uzamsal', name: 'Küp Görünümü', desc: 'Gözün gördüğünü bul', tip: 'Gözün baktığı yönde her sütunun en yüksek kulesine bak. Arkadaki alçak kuleler görünmez.' },
     { id: 'net', area: 'uzamsal', name: 'Küp Açılımı', desc: 'Katlayınca küp olur mu?', tip: 'Açılımı kafanda katla: hiçbir kare başka bir karenin üstüne binmemeli. Dörtlü sıranın iki yanına birer kare gelir.' },
