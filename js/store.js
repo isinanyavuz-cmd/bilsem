@@ -60,7 +60,8 @@
     return r >= 0.9 ? 3 : r >= 0.7 ? 2 : r >= 0.5 ? 1 : 0;
   }
 
-  /* Beceri puanı 1 ile 4.9 arasında gezer; tam kısmı önerilen kademedir. */
+  /* Eski beceri güncellemesi (geçmiş tutulmadan önceki kayıtlar bununla oluştu). Artık beceri Bilsem.Seviye ile
+     cevap geçmişinden hesaplanıyor; bu fonksiyon yalnızca eski davranışı belgelemek için duruyor. */
   function nextSkill(skill, level, ok) {
     const cur = Math.floor(skill);
     const d = ok ? (level >= cur ? 0.15 : 0.05) : (level <= cur ? -0.2 : -0.05);
@@ -268,14 +269,19 @@
       if (!d[key]) d[key] = { n: 0, ok: 0, daily: false };
       return d[key];
     },
+    /* Her cevap konunun geçmişine yazılır (kademe, doğru mu, saniye); beceri puanı (skill) bu geçmişten
+       Bilsem.Seviye ile yeniden hesaplanır. Geçmiş tutulmadan önce çözülmüş konularda eski beceri puanı ön kabul olur. */
     recordAnswer(id, level, ok, ms) {
       const c = this.cat(id);
+      if (!Array.isArray(c.hist)) { c.hist = []; c.base = c.seen ? c.skill : null; }
       c.seen++;
       if (ok) c.ok++;
       c.ms += Math.max(0, Math.min(ms || 0, 120000));
       c.recent.push(ok ? 1 : 0);
       if (c.recent.length > 20) c.recent.shift();
-      c.skill = nextSkill(c.skill, level, ok);
+      c.hist.push([level, ok ? 1 : 0, Math.round(Math.max(0, Math.min(ms || 0, 120000)) / 100) / 10]);
+      if (c.hist.length > Bilsem.Seviye.KEEP) c.hist.splice(0, c.hist.length - Bilsem.Seviye.KEEP);
+      c.skill = this.level(id).theta;
       const d = this.day();
       d.n++;
       if (ok) d.ok++;
@@ -283,6 +289,19 @@
     setStars(id, level, stars) {
       const c = this.cat(id);
       if (stars > c.stars[level - 1]) c.stars[level - 1] = stars;
+    },
+    /* Konudaki seviye tahmini (Bilsem.Seviye.estimate); hiç çözülmemiş konuda null. */
+    level(id) {
+      const c = this.cat(id);
+      if (!c.seen) return null;
+      return Bilsem.Seviye.estimate(c.hist || [], Array.isArray(c.hist) ? c.base : c.skill);
+    },
+    /* Genel ve alan seviyeleri: { all, areas: { gorsel: ... } }; veri yoksa null değerler. */
+    levels() {
+      const list = Bilsem.CATS.map((c) => ({ area: c.area, core: !!c.core, est: this.data.cats[c.id] ? this.level(c.id) : null }));
+      const areas = {};
+      (Bilsem.AREAS || []).forEach((a) => { areas[a.id] = Bilsem.Seviye.combine(list.filter((x) => x.area === a.id)); });
+      return { all: Bilsem.Seviye.combine(list), areas: areas };
     },
     workLevel(id) { return Math.max(1, Math.min(4, Math.floor(this.cat(id).skill))); },
     /* Toplam yıldız: kategori yıldızları + her günün görevinden kazanılan en iyi yıldız */
