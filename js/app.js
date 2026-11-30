@@ -34,6 +34,7 @@
   const I = {
     flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.4 2.2c.5 3.4 5 5.6 5 10.9a5.4 5.4 0 0 1-10.8 0c0-2.1.8-3.6 1.9-4.8.2 1.6.9 2.6 1.9 3.1-.5-3.6.4-6.9 2-9.2z" fill="#ff7a2e" stroke="#c94f10" stroke-width="1.7" stroke-linejoin="round"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5l-7 7 7 7"/></svg>',
     sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a7.6 7.6 0 0 1 0 11"/></svg>',
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>',
@@ -764,12 +765,12 @@
     } else if (sheet.kind === 'account') {
       const a = Store.data.profile && Store.data.profile.avatar;
       const prov = { password: 'E-posta ve şifre', username: 'Kullanıcı adı ve şifre', 'google.com': 'Google', 'apple.com': 'Apple' }[user && user.provider] || 'E-posta ve şifre';
-      body = '<div class="sheet-head"><div class="acc-big">' + avatarHtml() + '</div><div><h2>' + esc(user ? user.name : 'Hesap') + '</h2><p>Karakterini seç ya da kendi fotoğrafını yükle.</p></div>' + closeBtn + '</div>' +
-        '<div class="acc-info"><div><small>Kullanıcı adı</small><b>' + esc(user ? user.name : '—') + '</b></div>' +
+      body = '<div class="sheet-head"><div class="acc-big">' + avatarHtml() + '</div><div><h2><button type="button" class="acc-name" data-act="rename-ask" title="Adını değiştir">' + esc(user ? user.name : 'Hesap') + '</button></h2><p>Karakterini seç ya da kendi fotoğrafını yükle.</p></div>' + closeBtn + '</div>' +
+        '<div class="acc-info"><div><small>Kullanıcı adı</small><div class="acc-row"><button type="button" class="acc-name" data-act="rename-ask" title="Adını değiştir"><b>' + esc(user ? user.name : '—') + '</b></button>' +
+        '<button type="button" class="btn btn-ghost btn-sm acc-edit" data-act="rename-ask">' + I.pen + 'Değiştir</button></div></div>' +
         (user && user.login ? '<div><small>Giriş adı</small><b>' + esc(user.login) + '</b></div>' : '<div><small>E-posta</small><b>' + esc(user && user.email ? user.email : '—') + '</b></div>') +
         '<div><small>Giriş yöntemi</small><b>' + prov + '</b></div>' +
-        (sheet.info ? '<p class="acc-ok" role="status">' + esc(sheet.info) + '</p>' : '') +
-        '<button type="button" class="btn btn-ghost btn-sm" data-act="rename-ask">Adını değiştir</button></div>' +
+        (sheet.info ? '<p class="acc-ok" role="status">' + esc(sheet.info) + '</p>' : '') + '</div>' +
         '<div class="avatar-grid">' +
         '<button type="button" class="avatar-opt' + (!a ? ' on' : '') + '" data-act="avatar-set" data-v="" aria-label="Robot" aria-pressed="' + (!a) + '">' + I.avatar + '</button>' +
         '<button type="button" class="avatar-opt' + (a === 'cocuk' ? ' on' : '') + '" data-act="avatar-set" data-v="cocuk" aria-label="Çocuk" aria-pressed="' + (a === 'cocuk') + '">' + COCUK_AVATAR + '</button>' +
