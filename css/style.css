@@ -687,6 +687,7 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .brand .avatar-card { padding: 3px; border-radius: 50%; }
 .brand .avatar-card :is(.avatar-img, .avatar-emoji) { border-radius: 50%; }
 .avatar-opt .kil-avatar { width: 48px; height: 48px; border-radius: 50%; }
+.acc-big .kil-avatar { border-radius: 50%; box-shadow: none; background: none; }
 .big-stars .on, .chips .on { filter: drop-shadow(0 2px 1px #8a5e3466); }
 @media (max-width: 719px) {
   .home .top { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
