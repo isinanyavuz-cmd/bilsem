@@ -351,7 +351,7 @@
       '<div class="title-wrap"><div class="title-line"><span class="brand-name">' + pname + ' <b>BİLSEM\'e</b> Hazırlanıyor</span>' +
       '<span class="chips chips-inline"><span class="chip">' + star(true) + '<b>' + Store.totalStars() + '</b><small>yıldız</small></span>' +
       '<span class="chip">' + I.flame + '<b>' + Store.streak() + '</b><small>gün üst üste</small></span></span></div>' +
-      '<span class="brand-sub">2. ve 3. sınıf · genel yetenek alıştırmaları</span></div></div>' +
+      '<span class="brand-sub">2. ve 3. sınıf genel yetenek alıştırmaları</span></div></div>' +
       '<button type="button" class="btn btn-ghost btn-sm parent-corner" data-act="parent">Veli paneli</button></header>' +
       '<section class="hero">' +
       '<button type="button" class="hero-card hero-daily" data-act="daily">' +
@@ -765,10 +765,10 @@
     } else if (sheet.kind === 'account') {
       const a = Store.data.profile && Store.data.profile.avatar;
       const prov = { password: 'E-posta ve şifre', username: 'Kullanıcı adı ve şifre', 'google.com': 'Google', 'apple.com': 'Apple' }[user && user.provider] || 'E-posta ve şifre';
-      body = '<div class="sheet-head"><div class="acc-big">' + avatarHtml() + '</div><div><h2><button type="button" class="acc-name" data-act="rename-ask" title="Adını değiştir">' + esc(user ? user.name : 'Hesap') + '</button></h2><p>Karakterini seç ya da kendi fotoğrafını yükle.</p></div>' + closeBtn + '</div>' +
-        '<div class="acc-info"><div><small>Kullanıcı adı</small><div class="acc-row"><button type="button" class="acc-name" data-act="rename-ask" title="Adını değiştir"><b>' + esc(user ? user.name : '—') + '</b></button>' +
+      body = '<div class="sheet-head"><div class="acc-big">' + avatarHtml() + '</div><div><h2>Hesabın</h2><p>Karakterini seç ya da kendi fotoğrafını yükle.</p></div>' + closeBtn + '</div>' +
+        '<div class="acc-info"><div><small>Kullanıcı adı</small><div class="acc-row"><b>' + esc(user ? user.name : '—') + '</b>' +
         '<button type="button" class="btn btn-ghost btn-sm acc-edit" data-act="rename-ask">' + I.pen + 'Değiştir</button></div></div>' +
-        (user && user.login ? '<div><small>Giriş adı</small><b>' + esc(user.login) + '</b></div>' : '<div><small>E-posta</small><b>' + esc(user && user.email ? user.email : '—') + '</b></div>') +
+        (user && user.login ? '' : '<div><small>E-posta</small><b>' + esc(user && user.email ? user.email : '—') + '</b></div>') +
         '<div><small>Giriş yöntemi</small><b>' + prov + '</b></div>' +
         (sheet.info ? '<p class="acc-ok" role="status">' + esc(sheet.info) + '</p>' : '') + '</div>' +
         '<div class="avatar-grid">' +
@@ -788,7 +788,7 @@
         '<label class="field"><span>Yeni ' + (byLogin ? 'kullanıcı adı' : 'ad') + '</span><input name="n" class="pin-input login-input" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" value="' + esc(sheet.name != null ? sheet.name : user ? user.name : '') + '"' + (sheet.busy ? ' disabled' : '') + '></label>' +
         (byLogin ? '<label class="field"><span>Şifren</span><input name="p" type="password" class="pin-input login-input" autocomplete="current-password"' + (sheet.busy ? ' disabled' : '') + '></label>' : '') +
         (sheet.err ? '<p class="pin-err" role="alert">' + esc(sheet.err) + '</p>' : '') +
-        (byLogin ? '<p class="note">Kullanıcı adında Türkçe harf, rakam, nokta, tire ve alt çizgi olabilir (2–30 karakter, boşluk olmaz). Eski adın (' + esc(user.login) + ') artık çalışmaz.</p>' : '') +
+        (byLogin ? '<p class="note">Kullanıcı adında Türkçe harf, rakam, nokta, tire ve alt çizgi olabilir (2–30 karakter, boşluk olmaz). Eski kullanıcı adın (' + esc(user.name) + ') artık çalışmaz.</p>' : '') +
         '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="account"' + (sheet.busy ? ' disabled' : '') + '>Vazgeç</button><button type="submit" class="btn btn-sun"' + (sheet.busy ? ' disabled' : '') + '>' + (sheet.busy ? 'Değiştiriliyor…' : 'Kaydet') + '</button></div></form>';
     } else if (sheet.kind === 'unsynced') {
       body = '<div class="sheet-head"><div><h2>İnternet bağlantısı yok</h2><p>Son çalışmalar henüz hesabına gönderilemedi. Şimdi çıkış yaparsan bu cihazdaki son ilerleme kaybolur.</p></div></div>' +
