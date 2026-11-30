@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Kil şekiller önizleme</title>
+<link rel="stylesheet" href="css/style.css"></head>
+<body style="padding:20px;background:#f5e7d3;font-family:sans-serif">
+<h2>Soru şekilleri: mat kil görünümü</h2>
+<div id="o" style="display:flex;flex-wrap:wrap;gap:12px"></div>
+<script src="js/core.js"></script><script src="js/shapes.js"></script>
+<script>
+const S = Bilsem.Shapes; let h = S.defs(); const cols = S.COLOR_IDS;
+const box = (x) => '<div style="width:120px;background:#fff;border-radius:16px;padding:8px">' + x + '</div>';
+Object.keys(S.SHAPES).forEach((id, i) => { h += box(S.figSvg({ shape: id, color: cols[i % 6] })); });
+['solid', 'stripe', 'empty'].forEach((f, i) => { h += box(S.figSvg({ shape: 'star', color: cols[i + 1], fill: f, inner: i === 0 ? { shape: 'circle', color: 'yellow' } : null })); });
+h += box(S.figSvg({ shape: 'heart', color: 'red', count: 3 }));
+h += box(S.svg(100, 100, S.Grid.draw([[1, 0, 2], [1, 1, 0], [0, 2, 1]], ['blue', 'yellow'], 5, 5, 90), { cls: 'opt-svg' }));
+document.getElementById('o').innerHTML = h;
+</script>
+</body></html>
