@@ -3,7 +3,7 @@
  * Firebase SDK'sı js/vendor/firebase.js içinde tek dosya olarak gelir (tools/firebase-entry.js'ten derlenir).
  *
  * Dışarıya iki nesne açar:
- *   window.BilsemAuth  -> signIn, signUp, forgot, google, apple, out
+ *   window.BilsemAuth  -> signIn, signUp, forgot, google, apple, rename, out
  *   window.BilsemSync  -> push(): ilerlemeyi bulutla eşitler (kısa gecikmeli); sync(): hemen eşitler
  * Durum değişince "bilsem:auth" olayı yayınlanır (detail: { configured, user, cloud, offline, error }).
  * Eşitlemede buluttan gelen ilerleme bu cihazdakiyle birleşir; değiştiyse "bilsem:synced" olayı yayınlanır.
@@ -14,9 +14,10 @@
  */
 
 import {
-  initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  initializeApp, deleteApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   updateProfile, GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithRedirect,
-  getRedirectResult, signOut, sendPasswordResetEmail, getFirestore, doc, getDoc, setDoc, serverTimestamp,
+  getRedirectResult, signOut, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, deleteUser,
+  getFirestore, doc, getDoc, setDoc, serverTimestamp,
 } from './vendor/firebase.js';
 
 const cfg = window.BILSEM_FIREBASE || null;
@@ -207,6 +208,38 @@ window.BilsemAuth = {
     p.addScope('email');
     return providerSignIn(p);
   },
+  /* Adı değiştirir. E-posta, Google ya da Apple hesabında yalnızca ekranda görünen ad değişir.
+     Kullanıcı adıyla açılan hesapta giriş adı da değişir (bkz. renameLogin); bunun için hesabın şifresi gerekir. */
+  async rename(name, password) {
+    need();
+    const u = auth.currentUser;
+    if (!u || u.uid !== uid) throw new Error('Önce giriş yap.');
+    const shown = String(name || '').trim().slice(0, 30);
+    if (!shown) throw new Error('Yeni adı yaz.');
+    const login = L.nameOf(u.email, cfg);
+    if (!login) {
+      try {
+        await updateProfile(u, { displayName: shown });
+        await u.reload();
+      } catch (err) { throw fail(err); }
+      emitUser(auth.currentUser);
+      return { login: false };
+    }
+    const n = byName(shown);
+    if (!n) throw new Error('Kullanıcı adında @ olmamalı.');
+    if (n.name === login) {
+      // giriş adı aynı, yalnızca yazılışı değişti (ör. "enes" → "Enes")
+      try {
+        await updateProfile(u, { displayName: shown });
+        await u.reload();
+      } catch (err) { throw fail(err); }
+      emitUser(auth.currentUser);
+      return { login: false };
+    }
+    if (!String(password || '')) throw new Error('Şifreni yaz.');
+    await renameLogin(u, n, shown, L.passwordFor(password));
+    return { login: true, name: n.name };
+  },
   /* force olmadan, son değişiklik buluta gönderilemezse çıkış yapılmaz ve hata fırlatılır
      (çıkışta bu cihazdaki kayıt silindiği için ilerleme kaybolmasın). */
   async out(force) {
@@ -223,6 +256,71 @@ window.BilsemAuth = {
   },
 };
 
+/* ---------- giriş adını değiştirme ----------
+ * Firebase'de giriş adı, hesabın e-posta adresidir (ad@<authDomain>). Bu adres doğrulanamadığı için e-posta
+ * değiştirme kullanılamaz (e-posta keşfi koruması açıkken Firebase buna izin vermez). Onun yerine:
+ *   1. Şifre doğrulanır (eski hesaba yeniden giriş; silme için de gerekir) ve ilerleme bulutla eşitlenir.
+ *   2. Yeni ad için ikinci bir Firebase örneğinde aynı şifreyle yeni hesap açılır; ad alınmışsa burada durulur.
+ *   3. İlerleme (veli şifresi, avatar ve ayarlar dahil) yeni hesabın bulut kaydına yazılır.
+ *   4. Eski hesap silinir, yeni hesapla giriş yapılır. Bu cihazdaki kayıt yeni hesaba geçer.
+ * 4. adımdan önce bir hata olursa yeni hesap silinir, eski hesap olduğu gibi kalır. Eski bulut kaydı kural gereği
+ * silinemez; sahibi olmayan bu kayda kimse erişemez. */
+let renaming = false;
+let waitUser = null;     // { uid, done } — yeni hesabın giriş olayı yayınlanınca çözülür
+async function renameLogin(old, n, shown, pw) {
+  if (renaming) throw new Error('Ad değiştiriliyor, biraz bekle.');
+  renaming = true;
+  const Store = window.Bilsem && window.Bilsem.Store;
+  let side = null, made = null, oldGone = false;
+  try {
+    try {
+      await reauthenticateWithCredential(old, EmailAuthProvider.credential(old.email, pw));
+    } catch (err) {
+      throw BAD_LOGIN.indexOf(err && err.code) >= 0 ? new Error('Şifre yanlış.') : fail(err, true);
+    }
+    if (!(await sync())) throw new Error('İlerleme buluta gönderilemedi. İnternet bağlantını kontrol edip tekrar dene.');
+    const text = JSON.stringify(Store.data);
+
+    side = initializeApp(cfg, 'ad-degistir-' + Date.now());
+    const sideAuth = getAuth(side);
+    try {
+      made = (await createUserWithEmailAndPassword(sideAuth, n.email, pw)).user;
+    } catch (err) {
+      if (err && err.code === 'auth/email-already-in-use') throw new Error('Bu kullanıcı adı alınmış. Başka bir ad dene.');
+      throw fail(err, true);
+    }
+    try {
+      await updateProfile(made, { displayName: shown });
+      await setDoc(doc(getFirestore(side), 'users', made.uid), { data: text, updatedAt: serverTimestamp() });
+    } catch (err) { throw fail(err, true); }
+
+    // Eski hesap siliniyor: bu andan sonra eski hesaba eşitleme yapılmasın.
+    clearTimeout(timer); timer = null; dirty = false; uid = null;
+    try {
+      await deleteUser(old);
+      oldGone = true;
+    } catch (err) {
+      uid = old.uid;
+      throw fail(err, true);
+    }
+    const ready = new Promise((done) => { waitUser = { uid: made.uid, done: done }; });
+    try {
+      await signInWithEmailAndPassword(auth, n.email, pw);
+    } catch (err) {
+      renaming = false;
+      emit({ configured: true, user: null, error: 'Adın değişti ama giriş yapılamadı. Yeni adın "' + n.name + '" ile giriş yap.' });
+      return;
+    }
+    renaming = false;
+    await Promise.race([ready, new Promise((r) => setTimeout(r, 15000))]);
+  } finally {
+    renaming = false;
+    waitUser = null;
+    if (made && !oldGone) { try { await deleteUser(made); } catch (e) { /* yeni hesap yarım kaldı; eski hesap sağlam */ } }
+    if (side) { try { await deleteApp(side); } catch (e) { /* önemli değil */ } }
+  }
+}
+
 let lastCloud = null, lastOffline = false;
 function emitUser(u) {
   if (!u || u.uid !== uid) return;
@@ -230,6 +328,7 @@ function emitUser(u) {
   const label = u.displayName || (login ? L.shownName(login) : u.email) || 'Hesap';
   const provider = login ? 'username' : (u.providerData && u.providerData[0] && u.providerData[0].providerId) || 'password';
   emit({ configured: true, user: { uid: u.uid, name: label, email: login ? '' : u.email || '', login: login || '', provider: provider }, cloud: lastCloud, offline: lastOffline });
+  if (waitUser && waitUser.uid === u.uid) { waitUser.done(); waitUser = null; }
 }
 
 if (auth) {
@@ -239,6 +338,7 @@ if (auth) {
   onAuthStateChanged(auth, async (u) => {
     if (!u) {
       uid = null;
+      if (renaming) return;          // ad değiştirilirken eski hesap silindi; yeni hesapla hemen giriş yapılıyor
       emit({ configured: true, user: null });
       return;
     }

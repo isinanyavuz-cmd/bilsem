@@ -755,7 +755,9 @@
       body = '<div class="sheet-head"><div class="acc-big">' + avatarHtml() + '</div><div><h2>' + esc(user ? user.name : 'Hesap') + '</h2><p>Karakterini seç ya da kendi fotoğrafını yükle.</p></div>' + closeBtn + '</div>' +
         '<div class="acc-info"><div><small>Kullanıcı adı</small><b>' + esc(user ? user.name : '—') + '</b></div>' +
         (user && user.login ? '<div><small>Giriş adı</small><b>' + esc(user.login) + '</b></div>' : '<div><small>E-posta</small><b>' + esc(user && user.email ? user.email : '—') + '</b></div>') +
-        '<div><small>Giriş yöntemi</small><b>' + prov + '</b></div></div>' +
+        '<div><small>Giriş yöntemi</small><b>' + prov + '</b></div>' +
+        (sheet.info ? '<p class="acc-ok" role="status">' + esc(sheet.info) + '</p>' : '') +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="rename-ask">Adını değiştir</button></div>' +
         '<div class="avatar-grid">' +
         '<button type="button" class="avatar-opt' + (!a ? ' on' : '') + '" data-act="avatar-set" data-v="" aria-label="Robot" aria-pressed="' + (!a) + '">' + I.avatar + '</button>' +
         '<button type="button" class="avatar-opt' + (a === 'cocuk' ? ' on' : '') + '" data-act="avatar-set" data-v="cocuk" aria-label="Çocuk" aria-pressed="' + (a === 'cocuk') + '">' + COCUK_AVATAR + '</button>' +
@@ -764,6 +766,17 @@
         '<div class="sheet-actions"><label class="btn btn-ghost avatar-file" for="avatar-file">' + (sheet.busy ? 'Fotoğraf hazırlanıyor…' : 'Fotoğraf seç') + '</label></div>' +
         (sheet.err ? '<p class="pin-err" role="alert">' + esc(sheet.err) + '</p>' : '') +
         '<div class="sheet-actions"><button type="button" class="btn btn-bad" data-act="logout">Çıkış yap</button><button type="button" class="btn btn-sun" data-act="close">Tamam</button></div>';
+    } else if (sheet.kind === 'rename') {
+      const byLogin = !!(user && user.login);
+      body = '<div class="sheet-head"><div><h2>Adını değiştir</h2><p>' +
+        (byLogin ? 'Yeni kullanıcı adınla giriş yaparsın. Şifren aynı kalır, yıldızların ve istatistiklerin yeni adına taşınır.'
+          : 'Ekranda görünen adın değişir. Girişini yine aynı yöntemle yaparsın.') + '</p></div>' + closeBtn + '</div>' +
+        '<form class="pin-form" data-form="rename" novalidate>' +
+        '<label class="field"><span>Yeni ' + (byLogin ? 'kullanıcı adı' : 'ad') + '</span><input name="n" class="pin-input login-input" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" value="' + esc(sheet.name != null ? sheet.name : user ? user.name : '') + '"' + (sheet.busy ? ' disabled' : '') + '></label>' +
+        (byLogin ? '<label class="field"><span>Şifren</span><input name="p" type="password" class="pin-input login-input" autocomplete="current-password"' + (sheet.busy ? ' disabled' : '') + '></label>' : '') +
+        (sheet.err ? '<p class="pin-err" role="alert">' + esc(sheet.err) + '</p>' : '') +
+        (byLogin ? '<p class="note">Kullanıcı adında Türkçe harf, rakam, nokta, tire ve alt çizgi olabilir (2–30 karakter, boşluk olmaz). Eski adın (' + esc(user.login) + ') artık çalışmaz.</p>' : '') +
+        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="account"' + (sheet.busy ? ' disabled' : '') + '>Vazgeç</button><button type="submit" class="btn btn-sun"' + (sheet.busy ? ' disabled' : '') + '>' + (sheet.busy ? 'Değiştiriliyor…' : 'Kaydet') + '</button></div></form>';
     } else if (sheet.kind === 'unsynced') {
       body = '<div class="sheet-head"><div><h2>İnternet bağlantısı yok</h2><p>Son çalışmalar henüz hesabına gönderilemedi. Şimdi çıkış yaparsan bu cihazdaki son ilerleme kaybolur.</p></div></div>' +
         '<p class="tip">İnternete bağlanınca ilerleme kendiliğinden gönderilir. Sonra çıkış yapabilirsin.</p>' +
@@ -897,6 +910,10 @@
     'reset-ask'() { sheet = { kind: 'reset' }; render(); },
     reset() { Store.reset(); sheet = null; render(); },
     account() { sheet = { kind: 'account' }; render(); },
+    'rename-ask'() {
+      sheet = { kind: 'rename' }; render();
+      const inp = app.querySelector('[data-form=rename] [name=n]'); if (inp) { inp.focus(); inp.select(); }
+    },
     'avatar-set'(el) {
       Store.data.profile = Store.data.profile || { avatar: null };
       Store.data.profile.avatar = el.dataset.v || null;
@@ -939,6 +956,19 @@
     } catch (err) { authErr = err.message || 'Giriş yapılamadı.'; }
     authBusy = false;
     if (user === null) render();   // başarılıysa olay zaten ekranı değiştirir
+  }
+  async function submitRename(f) {
+    if (!window.BilsemAuth || !sheet || sheet.kind !== 'rename' || sheet.busy) return;
+    const name = f.querySelector('[name=n]').value, pwEl = f.querySelector('[name=p]');
+    sheet = { kind: 'rename', name: name, busy: true }; render();
+    try {
+      const r = await BilsemAuth.rename(name, pwEl ? pwEl.value : '');
+      sheet = { kind: 'account', info: r && r.login ? 'Adın değişti. Bundan sonra "' + r.name + '" ile giriş yap.' : 'Adın değişti.' };
+    } catch (err) {
+      sheet = user ? { kind: 'rename', name: name, err: err.message || 'Ad değiştirilemedi.' } : null;
+    }
+    render();
+    if (sheet && sheet.kind === 'rename') { const inp = app.querySelector('[data-form=rename] [name=' + (pwEl ? 'p' : 'n') + ']'); if (inp) inp.focus(); }
   }
   async function forgotAuth() {
     if (!window.BilsemAuth || authBusy) return;
@@ -1008,6 +1038,7 @@
   document.addEventListener('submit', (e) => {
     const f = e.target;
     if (f && f.dataset && f.dataset.form === 'auth') { e.preventDefault(); submitAuth(f); return; }
+    if (f && f.dataset && f.dataset.form === 'rename') { e.preventDefault(); submitRename(f); return; }
     if (f && f.dataset && f.dataset.form === 'pinset') {
       e.preventDefault();
       if (Store.hasPin() && view !== 'parent' && !pinResetOpen()) { sheet = { kind: 'pin', wrong: false }; render(); return; }
