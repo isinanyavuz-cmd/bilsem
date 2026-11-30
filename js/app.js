@@ -770,7 +770,7 @@
       const byLogin = !!(user && user.login);
       body = '<div class="sheet-head"><div><h2>Adını değiştir</h2><p>' +
         (byLogin ? 'Yeni kullanıcı adınla giriş yaparsın. Şifren aynı kalır, yıldızların ve istatistiklerin yeni adına taşınır.'
-          : 'Ekranda görünen adın değişir. Girişini yine aynı yöntemle yaparsın.') + '</p></div>' + closeBtn + '</div>' +
+          : 'Ekranda görünen adın değişir. Girişini yine aynı yöntemle yaparsın.') + '</p></div>' + (sheet.busy ? '' : closeBtn) + '</div>' +
         '<form class="pin-form" data-form="rename" novalidate>' +
         '<label class="field"><span>Yeni ' + (byLogin ? 'kullanıcı adı' : 'ad') + '</span><input name="n" class="pin-input login-input" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" value="' + esc(sheet.name != null ? sheet.name : user ? user.name : '') + '"' + (sheet.busy ? ' disabled' : '') + '></label>' +
         (byLogin ? '<label class="field"><span>Şifren</span><input name="p" type="password" class="pin-input login-input" autocomplete="current-password"' + (sheet.busy ? ' disabled' : '') + '></label>' : '') +
@@ -882,7 +882,7 @@
     'exam-pick'() { sheet = { kind: 'exam', level: 0 }; render(); },
     'exam-level'(el) { sheet.level = Number(el.dataset.level); render(); },
     'daily-go'(el) { startDaily(Number(el.dataset.level)); },
-    close() { sheet = null; render(); },
+    close() { if (locked()) return; sheet = null; render(); },
     start(el) { startPractice(el.dataset.id, Number(el.dataset.level)); },
     daily() { if (Store.dailyDone()) { sheet = { kind: 'daily' }; render(); } else startDaily(0); },   // ilk oyun tek dokunuş; tekrarında kademe sorulur
     exam(el) { startExam(Number(el.dataset.i), sheet.level || 0); },
@@ -957,6 +957,8 @@
     authBusy = false;
     if (user === null) render();   // başarılıysa olay zaten ekranı değiştirir
   }
+  /* Ad değiştirilirken pencere kapanmaz: ilerlemenin kopyası alındıktan sonra oynanırsa yeni hesaba geçmezdi. */
+  function locked() { return !!(sheet && sheet.kind === 'rename' && sheet.busy); }
   async function submitRename(f) {
     if (!window.BilsemAuth || !sheet || sheet.kind !== 'rename' || sheet.busy) return;
     const name = f.querySelector('[name=n]').value, pwEl = f.querySelector('[name=p]');
@@ -1009,7 +1011,7 @@
 
   app.addEventListener('click', (e) => {
     if (e.target.classList && e.target.classList.contains('scrim')) {
-      if (sheet) { sheet = null; render(); }
+      if (sheet && !locked()) { sheet = null; render(); }
       return;
     }
     const el = e.target.closest ? e.target.closest('[data-act]') : null;
@@ -1082,7 +1084,7 @@
     }).then(() => { avatarInput.value = ''; });
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && sheet) { sheet = null; render(); return; }
+    if (e.key === 'Escape' && sheet) { if (locked()) return; sheet = null; render(); return; }
     if (sheet || e.ctrlKey || e.metaKey || e.altKey) return;
     if (view === 'span' && span) {
       // sayı hafızası: rakamlar, Geri tuşu ve Enter
