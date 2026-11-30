@@ -145,6 +145,33 @@ Testler her soru türünü her seviyede yüzlerce kez üretip şunları denetler
 şıklar birbirinden farklı mı, tek doğru cevap var mı, açıklama dolu mu, doğru
 cevap hep aynı şıkka mı düşüyor. Küp sayma, ok yolu ve terazi gibi türlerde cevabın gerçekten doğru olduğu ayrıca hesaplanır.
 
+### Bilgisayarlar arasında eşitleme (iş ve ev)
+
+Bir bilgisayarda işe başlamadan önce ve iş bitince şunu çalıştır:
+
+```
+node tools/sync-kontrol.js
+```
+
+Betik `git fetch` yapar ve Türkçe bir özet yazar: açık dal ve `main` GitHub'a göre kaç commit geride ya da
+önde, commit edilmemiş dosyalar, push edilmemiş commit taşıyan yerel dallar. Ayrıca öbür bilgisayarların
+durumunu gösterir: hangi dalda ve hangi commit'te oldukları, orada commit ya da push edilmemiş iş kalıp
+kalmadığı, oradaki `main`'in geride olup olmadığı.
+
+Bilgisayarlar birbirini git üzerinden görür. Her çalıştırmada bu bilgisayarın durumu `sync-durum` dalına
+`<bilgisayar-adı>.json` olarak yazılır; `main` ve kod dallarına dokunulmaz. Bir bilgisayar ancak orada
+betik en az bir kez çalıştırıldıktan sonra listede görünür. `eARENDEL` iş bilgisayarı olarak etiketlidir;
+başka bilgisayarlar kendi adlarıyla görünür (etiket eklemek için betikteki `BILGISAYARLAR` listesi).
+
+| Seçenek | Ne yapar |
+|---|---|
+| `--cek` | Güvenliyse çeker: commit edilmemiş değişiklik yoksa ve yerelde push edilmemiş commit yoksa açık dal ve `main` yalnızca ileri alınır (fast-forward). |
+| `--yayinlama` | Bu bilgisayarın durumunu `sync-durum` dalına yazmaz, yalnızca bakar. |
+
+Betik kod push etmez, birleştirme ya da rebase yapmaz; uyarı verdiğinde bunları elle yap. Çıkış kodu 0 ise
+her şey eşittir, 1 ise "Dikkat" altında yazan bir durum vardır. Zamanlanmış otomatik çalıştırma kurulu
+değildir; betik elle ya da işe başlarken çalıştırılır.
+
 ### Görsel standart
 
 Soru, şık ve tür simgelerinin bütün renkleri, çizgi kalınlıkları ve kil görünümü tek yerde durur:

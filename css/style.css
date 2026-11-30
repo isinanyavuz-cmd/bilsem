@@ -664,7 +664,12 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .acc-info > div { display: grid; gap: 2px; }
 .acc-info small { font: 700 13px/1.2 var(--font-body); color: var(--ink-soft); }
 .acc-info b { font: 800 17px/1.2 var(--font-display); word-break: break-all; }
-.acc-info .btn { justify-self: start; margin-top: 4px; }
+.acc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.acc-name { all: unset; cursor: pointer; border-radius: 8px; min-width: 0; text-decoration: underline dotted 2px; text-underline-offset: 4px; text-decoration-color: var(--ink-soft); }
+.acc-name:hover { text-decoration-style: solid; }
+.acc-name:focus-visible { outline: 3px solid var(--sun-dark); outline-offset: 2px; }
+.acc-edit { flex: none; gap: 6px; }
+.acc-edit svg { width: 18px; height: 18px; }
 .acc-ok { color: var(--good-ink); font-weight: 800; }
 
 /* avatarın yanındaki yatay boşluğu kaldır */
