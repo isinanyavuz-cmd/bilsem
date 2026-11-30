@@ -19,7 +19,7 @@
   let clock = null, memoT = null, trVoice = null, actx = null;
 
   /* hesap: undefined = henüz bilinmiyor, null = giriş yapılmamış, nesne = giriş yapılmış */
-  let user = undefined, loadFailed = false, authMode = 'in', authErr = '', authInfo = '', authBusy = false, authName = '';
+  let user = undefined, loadFailed = false, authMode = 'in', authErr = '', authInfo = '', authBusy = false, authName = '', authShown = '', authBad = '';
 
   /* ---------- simgeler ---------- */
   function star(on) {
@@ -825,30 +825,48 @@
       (loadFailed ? 'Giriş servisi yüklenemedi. Sayfayı yenileyip tekrar dene.' : 'Yükleniyor…') + '</p></div>';
   }
   function loginView() {
-    const busy = authBusy || !window.BilsemAuth;
+    const busy = authBusy || !window.BilsemAuth, dis = busy ? ' disabled' : '';
+    const reset = authMode === 'reset';
+    const pwField = (name, label, auto) => '<label class="field"><span>' + label + '</span><input name="' + name + '" type="password" class="pin-input login-input" autocomplete="' + auto + '"' + (authBad === name ? ' aria-invalid="true"' : '') + dis + '></label>';
+    let form;
+    if (reset) {
+      /* Şifremi unuttum: yalnızca e-posta kutusu ve tek amaçlı gönder düğmesi kalır. */
+      form = '<h2 class="login-title">Şifreni sıfırla</h2>' +
+        '<p class="note">Hesabını açarken yazdığın e-postayı gir. Şifre sıfırlama bağlantısı o adrese gelir.</p>' +
+        '<form data-form="auth" class="pin-form" novalidate>' +
+        '<label class="field"><span>E-posta</span><input name="u" type="email" inputmode="email" class="pin-input login-input" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(authName.indexOf('@') > 0 ? authName : '') + '"' + dis + '></label>' +
+        (authErr ? '<p class="pin-err" role="alert">' + esc(authErr) + '</p>' : '') +
+        (authInfo ? '<p class="note" role="status">' + esc(authInfo) + '</p>' : '') +
+        '<button type="submit" class="btn btn-sun"' + dis + '>Sıfırlama bağlantısı gönder</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="auth-mode" data-mode="in"' + dis + '>Girişe dön</button>' +
+        '</form>' +
+        '<p class="note">Kullanıcı adıyla açılan (e-postasız) hesabın şifresi e-postayla sıfırlanamaz. Veline sor.</p>';
+    } else {
+      form = '<div class="seg login-tabs" role="group">' +
+        '<button type="button" class="' + (authMode === 'in' ? 'on' : '') + '" data-act="auth-mode" data-mode="in" aria-pressed="' + (authMode === 'in') + '">Giriş yap</button>' +
+        '<button type="button" class="' + (authMode === 'up' ? 'on' : '') + '" data-act="auth-mode" data-mode="up" aria-pressed="' + (authMode === 'up') + '">Hesap aç</button></div>' +
+        '<form data-form="auth" class="pin-form" novalidate>' +
+        (authMode === 'in'
+          ? '<label class="field"><span>Kullanıcı adı ya da e-posta</span><input name="u" type="text" inputmode="email" class="pin-input login-input" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(authName) + '"' + dis + '></label>' +
+            pwField('p', 'Şifre', 'current-password')
+          : '<label class="field"><span>Kullanıcı adı</span><input name="n" class="pin-input login-input" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" value="' + esc(authShown) + '"' + dis + '></label>' +
+            '<label class="field"><span>E-posta (isteğe bağlı)</span><input name="u" type="email" class="pin-input login-input" autocomplete="email" autocapitalize="none" spellcheck="false" value="' + esc(authName) + '"' + dis + '></label>' +
+            pwField('p', 'Şifre', 'new-password') +
+            pwField('p2', 'Şifre (tekrar)', 'new-password')) +
+        (authErr ? '<p class="pin-err" role="alert">' + esc(authErr) + '</p>' : '') +
+        (authInfo ? '<p class="note" role="status">' + esc(authInfo) + '</p>' : '') +
+        '<button type="submit" class="btn btn-sun"' + dis + '>' + (authMode === 'in' ? 'Giriş yap' : 'Hesap aç') + '</button>' +
+        (authMode === 'in' ? '<button type="button" class="btn btn-ghost btn-sm" data-act="auth-mode" data-mode="reset"' + dis + '>Şifremi unuttum</button>' : '') +
+        '</form>' +
+        '<div class="login-or"><span>veya</span></div>' +
+        '<button type="button" class="btn btn-ghost" data-act="auth-google"' + dis + '>Google ile devam et</button>' +
+        '<button type="button" class="btn btn-ghost" data-act="auth-apple"' + dis + '>Apple ile devam et</button>' +
+        (authMode === 'up' ? '<p class="note">Kullanıcı adın ekranda görünür. E-posta yazmazsan kullanıcı adınla giriş yaparsın (şifre en az 4 karakter, şifre sıfırlanamaz). E-posta yazarsan e-postanla giriş yaparsın (şifre en az 6 karakter) ve şifreni unutursan kurtarma bağlantısı o adrese gelir.</p>' : '');
+    }
     return '<div class="page login">' +
       '<header class="login-hero">' + enes('selam') +
-      '<div><span class="brand-name">Enes BİLSEM\'e Hazırlanıyor</span><span class="brand-sub">Devam etmek için giriş yap</span></div></header>' +
-      '<section class="card login-card">' +
-      '<div class="seg login-tabs" role="group">' +
-      '<button type="button" class="' + (authMode === 'in' ? 'on' : '') + '" data-act="auth-mode" data-mode="in" aria-pressed="' + (authMode === 'in') + '">Giriş yap</button>' +
-      '<button type="button" class="' + (authMode === 'up' ? 'on' : '') + '" data-act="auth-mode" data-mode="up" aria-pressed="' + (authMode === 'up') + '">Hesap aç</button></div>' +
-      '<form data-form="auth" class="pin-form" novalidate>' +
-      (authMode === 'in'
-        ? '<label class="field"><span>Kullanıcı adı ya da e-posta</span><input name="u" type="text" inputmode="email" class="pin-input login-input" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(authName) + '"' + (busy ? ' disabled' : '') + '></label>'
-        : '<label class="field"><span>Kullanıcı adı</span><input name="n" class="pin-input login-input" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30"' + (busy ? ' disabled' : '') + '></label>' +
-          '<label class="field"><span>E-posta (isteğe bağlı)</span><input name="u" type="email" class="pin-input login-input" autocomplete="email" autocapitalize="none" spellcheck="false" value="' + esc(authName) + '"' + (busy ? ' disabled' : '') + '></label>') +
-      '<label class="field"><span>Şifre</span><input name="p" type="password" class="pin-input login-input" autocomplete="' + (authMode === 'in' ? 'current-password' : 'new-password') + '"' + (busy ? ' disabled' : '') + '></label>' +
-      (authErr ? '<p class="pin-err" role="alert">' + esc(authErr) + '</p>' : '') +
-      (authInfo ? '<p class="note" role="status">' + esc(authInfo) + '</p>' : '') +
-      '<button type="submit" class="btn btn-sun"' + (busy ? ' disabled' : '') + '>' + (authMode === 'in' ? 'Giriş yap' : 'Hesap aç') + '</button>' +
-      (authMode === 'in' ? '<button type="button" class="btn btn-ghost btn-sm" data-act="auth-forgot"' + (busy ? ' disabled' : '') + '>Şifremi unuttum</button>' : '') +
-      '</form>' +
-      '<div class="login-or"><span>veya</span></div>' +
-      '<button type="button" class="btn btn-ghost" data-act="auth-google"' + (busy ? ' disabled' : '') + '>Google ile devam et</button>' +
-      '<button type="button" class="btn btn-ghost" data-act="auth-apple"' + (busy ? ' disabled' : '') + '>Apple ile devam et</button>' +
-      (authMode === 'up' ? '<p class="note">Kullanıcı adın ekranda görünür. E-posta yazmazsan kullanıcı adınla giriş yaparsın (şifre en az 4 karakter, şifre sıfırlanamaz). E-posta yazarsan e-postanla giriş yaparsın (şifre en az 6 karakter) ve şifreni unutursan kurtarma bağlantısı o adrese gelir.</p>' : '') +
-      '</section></div>';
+      '<div><span class="brand-name">Enes BİLSEM\'e Hazırlanıyor</span><span class="brand-sub">' + (reset ? 'Şifreni mi unuttun? Sorun değil.' : 'Devam etmek için giriş yap') + '</span></div></header>' +
+      '<section class="card login-card">' + form + '</section></div>';
   }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
@@ -931,8 +949,14 @@
       Store.data.profile.avatar = el.dataset.v || null;
       Store.save(); render();
     },
-    'auth-mode'(el) { authMode = el.dataset.mode === 'up' ? 'up' : 'in'; authErr = ''; authInfo = ''; render(); },
-    'auth-forgot': forgotAuth,
+    'auth-mode'(el) {
+      const u = app.querySelector('[data-form=auth] [name=u]');
+      if (u) authName = u.value.trim();
+      const m = el.dataset.mode;
+      authMode = m === 'up' || m === 'reset' ? m : 'in'; authErr = ''; authInfo = ''; authBad = ''; render();
+      const first = app.querySelector('[data-form=auth] input');
+      if (authMode === 'reset' && first) first.focus();
+    },
     'auth-google'() { socialAuth('google'); },
     'auth-apple'() { socialAuth('apple'); },
     'logout-force'() { actions.logout(null, true); },
@@ -959,9 +983,19 @@
   }
   async function submitAuth(f) {
     if (!window.BilsemAuth || authBusy) return;
+    if (authMode === 'reset') return forgotAuth(f);
     const email = f.querySelector('[name=u]').value, pw = f.querySelector('[name=p]').value;
     const nameEl = f.querySelector('[name=n]'), shown = nameEl ? nameEl.value : '';
-    authName = email.trim(); markLoginTry(); authBusy = true; authErr = ''; authInfo = ''; render();
+    const pw2El = f.querySelector('[name=p2]');
+    authName = email.trim(); authShown = shown.trim(); authErr = ''; authInfo = ''; authBad = '';
+    /* Hesap açarken şifre iki kez yazılır; aynı değilse hesap açılmaz. */
+    if (pw2El && pw !== pw2El.value) {
+      authErr = 'Şifreler aynı değil. İki kutuya da aynı şifreyi yaz.';
+      authBad = 'p2'; render();
+      const p = app.querySelector('[data-form=auth] [name=p]'); if (p) p.focus();
+      return;
+    }
+    markLoginTry(); authBusy = true; render();
     try {
       if (authMode === 'in') await BilsemAuth.signIn(email, pw);
       else await BilsemAuth.signUp(email, pw, shown);
@@ -984,11 +1018,13 @@
     render();
     if (sheet && sheet.kind === 'rename') { const inp = app.querySelector('[data-form=rename] [name=' + (pwEl ? 'p' : 'n') + ']'); if (inp) inp.focus(); }
   }
-  async function forgotAuth() {
+  async function forgotAuth(f) {
     if (!window.BilsemAuth || authBusy) return;
-    const el = app.querySelector('[name=u]');
+    const el = f.querySelector('[name=u]');
     authName = el ? el.value.trim() : authName;
-    authBusy = true; authErr = ''; authInfo = ''; render();
+    authErr = ''; authInfo = '';
+    if (!authName) { authErr = 'E-posta adresini yaz.'; render(); return; }
+    authBusy = true; render();
     try {
       await BilsemAuth.forgot(authName);
       authInfo = 'Bu e-posta ile bir hesap varsa şifre sıfırlama bağlantısı gönderildi. Gelen kutunu ve spam klasörünü kontrol et.';
