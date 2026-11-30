@@ -48,10 +48,22 @@
   /* Robottan önceki çocuk karakteri: avatar menüsünde "cocuk" seçilince maskot da onun pozlarına döner. */
   const COCUK = { sevinc: 'assets/kil/cocuk-sevinc.webp', selam: 'assets/kil/cocuk-selam.webp', dusun: 'assets/kil/cocuk-dusun.webp' };
   const COCUK_AVATAR = '<img class="avatar-img kil-avatar" src="assets/kil/cocuk-avatar.webp" alt="">';
-  const cocukMu = () => !!(Store.data.profile && Store.data.profile.avatar === 'cocuk');
+  /* Her hazır avatarın kendi maskotu: seçilen avatar bildirimde, sonuç ve giriş ekranında aynı pozlarla çıkar. */
+  const MASKOT = {   // tam yollar: tek dosya aracı bunları gömer
+    cocuk: COCUK,
+    '🦊': { sevinc: 'assets/kil/tilki-sevinc.webp', selam: 'assets/kil/tilki-selam.webp', dusun: 'assets/kil/tilki-dusun.webp' },
+    '🐼': { sevinc: 'assets/kil/panda-sevinc.webp', selam: 'assets/kil/panda-selam.webp', dusun: 'assets/kil/panda-dusun.webp' },
+    '🦁': { sevinc: 'assets/kil/aslan-sevinc.webp', selam: 'assets/kil/aslan-selam.webp', dusun: 'assets/kil/aslan-dusun.webp' },
+    '🐸': { sevinc: 'assets/kil/kurbaga-sevinc.webp', selam: 'assets/kil/kurbaga-selam.webp', dusun: 'assets/kil/kurbaga-dusun.webp' },
+    '🐶': { sevinc: 'assets/kil/kopek-sevinc.webp', selam: 'assets/kil/kopek-selam.webp', dusun: 'assets/kil/kopek-dusun.webp' },
+    '🦄': { sevinc: 'assets/kil/unicorn-sevinc.webp', selam: 'assets/kil/unicorn-selam.webp', dusun: 'assets/kil/unicorn-dusun.webp' },
+    '🚀': { sevinc: 'assets/kil/roket-sevinc.webp', selam: 'assets/kil/roket-selam.webp', dusun: 'assets/kil/roket-dusun.webp' },
+    '⚽': { sevinc: 'assets/kil/top-sevinc.webp', selam: 'assets/kil/top-selam.webp', dusun: 'assets/kil/top-dusun.webp' }
+  };
+  const maskot = () => { const a = Store.data.profile && Store.data.profile.avatar; return (a && MASKOT[a]) || ENES; };
   const ALAN = { gorsel: 'assets/kil/alan-gorsel.webp', uzamsal: 'assets/kil/alan-uzamsal.webp', sayisal: 'assets/kil/alan-sayisal.webp', dikkat: 'assets/kil/alan-dikkat.webp', sozel: 'assets/kil/alan-sozel.webp' };
   const KUPA = '<img class="kupa" src="assets/kil/kupa.webp" alt="">';
-  const enes = (poz) => '<img class="enes enes-' + poz + '" src="' + (cocukMu() ? COCUK : ENES)[poz] + '" alt="">';
+  const enes = (poz) => '<img class="enes enes-' + poz + '" src="' + maskot()[poz] + '" alt="">';
 
   /* Avatar seçilmemişse kil robot, "cocuk" seçildiyse eski kil çocuk gösterilir. */
   /* Hazır avatarlar kil görsel; kayıtlı değer eski emoji olarak kalır, eski seçimler kendiliğinden yeni görsele geçer. */
