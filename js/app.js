@@ -45,14 +45,19 @@
   };
   /* maskot: sevinc | selam | dusun */
   const ENES = { sevinc: 'assets/kil/enes-sevinc.webp', selam: 'assets/kil/enes-selam.webp', dusun: 'assets/kil/enes-dusun.webp' };   // tam yollar: tek dosya aracı bunları gömer
+  /* Robottan önceki çocuk karakteri: avatar menüsünde "cocuk" seçilince maskot da onun pozlarına döner. */
+  const COCUK = { sevinc: 'assets/kil/cocuk-sevinc.webp', selam: 'assets/kil/cocuk-selam.webp', dusun: 'assets/kil/cocuk-dusun.webp' };
+  const COCUK_AVATAR = '<img class="avatar-img kil-avatar" src="assets/kil/cocuk-avatar.webp" alt="">';
+  const cocukMu = () => !!(Store.data.profile && Store.data.profile.avatar === 'cocuk');
   const ALAN = { gorsel: 'assets/kil/alan-gorsel.webp', uzamsal: 'assets/kil/alan-uzamsal.webp', sayisal: 'assets/kil/alan-sayisal.webp', dikkat: 'assets/kil/alan-dikkat.webp', sozel: 'assets/kil/alan-sozel.webp' };
   const KUPA = '<img class="kupa" src="assets/kil/kupa.webp" alt="">';
-  const enes = (poz) => '<img class="enes enes-' + poz + '" src="' + ENES[poz] + '" alt="">';
+  const enes = (poz) => '<img class="enes enes-' + poz + '" src="' + (cocukMu() ? COCUK : ENES)[poz] + '" alt="">';
 
-  /* Avatar seçilmemişse kil karakteri gösterilir. */
+  /* Avatar seçilmemişse kil robot, "cocuk" seçildiyse eski kil çocuk gösterilir. */
   const AVATARS = ['🦊', '🐼', '🦁', '🐸', '🐶', '🦄', '🚀', '⚽'];
   function avatarHtml() {
     const a = Store.data.profile && Store.data.profile.avatar;
+    if (a === 'cocuk') return COCUK_AVATAR;
     if (a && a.indexOf('data:') === 0) return '<img class="avatar-img" src="' + a + '" alt="">';
     if (a) return '<span class="avatar-emoji" aria-hidden="true">' + esc(a) + '</span>';
     return I.avatar;
@@ -743,7 +748,8 @@
         (user && user.login ? '<div><small>Giriş adı</small><b>' + esc(user.login) + '</b></div>' : '<div><small>E-posta</small><b>' + esc(user && user.email ? user.email : '—') + '</b></div>') +
         '<div><small>Giriş yöntemi</small><b>' + prov + '</b></div></div>' +
         '<div class="avatar-grid">' +
-        '<button type="button" class="avatar-opt' + (!a ? ' on' : '') + '" data-act="avatar-set" data-v="" aria-label="Kil karakteri" aria-pressed="' + (!a) + '">' + I.avatar + '</button>' +
+        '<button type="button" class="avatar-opt' + (!a ? ' on' : '') + '" data-act="avatar-set" data-v="" aria-label="Robot" aria-pressed="' + (!a) + '">' + I.avatar + '</button>' +
+        '<button type="button" class="avatar-opt' + (a === 'cocuk' ? ' on' : '') + '" data-act="avatar-set" data-v="cocuk" aria-label="Çocuk" aria-pressed="' + (a === 'cocuk') + '">' + COCUK_AVATAR + '</button>' +
         AVATARS.map((e) => '<button type="button" class="avatar-opt' + (a === e ? ' on' : '') + '" data-act="avatar-set" data-v="' + e + '" aria-label="' + e + '" aria-pressed="' + (a === e) + '">' + e + '</button>').join('') +
         '</div>' +
         '<div class="sheet-actions"><label class="btn btn-ghost avatar-file" for="avatar-file">' + (sheet.busy ? 'Fotoğraf hazırlanıyor…' : 'Fotoğraf seç') + '</label></div>' +
