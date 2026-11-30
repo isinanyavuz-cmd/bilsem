@@ -46,7 +46,7 @@ Dosyalar: `js/auth.js` (giriş ve bulut senkronu), `js/firebase-config.js` (Fire
 7. `node tools/surum.js` çalıştırıp değişikliği gönder.
 
 Firebase SDK'sı `js/vendor/firebase.js` içinde tek dosya olarak gelir (CDN kullanılmaz; iki ayrı Firebase kopyası yüklenirse giriş çalışmaz).
-Yeniden üretmek için `tools/firebase-entry.js` dosyasını `firebase` ve `esbuild` ile paketleyin:
+Yeniden üretmek için `tools/firebase-entry.js` dosyasını `firebase@13.2.0` ve `esbuild` ile paketleyin:
 `npx esbuild tools/firebase-entry.js --bundle --format=esm --minify --target=es2020 --outfile=js/vendor/firebase.js`
 
 Yapılandırma girilmeden uygulama giriş ekranında "ayarlanmadı" uyarısı gösterir. Şifre sıfırlama, hesabın e-posta adresine
