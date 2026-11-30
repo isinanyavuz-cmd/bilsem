@@ -82,7 +82,7 @@ test('şeffaf kâğıt: cevap, çevrilmiş kâğıtların birleşimidir', () => 
   });
 });
 
-test('küp devirme: üç boyutlu döndürmeyle aynı cevap', () => {
+test('küp yönü: üç boyutlu döndürmeyle aynı cevap', () => {
   const NORMAL = { T: '0,0,1', B: '0,0,-1', E: '1,0,0', W: '-1,0,0', S: '0,1,0', N: '0,-1,0' };
   const spin = { E: (v) => [v[2], v[1], -v[0]], S: (v) => [v[0], v[2], -v[1]] };   // sağa: üst -> +x; sola: üst -> +y
   forEach('roll', (q, lv) => {
@@ -97,7 +97,8 @@ test('küp devirme: üç boyutlu döndürmeyle aynı cevap', () => {
     assert.strictEqual(m.answer, at[NORMAL[m.target]]);
     assert.strictEqual(correctKey(q), 'c' + m.answer);
     assert.strictEqual(new Set(Object.values(m.start)).size, 6);
-    if (lv > 1) assert.strictEqual(m.dirs.length, lv - 1);
+    if (lv > 2) assert.strictEqual(m.dirs.length, lv - 1);
+    else if (lv === 2) assert.ok(m.dirs.length === 1 || (m.dirs.length === 2 && m.target === 'T'));   // 2. kademe: tek devrilme ya da iki devrilmede üst yüz
     else assert.ok(m.dirs.length <= 1);
   });
 });

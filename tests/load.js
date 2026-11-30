@@ -9,7 +9,7 @@ require('../js/gen-logic.js');
 require('../js/gen-extra.js');
 require('../js/gen-sinif3.js');
 require('../js/gen-sinif3b.js');
-require('../js/gen-sinif3c.js');
 require('../js/gen-bilsem.js');
 require('../js/span.js');
+require('../js/seviye.js');
 module.exports = require('../js/store.js');

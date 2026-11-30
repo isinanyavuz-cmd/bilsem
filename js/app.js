@@ -5,7 +5,9 @@
   const app = document.getElementById('app');
   const rng = new B.RNG((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
   const LETTERS = ['A', 'B', 'C', 'D'];
-  const EXAMS = [{ n: 20, min: 25, name: 'Kısa deneme' }, { n: 40, min: 50, name: 'Orta deneme' }, { n: 60, min: 75, name: 'Uzun deneme' }];
+  const EXAM_Q_SEC = 60;   // denemede her sorunun kendi süresi (saniye)
+  const EXAM_LOW = 10;     // son kaç saniyede geri sayım görünür
+  const EXAMS = [{ n: 20, name: 'Kısa deneme' }, { n: 40, name: 'Orta deneme' }, { n: 60, name: 'Uzun deneme' }];   // en fazla n × 60 sn = n dakika
   const PRAISE = ['Harika!', 'Süpersin!', 'Aferin!', 'Tam isabet!', 'Çok iyi!', 'Bravo!'];
   const CHEER = ['Olsun, birlikte bakalım.', 'Az kaldı!', 'Bir dahakine olacak.'];
   const DAYS = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
@@ -17,12 +19,12 @@
   let clock = null, memoT = null, trVoice = null, actx = null;
 
   /* hesap: undefined = henüz bilinmiyor, null = giriş yapılmamış, nesne = giriş yapılmış */
-  let user = undefined, loadFailed = false, authMode = 'in', authErr = '', authInfo = '', authBusy = false, authName = '';
+  let user = undefined, loadFailed = false, authMode = 'in', authErr = '', authInfo = '', authBusy = false, authName = '', authShown = '', authBad = '';
 
   /* ---------- simgeler ---------- */
   function star(on) {
-    return '<svg viewBox="0 0 24 24" class="' + (on ? 'on' : 'off') + '" aria-hidden="true"><path d="M12 2.4l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" fill="' +
-      (on ? 'var(--sun)' : 'var(--surface-2)') + '" stroke="' + (on ? 'var(--sun-dark)' : 'var(--line-strong)') + '" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+    if (on) return '<svg viewBox="0 0 24 24" class="on" aria-hidden="true"><image href="assets/kil/yildiz.webp" width="24" height="24"/></svg>';
+    return '<svg viewBox="0 0 24 24" class="off" aria-hidden="true"><path d="M12 2.4l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z" fill="var(--surface-2)" stroke="var(--line-strong)" stroke-width="1.7" stroke-linejoin="round"/></svg>';
   }
   function heart(on) {
     return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5.5 15.6 3 12.4 3 8.9 3 6.2 5 4.3 7.5 4.3c1.8 0 3.4 1 4.5 2.7 1.1-1.7 2.7-2.7 4.5-2.7C19 4.3 21 6.2 21 8.9c0 3.5-2.5 6.7-9 11.6z" fill="' +
@@ -32,38 +34,55 @@
   const I = {
     flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.4 2.2c.5 3.4 5 5.6 5 10.9a5.4 5.4 0 0 1-10.8 0c0-2.1.8-3.6 1.9-4.8.2 1.6.9 2.6 1.9 3.1-.5-3.6.4-6.9 2-9.2z" fill="#ff7a2e" stroke="#c94f10" stroke-width="1.7" stroke-linejoin="round"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5l-7 7 7 7"/></svg>',
     sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a7.6 7.6 0 0 1 0 11"/></svg>',
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>',
     del: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg>',
-    span: '<svg class="hero-ico" viewBox="0 0 56 56" aria-hidden="true">' + [['4', 3, '#fff'], ['7', 20.5, '#fff'], ['2', 38, '#ffc93c']].map((d) =>
-      '<rect x="' + d[1] + '" y="14" width="15" height="24" rx="5" fill="' + d[2] + '" stroke="#1d2b4a" stroke-width="3"/><text x="' + (d[1] + 7.5) + '" y="26" dy="0.35em" text-anchor="middle" font-size="14" font-weight="800" fill="#1d2b4a">' + d[0] + '</text>').join('') +
-      '<path d="M14 47h28m-6 -5l6 5l-6 5M42 47H14m6 -5l-6 5l6 5" fill="none" stroke="#1d2b4a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    exam: '<svg class="hero-ico" viewBox="0 0 56 56" aria-hidden="true"><rect x="8" y="5" width="32" height="42" rx="6" fill="#fff" stroke="#1d2b4a" stroke-width="3.4"/>' +
-      '<path d="M15 16h18M15 24h18M15 32h10" stroke="#b4c5e2" stroke-width="3.4" stroke-linecap="round"/>' +
-      '<circle cx="39" cy="39" r="12" fill="#ffc93c" stroke="#1d2b4a" stroke-width="3.4"/><path d="M39 32v7l4.5 3" fill="none" stroke="#1d2b4a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    span: '<img class="hero-ico" src="assets/kil/sayilar.webp" alt="">',
+    exam: '<img class="hero-ico" src="assets/kil/kronometre.webp" alt="">',
+    rocket: '<img class="kil-roket" src="assets/kil/roket.webp" alt="">',
+    avatar: '<img class="avatar-img kil-avatar" src="assets/kil/avatar.webp" alt="">',
   };
+  /* maskot: sevinc | selam | dusun */
+  const ENES = { sevinc: 'assets/kil/enes-sevinc.webp', selam: 'assets/kil/enes-selam.webp', dusun: 'assets/kil/enes-dusun.webp' };   // tam yollar: tek dosya aracı bunları gömer
+  /* Robottan önceki çocuk karakteri: avatar menüsünde "cocuk" seçilince maskot da onun pozlarına döner. */
+  const COCUK = { sevinc: 'assets/kil/cocuk-sevinc.webp', selam: 'assets/kil/cocuk-selam.webp', dusun: 'assets/kil/cocuk-dusun.webp' };
+  const COCUK_AVATAR = '<img class="avatar-img kil-avatar" src="assets/kil/cocuk-avatar.webp" alt="">';
+  /* Her hazır avatarın kendi maskotu: seçilen avatar bildirimde, sonuç ve giriş ekranında aynı pozlarla çıkar. */
+  const MASKOT = {   // tam yollar: tek dosya aracı bunları gömer
+    cocuk: COCUK,
+    '🦊': { sevinc: 'assets/kil/tilki-sevinc.webp', selam: 'assets/kil/tilki-selam.webp', dusun: 'assets/kil/tilki-dusun.webp' },
+    '🐼': { sevinc: 'assets/kil/panda-sevinc.webp', selam: 'assets/kil/panda-selam.webp', dusun: 'assets/kil/panda-dusun.webp' },
+    '🦁': { sevinc: 'assets/kil/aslan-sevinc.webp', selam: 'assets/kil/aslan-selam.webp', dusun: 'assets/kil/aslan-dusun.webp' },
+    '🐸': { sevinc: 'assets/kil/kurbaga-sevinc.webp', selam: 'assets/kil/kurbaga-selam.webp', dusun: 'assets/kil/kurbaga-dusun.webp' },
+    '🐶': { sevinc: 'assets/kil/kopek-sevinc.webp', selam: 'assets/kil/kopek-selam.webp', dusun: 'assets/kil/kopek-dusun.webp' },
+    '🦄': { sevinc: 'assets/kil/unicorn-sevinc.webp', selam: 'assets/kil/unicorn-selam.webp', dusun: 'assets/kil/unicorn-dusun.webp' },
+    '🚀': { sevinc: 'assets/kil/roket-sevinc.webp', selam: 'assets/kil/roket-selam.webp', dusun: 'assets/kil/roket-dusun.webp' },
+    '⚽': { sevinc: 'assets/kil/top-sevinc.webp', selam: 'assets/kil/top-selam.webp', dusun: 'assets/kil/top-dusun.webp' }
+  };
+  const maskot = () => { const a = Store.data.profile && Store.data.profile.avatar; return (a && MASKOT[a]) || ENES; };
+  const ALAN = { gorsel: 'assets/kil/alan-gorsel.webp', uzamsal: 'assets/kil/alan-uzamsal.webp', sayisal: 'assets/kil/alan-sayisal.webp', dikkat: 'assets/kil/alan-dikkat.webp', sozel: 'assets/kil/alan-sozel.webp' };
+  const KUPA = '<img class="kupa" src="assets/kil/kupa.webp" alt="">';
+  const enes = (poz) => '<img class="enes enes-' + poz + '" src="' + maskot()[poz] + '" alt="">';
 
-  function robot(mood, cls) {
-    const eyes = mood === 'happy'
-      ? '<path d="M15.2 27.5q3.6-5.4 7.2 0M27.6 27.5q3.6-5.4 7.2 0" fill="none" stroke="#7cf7ff" stroke-width="3" stroke-linecap="round"/>'
-      : mood === 'sad'
-        ? '<circle cx="19" cy="25" r="3" fill="#7cf7ff"/><circle cx="31" cy="25" r="3" fill="#7cf7ff"/><path d="M21 31.2q4-2.4 8 0" fill="none" stroke="#7cf7ff" stroke-width="2.2" stroke-linecap="round"/>'
-        : '<circle cx="19" cy="26" r="3.5" fill="#7cf7ff"/><circle cx="31" cy="26" r="3.5" fill="#7cf7ff"/>';
-    return '<svg class="robot' + (cls ? ' ' + cls : '') + '" viewBox="0 0 56 56" aria-hidden="true">' +
-      /* eski robot, büyüteçsiz; ortalamak için kaydırıldı */
-      '<g transform="translate(3 5)"><path d="M25 5.5v8" stroke="#1d2b4a" stroke-width="3.4" stroke-linecap="round"/><circle cx="25" cy="5.5" r="4" fill="#ffc93c" stroke="#1d2b4a" stroke-width="2.6"/>' +
-      '<rect x="6" y="12" width="38" height="32" rx="12" fill="#3d8ef7" stroke="#1d2b4a" stroke-width="3.4"/>' +
-      '<rect x="11.5" y="18" width="27" height="16" rx="8" fill="#1d2b4a"/>' + eyes + '</g></svg>';
-  }
-
-  /* avatar: hazır karakterler ya da yüklenen fotoğraf; seçilmemişse robot */
-  const AVATARS = ['🦊', '🐼', '🐯', '🦁', '🐸', '🐶', '🐱', '🐵', '🦄', '🚀', '⭐', '🌈', '⚽', '🎨', '📚', '🌟'];
-  function avatarHtml(cls) {
+  /* Avatar seçilmemişse kil robot, "cocuk" seçildiyse eski kil çocuk gösterilir. */
+  /* Hazır avatarlar kil görsel; kayıtlı değer eski emoji olarak kalır, eski seçimler kendiliğinden yeni görsele geçer. */
+  const AVATARS = ['🦊', '🐼', '🦁', '🐸', '🐶', '🦄', '🚀', '⚽'];
+  const AVATAR_KIL = {   // tam yollar: tek dosya aracı bunları gömer
+    '🦊': ['Tilki', 'assets/kil/avatar-tilki.webp'], '🐼': ['Panda', 'assets/kil/avatar-panda.webp'],
+    '🦁': ['Aslan', 'assets/kil/avatar-aslan.webp'], '🐸': ['Kurbağa', 'assets/kil/avatar-kurbaga.webp'],
+    '🐶': ['Köpek', 'assets/kil/avatar-kopek.webp'], '🦄': ['Tek boynuzlu at', 'assets/kil/avatar-unicorn.webp'],
+    '🚀': ['Roket', 'assets/kil/avatar-roket.webp'], '⚽': ['Futbol topu', 'assets/kil/avatar-top.webp']
+  };
+  const kilAvatar = (e) => '<img class="avatar-img kil-avatar" src="' + AVATAR_KIL[e][1] + '" alt="">';
+  function avatarHtml() {
     const a = Store.data.profile && Store.data.profile.avatar;
-    if (a && a.indexOf('data:') === 0) return '<img class="avatar-img ' + (cls || '') + '" src="' + a + '" alt="">';
-    if (a) return '<span class="avatar-emoji ' + (cls || '') + '" aria-hidden="true">' + esc(a) + '</span>';
-    return robot('idle', cls);
+    if (a === 'cocuk') return COCUK_AVATAR;
+    if (a && a.indexOf('data:') === 0) return '<img class="avatar-img" src="' + a + '" alt="">';
+    if (a && AVATAR_KIL[a]) return kilAvatar(a);
+    if (a) return '<span class="avatar-emoji" aria-hidden="true">' + esc(a) + '</span>';
+    return I.avatar;
   }
   function resizeImage(file, px) {
     return new Promise((resolve, reject) => {
@@ -81,58 +100,46 @@
     });
   }
 
-  /* kategori simgeleri: soru çizimleriyle aynı şekil kütüphanesinden */
+  /* kategori simgeleri: soru çizimleriyle aynı şekil kütüphanesinden; renk ve çizgi yalnızca Bilsem.Shapes'ten gelir */
   const F = (shape, color, extra) => Object.assign({ shape: shape, color: color }, extra || {});
-  const greenTile = (x, y, rot) => '<rect x="' + x + '" y="' + y + '" width="40" height="40" rx="10" fill="#3cc35f" stroke="#23924a" stroke-width="3"/>' +
-    '<g transform="translate(' + (x + 20) + ' ' + (y + 20) + ') rotate(' + rot + ') scale(.27)"><path d="M0 -40L32 -4H14V38H-14V-4H-32Z" fill="#fff"/></g>';
+  const at = (x, y, inner) => '<g transform="translate(' + x + ' ' + y + ')">' + inner + '</g>';
+  const cmdTile = (x, y, rot) => S.block(x, y, 38, 38, 'green', { rx: 10, lip: 3 }) +
+    '<g transform="translate(' + (x + 19) + ' ' + (y + 19) + ') rotate(' + rot + ') scale(.26)"><path d="M0 -40L32 -4H14V38H-14V-4H-32Z" fill="' + S.STIL.white + '"/></g>';
   const ICONS = {
     pattern: () => S.figAt(F('circle', 'red'), 0, 30, 40) + S.figAt(F('square', 'blue'), 30, 30, 40) + S.figAt(F('circle', 'red'), 60, 30, 40),
     matrix: () => S.tile(8, 8, 40) + S.figAt(F('triangle', 'green'), 8, 8, 40) + S.tile(52, 8, 40) + S.figAt(F('triangle', 'orange'), 52, 8, 40) +
       S.tile(8, 52, 40) + S.figAt(F('circle', 'green'), 8, 52, 40) + S.qtile(52, 52, 40),
-    analogy: () => S.figAt(F('star', 'yellow'), 0, 22, 56) + '<path d="M56 50h14m-6 -6l6 6l-6 6" fill="none" stroke="#566889" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' + S.figAt(F('star', 'yellow'), 68, 36, 28),
+    analogy: () => S.figAt(F('star', 'yellow'), 0, 22, 56) + S.arrow(56, 50, 69, 50, { w: 4 }) + S.figAt(F('star', 'yellow'), 68, 36, 28),
     odd: () => S.figAt(F('circle', 'blue'), 6, 6, 44) + S.figAt(F('circle', 'blue'), 50, 6, 44) + S.figAt(F('circle', 'blue'), 6, 50, 44) + S.figAt(F('square', 'orange'), 50, 50, 44),
-    rotate: () => S.figAt(F('flag', 'purple'), 6, 24, 62) + '<path d="M62 20a26 26 0 0 1 24 26" fill="none" stroke="#f08c00" stroke-width="7" stroke-linecap="round"/><path d="M86 58l-10 -13h20z" fill="#f08c00"/>',
-    mirror: () => S.figAt(F('flag', 'green'), 0, 22, 56) + '<path d="M50 10v80" stroke="#2f7de1" stroke-width="3.4" stroke-dasharray="6 6" stroke-linecap="round"/>' + S.figAt(F('flag', 'green', { mirror: true }), 44, 22, 56),
-    cubes: () => { const c = S.cubes([[2, 1], [1, 0]], 26, S.CUBE_TONES[0]); return '<g transform="translate(' + (100 - c.w) / 2 + ' ' + (100 - c.h) / 2 + ')">' + c.inner + '</g>'; },
-    fillgap: () => { const m = [[1, 2, 1], [2, 1, 2], [1, 2, 0]]; return S.Grid.draw(m, ['blue', 'yellow'], 12, 12, 76) + '<rect x="62.7" y="62.7" width="25.3" height="25.3" rx="4" fill="#fff4cc" stroke="#f0a000" stroke-width="3" stroke-dasharray="6 4"/>' + S.text(75.3, 75.3, '?', 20, { fill: '#e08600' }); },
-    overlay: () => '<rect x="8" y="14" width="52" height="52" rx="7" fill="#e3efff" stroke="#3d6fb8" stroke-width="3.4"/><rect x="40" y="34" width="52" height="52" rx="7" fill="#e3efff" fill-opacity=".8" stroke="#3d6fb8" stroke-width="3.4"/>' +
-      '<rect x="16" y="22" width="17" height="17" fill="#26324f"/><rect x="42" y="48" width="17" height="17" fill="#26324f"/><rect x="62" y="56" width="17" height="17" fill="#26324f"/>',
-    roll: () => '<polygon points="42,18 68,33 42,48 16,33" fill="#ffd233"/><polygon points="16,33 42,48 42,80 16,65" fill="#3d8ef7"/><polygon points="42,48 68,33 68,65 42,80" fill="#f2545b"/>' +
-      '<g stroke="#1d2b4a" stroke-width="3.4" stroke-linejoin="round" fill="none"><polygon points="42,18 68,33 42,48 16,33"/><polygon points="16,33 42,48 42,80 16,65"/><polygon points="42,48 68,33 68,65 42,80"/></g>' +
-      '<path d="M74 22a22 22 0 0 1 14 22" fill="none" stroke="#f08c00" stroke-width="6" stroke-linecap="round"/><path d="M91 54l-9 -12h18z" fill="#f08c00"/>',
-    view: () => { const c = S.cubes([[2, 1], [1, 0]], 20, S.CUBE_TONES[1]); return '<g transform="translate(' + (4 + (60 - c.w) / 2) + ' ' + (100 - c.h) / 2 + ')">' + c.inner + '</g>' + S.emoji(80, 30, '👁️', 30) + '<path d="M72 44l-6 6" stroke="#f08c00" stroke-width="5" stroke-linecap="round"/>'; },
-    net: () => [[1, 0], [0, 1], [1, 1], [2, 1], [3, 1], [1, 2]].map((p) => '<rect x="' + (p[0] * 24 + 4) + '" y="' + (p[1] * 24 + 14) + '" width="24" height="24" fill="#cfe3ff" stroke="#1d2b4a" stroke-width="3" stroke-linejoin="round"/>').join(''),
-    sym: () => '<rect x="10" y="14" width="30" height="30" fill="#3d8ef7"/><rect x="40" y="44" width="30" height="30" fill="#3d8ef7"/><rect x="60" y="14" width="30" height="30" fill="#cfe0fa" stroke="#3d8ef7" stroke-width="3" stroke-dasharray="6 4"/><path d="M50 4V96" stroke="#f08c00" stroke-width="4" stroke-dasharray="8 6" stroke-linecap="round"/>',
-    fold: () => '<rect x="12" y="22" width="76" height="56" rx="6" fill="#ffe9a8" stroke="#1d2b4a" stroke-width="3.4"/><path d="M50 22V78" stroke="#f08c00" stroke-width="3.4" stroke-dasharray="6 5"/><circle cx="28" cy="40" r="7" fill="#fff" stroke="#1d2b4a" stroke-width="3"/><circle cx="72" cy="40" r="7" fill="#fff" stroke="#1d2b4a" stroke-width="3"/>',
-    magic: () => [[2, 7, 6], [9, 5, 1], [4, 3, 8]].map((row, r) => row.map((v, c) => S.tile(8 + c * 29, 8 + r * 29, 27) + S.text(21.5 + c * 29, 21.5 + r * 29, r === 1 && c === 1 ? '?' : v, 17, r === 1 && c === 1 ? { fill: '#e08600' } : {})).join('')).join(''),
-    liar: () => S.emoji(27, 38, '😇', 30) + S.emoji(73, 38, '😈', 30) + S.text(50, 78, '?', 28, { fill: '#e08600' }),
-    sudoku: () => [['red', 'blue'], ['blue', 'red']].map((row, r) => row.map((col, c) => S.tile(14 + c * 38, 14 + r * 38, 36) + (r === 1 && c === 1 ? S.text(14 + c * 38 + 18, 14 + r * 38 + 18, '?', 24, { fill: '#e08600' }) : '<circle cx="' + (32 + c * 38) + '" cy="' + (32 + r * 38) + '" r="11" fill="' + S.COLORS[col].fill + '" stroke="#1d2b4a" stroke-width="3"/>')).join('')).join(''),
-    maze: () => [[24, 30, 62, 30], [24, 30, 62, 70], [24, 70, 62, 30], [24, 70, 62, 70]].map((l) => '<path d="M' + l[0] + ' ' + l[1] + 'L' + l[2] + ' ' + l[3] + '" stroke="#8aa0c4" stroke-width="4" stroke-linecap="round"/>').join('') +
-      [[24, 30], [24, 70], [62, 30], [62, 70]].map((c) => '<rect x="' + (c[0] - 11) + '" y="' + (c[1] - 11) + '" width="22" height="22" rx="6" fill="#fff" stroke="#1d2b4a" stroke-width="3"/>').join('') + S.emoji(88, 50, '🧀', 20),
-    back: () => S.text(22, 50, '?', 30, { fill: '#e08600' }) + '<path d="M42 50h16m-7 -7l7 7l-7 7" fill="none" stroke="#566889" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 50 50)"/>' + S.text(78, 50, '12', 28),
-    cook: () => S.emoji(30, 40, '🍲', 34) + S.emoji(72, 40, '🍳', 34) + '<path d="M16 72h28M58 72h28" stroke="#f2545b" stroke-width="7" stroke-linecap="round"/>',
-    sticks: () => '<path d="M16 20h68v60H16z" fill="none" stroke="#1d2b4a" stroke-width="3" stroke-dasharray="4 5"/><rect x="14" y="14" width="46" height="12" rx="6" fill="#3d8ef7" stroke="#1d2b4a" stroke-width="3"/><rect x="60" y="14" width="26" height="12" rx="6" fill="#ffd233" stroke="#1d2b4a" stroke-width="3"/><rect x="14" y="74" width="26" height="12" rx="6" fill="#ffd233" stroke="#1d2b4a" stroke-width="3"/><rect x="40" y="74" width="46" height="12" rx="6" fill="#3d8ef7" stroke="#1d2b4a" stroke-width="3"/>',
-    dots: () => [0, 1, 2].map((r) => [0, 1, 2].map((c) => '<circle cx="' + (22 + c * 28) + '" cy="' + (22 + r * 28) + '" r="5.5" fill="#1d2b4a"/>').join('')).join('') + '<path d="M50 22L78 50L50 78L22 50Z" fill="none" stroke="#f08c00" stroke-width="4" stroke-linejoin="round"/>',
-    flip: () => S.Grid.draw([[1, 0, 0], [1, 1, 0], [1, 0, 0]], ['blue', 'yellow'], 8, 28, 40) + '<path d="M54 30a20 20 0 0 1 0 38" fill="none" stroke="#f08c00" stroke-width="5" stroke-linecap="round"/><path d="M60 72l-12 -3l8 -9z" fill="#f08c00"/>' + S.Grid.draw([[0, 0, 1], [0, 1, 1], [0, 0, 1]], ['blue', 'yellow'], 54, 28, 40),
-    cipher: () => ['K', 'U', 'Ş'].map((ch, i) => S.tile(8 + i * 28, 14, 26) + S.text(21 + i * 28, 27, ch, 17)).join('') + '<path d="M50 48v10m-5 -5l5 5l5 -5" fill="none" stroke="#566889" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>' + ['L', 'Ü', 'T'].map((ch, i) => S.tile(8 + i * 28, 62, 26, { fill: '#e8ddff' }) + S.text(21 + i * 28, 75, ch, 17)).join(''),
-    equiv: () => S.figAt(F('circle', 'red'), 4, 20, 26) + S.figAt(F('circle', 'red'), 4, 52, 26) + S.text(46, 50, '=', 28, { fill: '#566889' }) + S.figAt(F('square', 'blue'), 58, 34, 34),
-    stack: () => [['#3d8ef7', 'M12 72L88 28'], ['#ffd233', 'M10 40L90 58'], ['#f2545b', 'M24 16L76 86']].map((l) =>
-      '<path d="' + l[1] + '" stroke="#1d2b4a" stroke-width="15" stroke-linecap="round"/><path d="' + l[1] + '" stroke="' + l[0] + '" stroke-width="10" stroke-linecap="round"/>').join(''),
+    rotate: () => S.figAt(F('flag', 'purple'), 6, 24, 62) + S.turn(62, 48, 27, -88, 8, { w: 7 }),
+    mirror: () => S.figAt(F('flag', 'green'), 0, 22, 56) + S.mirrorLine(50, 10, 90) + S.figAt(F('flag', 'green', { mirror: true }), 44, 22, 56),
+    cubes: () => { const c = S.cubes([[2, 1], [1, 0]], 26, S.CUBE_TONES[0]); return at((100 - c.w) / 2, (100 - c.h) / 2, c.inner); },
+    fillgap: () => S.Grid.draw([[1, 2, 1], [2, 1, 2], [1, 2, 0]], ['blue', 'yellow'], 10, 9, 80, { hole: { r: 2, c: 2, h: 1 } }),
+    overlay: () => S.board(8, 12, 52, 52, { glass: true, rx: 8 }) + S.block(16, 20, 17, 17, 'black', { flat: true }) + '<g opacity=".86">' + S.board(40, 32, 52, 52, { glass: true, rx: 8 }) + '</g>' +
+      S.block(42, 46, 17, 17, 'black', { flat: true }) + S.block(64, 56, 17, 17, 'black', { flat: true }),
+    roll: () => { const c = S.isoCube({ T: 'yellow', S: 'blue', E: 'red' }, 34); return at(6, (100 - c.h) / 2 + 4, c.inner) + S.turn(64, 46, 24, -80, 6, { w: 6 }); },
+    view: () => { const c = S.cubes([[2, 1], [1, 0]], 20, S.CUBE_TONES[1]); return at(4 + (60 - c.w) / 2, (100 - c.h) / 2, c.inner) + S.eye(80, 28, 34, -1) + S.arrow(76, 42, 66, 52, { color: S.STIL.accent, w: 4.5 }); },
+    net: () => [[1, 0], [0, 1], [1, 1], [2, 1], [3, 1], [1, 2]].map((p) => S.board(p[0] * 23 + 4, p[1] * 23 + 14, 23, 23, { paper: true, rx: 3 })).join(''),
+    sym: () => S.Grid.draw([[1, 0, 0, 0], [1, 1, 0, 0], [0, 1, 0, 0], [1, 0, 0, 0]], ['blue'], 10, 9, 80, { zone: (r, c) => c > 1 }) + S.dash('M50 3V97', { w: 4, dash: '8 6' }),
+    fold: () => S.board(12, 22, 76, 56, { paper: true, rx: 6 }) + S.dash('M50 22V79', { dash: '6 5' }) +
+      [28, 72].map((x) => '<circle cx="' + x + '" cy="40" r="7" fill="' + S.STIL.tile + '" stroke="' + S.INK + '" stroke-width="' + S.STIL.W.thin + '"/>').join(''),
+    sudoku: () => [['red', 'blue'], ['blue', 'red']].map((row, r) => row.map((col, c) => (r === 1 && c === 1 ? S.qtile(14 + c * 38, 14 + r * 38, 36) :
+      S.tile(14 + c * 38, 14 + r * 38, 36) + S.figAt(F('circle', col), 14 + c * 38, 14 + r * 38, 36))).join('')).join(''),
+    cipher: () => ['K', 'U', 'Ş'].map((ch, i) => S.tile(8 + i * 28, 12, 26) + S.text(21 + i * 28, 25, ch, 17)).join('') + S.arrow(50, 45, 50, 56, { w: 3.5 }) +
+      ['L', 'Ü', 'T'].map((ch, i) => S.tile(8 + i * 28, 62, 26, { tone: 'purple' }) + S.text(21 + i * 28, 75, ch, 17)).join(''),
+    equiv: () => S.figAt(F('circle', 'red'), 4, 20, 26) + S.figAt(F('circle', 'red'), 4, 52, 26) + S.label(46, 50, '=', 28) + S.figAt(F('square', 'blue'), 58, 34, 34),
+    stack: () => [['blue', 'M14 72L86 30'], ['yellow', 'M12 40L88 58'], ['red', 'M26 18L74 84']].map((l) => S.rope(l[1], l[0], 10)).join(''),
     numseq: () => S.tile(3, 35, 29) + S.text(17.5, 49.5, '2', 20) + S.tile(35.5, 35, 29) + S.text(50, 49.5, '4', 20) + S.qtile(68, 35, 29),
-    fruit: () => S.emoji(24, 50, '🍎', 32) + S.text(50, 50, '+', 26, { fill: '#566889' }) + S.emoji(76, 50, '🍌', 32),
-    code: () => S.figAt(F('triangle', 'red'), 0, 27, 46) + S.text(53, 50, '=', 26, { fill: '#566889' }) + S.text(78, 50, '7', 42),
-    same: () => { const m = [[1, 0, 2], [0, 1, 0], [2, 0, 0]], p = ['purple', 'yellow']; return S.Grid.draw(m, p, 5, 29, 42) + S.Grid.draw(m, p, 53, 29, 42); },
+    fruit: () => S.emoji(24, 50, '🍎', 32) + S.label(50, 50, '+', 26) + S.emoji(76, 50, '🍌', 32),
+    code: () => S.figAt(F('triangle', 'red'), 0, 27, 46) + S.label(53, 50, '=', 26) + S.text(78, 50, '7', 42),
+    same: () => { const m = [[1, 0, 2], [0, 1, 0], [2, 0, 0]], p = ['purple', 'yellow']; return S.Grid.draw(m, p, 4, 28, 44) + S.Grid.draw(m, p, 52, 28, 44); },
     count: () => S.figAt(F('star', 'yellow'), 2, 4, 46) + S.figAt(F('star', 'yellow'), 50, 18, 46) + S.figAt(F('star', 'yellow'), 14, 50, 46),
     memory: () => S.tile(6, 28, 42) + S.emoji(27, 49, '🐱', 26) + S.qtile(52, 28, 42),
-    order: () => [['#3d8ef7', 14, 34], ['#ffc93c', 40, 52], ['#f2545b', 66, 70]].map((b) =>
-      '<rect x="' + b[1] + '" y="' + (88 - b[2]) + '" width="20" height="' + b[2] + '" rx="6" fill="' + b[0] + '" stroke="#1d2b4a" stroke-width="3.4"/>').join(''),
-    path: () => greenTile(8, 14, 90) + greenTile(52, 14, 90) + greenTile(52, 54, 180),
-    machine: () => '<rect x="26" y="22" width="48" height="56" rx="12" fill="#a565f2" stroke="#1d2b4a" stroke-width="3.4"/>' + S.text(50, 50, '+2', 24, { fill: '#fff' }) +
-      S.text(11, 50, '3', 24) + S.text(89, 50, '5', 24),
+    path: () => cmdTile(9, 12, 90) + cmdTile(53, 12, 90) + cmdTile(53, 54, 180),
+    machine: () => S.block(26, 20, 48, 56, 'purple', { rx: 12, lip: 5 }) + S.text(50, 48, '+2', 24, { fill: S.STIL.white }) + S.text(11, 49, '3', 24) + S.text(89, 49, '5', 24),
     shadow: () => S.figAt(F('star', 'yellow'), 2, 14, 54) + S.figAt(F('star', 'ink'), 44, 32, 54),
-    balance: () => '<path d="M50 30V78M34 82h32" stroke="#1d2b4a" stroke-width="5" stroke-linecap="round"/><path d="M18 24L82 38" stroke="#1d2b4a" stroke-width="5" stroke-linecap="round"/>' +
-      '<circle cx="50" cy="31" r="5" fill="#ffc93c" stroke="#1d2b4a" stroke-width="2.6"/>' + S.figAt(F('circle', 'red'), 4, 26, 30) + S.figAt(F('square', 'blue'), 68, 42, 28),
-    who: () => S.emoji(27, 40, '🐱', 30) + S.emoji(73, 40, '🐶', 30) + S.text(50, 76, '?', 30, { fill: '#e08600' }),
+    balance: () => '<path d="M50 30V78M34 82h32M18 24L82 38" fill="none" stroke="' + S.INK + '" stroke-width="' + S.STIL.W.bold + '" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="31" r="5" fill="' + S.COLORS.yellow.fill + '" stroke="' + S.INK + '" stroke-width="' + S.STIL.W.thin + '"/>' + S.figAt(F('circle', 'red'), 4, 26, 30) + S.figAt(F('square', 'blue'), 68, 42, 28),
   };
   const icon = (id) => S.svg(100, 100, ICONS[id](), { cls: 'cat-svg' });
 
@@ -178,29 +185,19 @@
 
   /* ---------- oturum kurma ---------- */
   function makeItems(specs) {
-    const seen = new Set(), items = [];
-    specs.forEach((sp) => {
-      let q = null;
-      for (let t = 0; t < 6; t++) {
-        try { q = B.generate(sp.type, sp.level, rng); } catch (e) { q = null; continue; }
-        const sig = q.prompt + q.stem + (q.memo ? q.memo.html : '') + q.options.map((o) => o.key).sort().join();
-        if (!seen.has(sig)) { seen.add(sig); break; }
-      }
-      if (q) items.push({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '' });
-    });
-    return items;
+    // tekrar engeli ve benzer soruları aralama core.js'de (B.makeRound); testler de aynı yolu kullanır
+    return B.makeRound(specs, rng).map((q) => ({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '' }));
   }
   function begin(s) {
     stopTimers();
     ses = Object.assign({ idx: 0, startedAt: Date.now(), result: null }, s);
     sheet = null;
     view = 'quiz';
-    if (ses.mode === 'exam') clock = setInterval(tick, 1000);
     enter();
   }
   function startPractice(id, level) {
     const n = Store.data.settings.len;
-    begin({ mode: 'practice', cat: id, level: level, items: makeItems(Array.from({ length: n }, () => ({ type: id, level: level }))) });
+    begin({ mode: 'practice', cat: id, level: level, items: makeItems(B.practiceSpecs(id, level, n)) });   // son sorular bir üst kademeden
   }
   function startDaily(level) {
     const plan = rng.shuffle(Store.dailyPlan(rng, 10));
@@ -208,22 +205,19 @@
     begin({ mode: 'daily', fixed: level || 0, items: makeItems(plan) });
   }
   function startExam(i, level) {
-    const ex = EXAMS[i], specs = [];
-    let pool = [];
-    for (let k = 0; k < ex.n; k++) {
-      if (!pool.length) pool = rng.shuffle(B.CATS.map((c) => c.id));
-      const f = k / ex.n;
-      specs.push({ type: pool.pop(), level: level || (f < 0.25 ? 1 : f < 0.5 ? 2 : f < 0.8 ? 3 : 4) });   // seçilmediyse kolaydan zora
-    }
-    begin({ mode: 'exam', exam: i, fixed: level || 0, left: ex.min * 60, items: makeItems(specs) });
+    const ex = EXAMS[i], types = B.Exam.examCats(rng, ex.n);
+    const specs = types.map((t, k) => ({ type: t, level: level || B.Exam.examLevel(k, ex.n) }));   // seçilmediyse kolaydan zora (En Zor yok)
+    begin({ mode: 'exam', exam: i, fixed: level || 0, deadline: 0, left: EXAM_Q_SEC, items: makeItems(specs) });
   }
   function stopTimers() { clearInterval(clock); clearTimeout(memoT); clock = null; memoT = null; }
 
   function enter() {
     clearTimeout(memoT);
+    clearInterval(clock); clock = null;   // önceki sorunun süresi; yenisi soru görününce başlar
+    if (ses.mode === 'exam') ses.left = EXAM_Q_SEC;
     const it = cur();
     if (it.q.memo && !it.memoSeen) memoT = setTimeout(memoDone, it.q.memo.seconds * 1000);
-    else it.t0 = performance.now();
+    else { it.t0 = performance.now(); qClock(); }
     render();
     window.scrollTo(0, 0);
   }
@@ -233,21 +227,34 @@
     if (!it || it.memoSeen || view !== 'quiz') return;
     it.memoSeen = true;
     it.t0 = performance.now();
+    qClock();
     render();
   }
   function leave() {
     const it = cur();
     if (it && ses.mode === 'exam' && it.t0) { it.ms += performance.now() - it.t0; it.t0 = 0; }
   }
-  function tick() {
+  /* denemede soru süresi: soru görününce (hafıza sorularında resim kapanınca) başlar, bitince sıradaki soruya geçilir */
+  function qClock() {
+    clearInterval(clock); clock = null;
     if (!ses || ses.mode !== 'exam') return;
-    ses.left--;
-    const el = document.getElementById('clock');
-    if (el) {
-      el.querySelector('b').textContent = fmtTime(Math.max(0, ses.left));
-      el.classList.toggle('low', ses.left <= 60);
+    ses.deadline = Date.now() + EXAM_Q_SEC * 1000;
+    ses.left = EXAM_Q_SEC;
+    clock = setInterval(tick, 250);
+  }
+  function tick() {
+    if (!ses || ses.mode !== 'exam' || view !== 'quiz') return;
+    const left = Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000));
+    if (left !== ses.left) {
+      ses.left = left;
+      const el = document.getElementById('clock');
+      if (el) {
+        el.querySelector('b').textContent = left;
+        el.classList.toggle('hid', left > EXAM_LOW);
+        el.classList.toggle('low', left <= EXAM_LOW);
+      }
     }
-    if (ses.left <= 0) finish();
+    if (left <= 0) next();
   }
 
   function pick(i) {
@@ -273,19 +280,10 @@
   function next() {
     const it = cur();
     if (!it || view !== 'quiz') return;
-    if (ses.mode !== 'exam' && it.chosen == null) return;
-    if (ses.idx >= ses.items.length - 1) {
-      if (ses.mode === 'exam') { sheet = { kind: 'finish' }; render(); } else finish();
-      return;
-    }
+    if (ses.mode === 'exam' ? it.q.memo && !it.memoSeen : it.chosen == null) return;
+    if (ses.idx >= ses.items.length - 1) { finish(); return; }
     leave();
     ses.idx++;
-    enter();
-  }
-  function prev() {
-    if (!ses || ses.idx === 0) return;
-    leave();
-    ses.idx--;
     enter();
   }
   function finish() {
@@ -302,7 +300,7 @@
     const sec = Math.round((Date.now() - ses.startedAt) / 1000);
     if (ses.mode === 'practice') Store.setStars(ses.cat, ses.level, stars);
     if (ses.mode === 'daily') Store.finishDaily(stars);
-    if (ses.mode === 'exam') Store.addExam({ date: U.dayKey(), n: total, ok: ok, blank: blank, sec: sec });
+    if (ses.mode === 'exam') Store.addExam({ date: U.dayKey(), at: Date.now(), n: total, ok: ok, blank: blank, sec: sec });
     Store.save();
     ses.result = { ok: ok, total: total, blank: blank, stars: stars, sec: sec };
     sheet = null;
@@ -311,6 +309,23 @@
     window.scrollTo(0, 0);
     beep(stars >= 2 ? SND.win : SND.done);
   }
+
+  /* Denemeden X ile çıkış: deneme tamamlanmış sayılmaz (sonuç ve deneme kaydı yok), ama o ana kadar
+     cevaplanan sorular konu istatistiğine yazılır; böylece veli panelindeki doğruluk oranları eksik kalmaz. */
+  function abandonExam() {
+    if (!ses || ses.mode !== 'exam' || view !== 'quiz' || ses.result) return 0;
+    leave();
+    let n = 0;
+    ses.items.forEach((it) => {
+      if (it.chosen == null) return;
+      Store.recordAnswer(it.q.type, it.q.level, it.chosen === it.q.answer, it.ms);
+      n++;
+    });
+    if (n) Store.save();
+    ses.result = { abandoned: true, answered: n };
+    return n;
+  }
+  const examAnswered = () => (ses && ses.mode === 'exam' ? ses.items.filter((it) => it.chosen != null).length : 0);
 
   /* ---------- ana sayfa ---------- */
   const STAR_MAX = B.LEVELS.length * 3;
@@ -325,33 +340,29 @@
   function spanRecords() {
     const best = Store.data.span.best;
     const list = Span.LEVELS.map((l) => ({ name: l.name, v: Math.max(best[l.id].both, best[l.id].fwd, best[l.id].bwd) })).filter((x) => x.v);
-    return list.length ? 'Rekor: ' + list.map((x) => x.name + ' ' + x.v + ' basamak').join(' · ') : 'Henüz rekor yok.';
+    return list.length ? 'Rekor: ' + list.map((x) => x.name + ' ' + x.v + ' basamak').join(' · ') : 'Sayıları düzden ve tersten hatırla';
   }
   function homeView() {
     const done = Store.dailyDone();
     const pname = user && user.name ? esc(user.name) : 'Enes';
     return '<div class="page home">' +
       '<header class="top"><div class="brand">' +
-      '<button type="button" class="avatar-card" data-act="account" aria-label="Hesap bilgileri">' + avatarHtml('') + '</button>' +
+      '<button type="button" class="avatar-card" data-act="account" aria-label="Hesap bilgileri">' + avatarHtml() + '</button>' +
       '<div class="title-wrap"><div class="title-line"><span class="brand-name">' + pname + ' <b>BİLSEM\'e</b> Hazırlanıyor</span>' +
       '<span class="chips chips-inline"><span class="chip">' + star(true) + '<b>' + Store.totalStars() + '</b><small>yıldız</small></span>' +
       '<span class="chip">' + I.flame + '<b>' + Store.streak() + '</b><small>gün üst üste</small></span></span></div>' +
       '<span class="brand-sub">2. ve 3. sınıf · genel yetenek alıştırmaları</span></div></div>' +
       '<button type="button" class="btn btn-ghost btn-sm parent-corner" data-act="parent">Veli paneli</button></header>' +
       '<section class="hero">' +
-      '<button type="button" class="hero-card hero-daily" data-act="daily">' + robot(done ? 'happy' : 'idle') +
+      '<button type="button" class="hero-card hero-daily" data-act="daily">' +
       '<span class="hc"><span class="hc-title">Günün Görevi</span><span class="hc-text">' +
-      (done ? 'Bugünkü görev tamam. İstersen yeniden oyna.' : 'Her konudan karışık 10 soru. Yaklaşık 10 dakika sürer.') +
-      '</span><span class="hero-go">' + (done ? 'Tekrar oyna' : 'Başla') + '</span></span></button>' +
+      (done ? 'Bugünkü görev tamam.' : '10 soru · 10 dakika') +
+      '</span><span class="hero-go">' + (done ? 'Tekrar oyna' : 'Başla') + I.back + '</span></span></button>' +
       '<button type="button" class="hero-card hero-exam" data-act="exam-pick">' + I.exam +
-      '<span class="hc"><span class="hc-title">Deneme Sınavı</span><span class="hc-text">Süreli ve karışık sorular. Cevaplar sınav bitince gösterilir.</span>' +
-      '<span class="hero-go">Sınav seç</span></span></button></section>' +
-      '<section class="area" style="--area: var(--a-hafiza)"><h2>Sayı Hafızası</h2>' +
-      '<button type="button" class="span-card" data-act="span-pick">' + I.span +
-      '<span class="hc"><span class="hc-title">Sayıyı aklında tut</span><span class="hc-text">Sayıya bak; kapanınca süre bitmeden klavyeyle düzden ve tersten yaz. ' +
-      Span.MIN + ' basamakla başlar, ' + Span.MAX + ' basamağa kadar uzar.</span><span class="span-recs">' + spanRecords() + '</span></span>' +
-      '<span class="hero-go">Başla</span></button></section>' +
-      B.AREAS.map((a) => '<section class="area" style="--area: var(--a-' + a.id + ')"><h2>' + a.name + '</h2><div class="cat-grid">' +
+      '<span class="hc"><span class="hc-title">Deneme Sınavı</span><span class="hc-text">Süreli ve karışık sorular</span></span>' + I.back + '</button>' +
+      '<button type="button" class="hero-card hero-memory" data-act="span-pick">' + I.span +
+      '<span class="hc"><span class="hc-title">Sayı Hafızası</span><span class="hc-text">' + spanRecords() + '</span></span>' + I.back + '</button></section>' +
+      B.AREAS.map((a) => '<section class="area" style="--area: var(--a-' + a.id + ')"><h2><img class="alan-ico" src="' + ALAN[a.id] + '" alt="">' + a.name + '</h2><div class="cat-grid">' +
         B.CATS.filter((c) => c.area === a.id).map(catCard).join('') + '</div></section>').join('') +
       '<p class="foot">Her gün kısa bir çalışma, arada bir uzun çalışmadan daha çok işe yarar.' +
       (app.dataset.surum ? '<span class="surum">Sürüm ' + app.dataset.surum + '</span>' : '') + '</p></div>';
@@ -374,11 +385,11 @@
   function quizTop() {
     const n = ses.items.length, exam = ses.mode === 'exam';
     const right = exam
-      ? '<span class="chip chip-time' + (ses.left <= 60 ? ' low' : '') + '" id="clock">' + I.clock + '<b>' + fmtTime(Math.max(0, ses.left)) + '</b></span>'
+      ? '<span class="chip chip-time ' + (ses.left <= EXAM_LOW ? 'low' : 'hid') + '" id="clock">' + I.clock + '<b>' + ses.left + '</b></span>'
       : '<span class="chip">' + star(true) + '<b>' + ses.items.filter((it) => it.chosen != null && it.chosen === it.q.answer).length + '</b></span>';
     return '<header class="quiz-top"><button type="button" class="icon-btn" data-act="quit" aria-label="Çık">' + I.x + '</button>' +
-      '<div class="prog"><div class="prog-bar" style="width:' + pct(ses.idx + (ses.mode !== 'exam' && cur().chosen != null ? 1 : 0), n) + '%"></div>' +
-      '<span class="prog-txt">' + (ses.idx + 1) + ' / ' + n + '</span></div>' + right + '</header>';
+      '<div class="prog" aria-hidden="true"><div class="prog-bar" style="width:' + pct(ses.idx + 1, n) + '%"></div></div>' +
+      '<span class="prog-txt">' + (ses.idx + 1) + ' / ' + n + '</span>' + right + '</header>';
   }
   function quizView() {
     const it = cur(), q = it.q, cat = B.catById(q.type), exam = ses.mode === 'exam';
@@ -387,27 +398,24 @@
       return '<div class="page quiz memo"' + area + '>' + quizTop() + '<h1>Resimlere iyi bak!</h1>' +
         '<div class="paper stem">' + q.memo.html + '</div>' +
         '<div class="memo-bar"><i style="animation-duration:' + q.memo.seconds + 's"></i></div>' +
-        '<button type="button" class="btn btn-ghost" data-act="memo-done">Hazırım</button></div>';
+        (exam ? '' : '<button type="button" class="btn btn-ghost" data-act="memo-done">Hazırım</button>') + '</div>';
     }
     const answered = it.chosen != null && !exam, last = ses.idx === ses.items.length - 1;
-    const tag = '<span class="q-tag">' + cat.name + ' · ' + B.LEVEL_NAMES[q.level] + '</span>';
+    const tag = exam ? '' : '<span class="q-tag">' + cat.name + ' · ' + B.LEVEL_NAMES[q.level] + '</span>';   // gerçek sınavda tür ve kademe yazmaz
     const prompt = '<div class="q-prompt"><h1>' + q.prompt + '</h1>' +
       (trVoice ? '<button type="button" class="icon-btn" data-act="speak" aria-label="Soruyu sesli oku">' + I.sound + '</button>' : '') + '</div>';
     const stem = q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '';
-    // öncüllü sorularda (Kim Hangisi, Sıralama) soru cümlesi öncüllerin altında durur
-    let html = '<div class="page quiz"' + area + '>' + quizTop() +
-      (q.promptBelow ? tag + stem + prompt : '<div class="q-head">' + tag + prompt + '</div>' + stem) +
+    let html = '<div class="page quiz' + (q.type === 'cubes' ? ' quiz-cubes' : '') + '"' + area + '>' + quizTop() +
+      '<div class="q-head">' + tag + prompt + '</div>' + stem +
       optsHtml(q, it, exam ? 'exam' : answered ? 'done' : 'live');
     if (answered) {
       const ok = it.chosen === q.answer;
-      html += '<div class="fb ' + (ok ? 'fb-ok' : 'fb-no') + '" role="status">' + robot(ok ? 'happy' : 'sad', 'badge') +
+      html += '<div class="fb ' + (ok ? 'fb-ok' : 'fb-no') + '" role="status">' + enes(ok ? 'sevinc' : 'selam') +
         '<div class="fb-msg"><b>' + it.msg + '</b>' + (ok ? '' : 'Doğru cevap ' + LETTERS[q.answer] + ' şıkkı. ') + q.explain + '</div>' +
         '<button type="button" class="btn btn-sun" data-act="next">' + (last ? 'Bitir' : 'Devam') + '</button></div>';
     }
     if (exam) {
-      html += '<div class="exam-nav"><button type="button" class="btn btn-ghost" data-act="prev"' + (ses.idx === 0 ? ' disabled' : '') + '>Önceki</button>' +
-        '<button type="button" class="btn btn-ghost" data-act="finish-ask">Sınavı bitir</button>' +
-        (last ? '' : '<button type="button" class="btn btn-sun" data-act="next">Sonraki</button>') + '</div>';
+      html += '<div class="exam-nav"><button type="button" class="btn btn-sun" data-act="next">' + (last ? 'Bitir' : 'Sonraki') + '</button></div>';
     }
     return html + '</div>';
   }
@@ -511,7 +519,7 @@
 
     if (span.phase === 'over') {
       const rec = Store.data.span.best[g.level][g.mode];
-      return '<div class="page result" style="--area: var(--a-hafiza)">' + robot(g.best ? 'happy' : 'idle', 'badge') +
+      return '<div class="page result" style="--area: var(--a-hafiza)"><div class="result-art">' + enes(g.best ? 'sevinc' : 'dusun') + (g.won ? KUPA : '') + '</div>' +
         '<h1>' + (g.won ? Span.MAX + ' basamağı da bildin!' : g.best ? 'Güzel hafıza!' : 'Bu sefer olmadı') + '</h1>' +
         '<div class="score">' + g.best + '<small> basamak</small></div>' +
         '<p class="result-sub">' + lvl.name + ' · ' + mode.name + ' · ' + g.hits + ' doğru, ' + (g.trials - g.hits) + ' yanlış · ' + (span.record ? 'Yeni rekor!' : rec ? 'Rekorun ' + rec + ' basamak' : 'Henüz rekor yok') + '</p>' +
@@ -544,7 +552,7 @@
     const nextInfo = g.over ? (g.won ? 'En uzun sayıyı da bildin.' : 'Canların bitti.')
       : span.ok ? 'Sıradaki sayı ' + g.len + ' basamaklı.' : 'Aynı uzunlukta yeni bir sayı gelecek. Kalan can: ' + g.lives + '.';
     return open + '<div class="paper span-result">' + rows + '</div>' +
-      '<div class="fb ' + (span.ok ? 'fb-ok' : 'fb-no') + '" role="status">' + robot(span.ok ? 'happy' : 'sad', 'badge') +
+      '<div class="fb ' + (span.ok ? 'fb-ok' : 'fb-no') + '" role="status">' + enes(span.ok ? 'sevinc' : 'selam') +
       '<div class="fb-msg"><b>' + (span.ok ? rng.pick(PRAISE) : 'Olmadı, bir daha deneyelim.') + '</b>' + nextInfo + '</div>' +
       '<button type="button" class="btn btn-sun" data-act="span-next">' + (g.over ? 'Bitir' : 'Devam') + '</button></div></div>';
   }
@@ -569,11 +577,11 @@
     } else {
       sub = EXAMS[ses.exam].name + ' · ' + (ses.fixed ? B.LEVEL_NAMES[ses.fixed] : 'karışık kademe') + ' · ' + r.blank + ' boş · süre ' + fmtTime(r.sec);
     }
-    let html = '<div class="page result">' + robot(p >= 0.5 ? 'happy' : 'idle', 'badge') + '<h1>' + title + '</h1>';
+    let html = '<div class="page result"><div class="result-art">' + enes(p >= 0.7 ? 'sevinc' : p >= 0.5 ? 'selam' : 'dusun') + (p >= 0.9 ? KUPA : '') + '</div><h1>' + title + '</h1>';
     if (!exam) html += '<div class="big-stars">' + [0, 1, 2].map((i) => star(i < r.stars)).join('') + '</div>';
     html += '<div class="score">' + r.ok + '<small> / ' + r.total + ' doğru</small></div><p class="result-sub">' + sub + '</p>';
     if (ses.mode !== 'practice') html += '<div class="card"><h2>Konulara göre</h2>' + areaBars(ses.items) + '</div>';
-    html += '<div class="card"><h2>Sorulara tekrar bak</h2><div class="qchips">' + ses.items.map((it, i) => {
+    html += '<div class="card"><h2>Sorulara tekrar bak</h2><p class="qchip-key"><span class="qchip ok">✓</span>doğru <span class="qchip no">✗</span>yanlış <span class="qchip blank">–</span>boş</p><div class="qchips">' + ses.items.map((it, i) => {
       const cls = it.chosen == null ? 'blank' : it.chosen === it.q.answer ? 'ok' : 'no';
       return '<button type="button" class="qchip ' + cls + '" data-act="review" data-i="' + i + '" aria-label="Soru ' + (i + 1) + '">' + (i + 1) + '</button>';
     }).join('') + '</div></div>';
@@ -587,8 +595,42 @@
   }
 
   /* ---------- veli paneli ---------- */
+  /* ---------- seviye tespiti (Bilsem.Seviye) ---------- */
+  const CONF = { az: 'az veri, tahmini', orta: 'orta güven', iyi: 'güvenilir' };
+  const fmtLvl = (t) => String(t.toFixed(1)).replace('.', ',');
+  function lvlTag(e) {
+    if (!e) return '<span class="lvl-tag none">—</span>';
+    return '<span class="lvl-tag l' + e.level + (e.conf === 'az' ? ' soft' : '') + '" title="' + CONF[e.conf] + '">' + B.LEVEL_NAMES[e.level] + ' <small>' + fmtLvl(e.theta) + '</small></span>';
+  }
+  /* 1 ile 4.9 arasındaki seviyeyi çubukta gösterir; çizgiler kademe sınırlarıdır */
+  function lvlBar(e) {
+    const w = e ? Math.round(((e.theta - 1) / 3.9) * 100) : 0;
+    return '<span class="lvl-bar" aria-hidden="true">' + (e ? '<i style="width:' + Math.max(3, w) + '%"></i>' : '') + '</span>';
+  }
+  function levelCard(rows) {
+    const who = esc(user && user.name ? user.name : 'Çocuğun');
+    const L = Store.levels();
+    if (!L.all) {
+      return '<div class="card"><h2>Seviye tespiti</h2><p class="note">Seviye, her konuda verilen cevapların doğruluğundan ve süresinden hesaplanır. Henüz yeterli cevap yok; bir konuda en az 3 soru çözülünce burada görünür.</p></div>';
+    }
+    const areas = (B.AREAS || []).map((a) => {
+      const e = L.areas[a.id];
+      return '<div class="lvl-row" style="--area: var(--a-' + a.id + ')"><span class="lvl-name">' + a.formal + '</span>' + lvlBar(e) + (e ? lvlTag(e) : '<span class="lvl-tag none">veri yok</span>') + '</div>';
+    }).join('');
+    const est = rows.filter((r) => r.e && r.e.n >= 3);
+    const slow = est.filter((r) => r.e.speed === 'yavas' && r.e.acc != null && r.e.acc >= 0.6);
+    const rush = est.filter((r) => r.e.rush);
+    const notes = [];
+    if (rush.length) notes.push('<p class="note"><b>Acele ediyor olabilir:</b> ' + rush.map((r) => r.c.name).join(', ') + '. Son cevaplarda birkaç saniyede verilen yanlışlar var; soruyu sonuna kadar okumasını hatırlatın.</p>');
+    if (slow.length) notes.push('<p class="note"><b>Doğru ama yavaş:</b> ' + slow.map((r) => r.c.name + ' (' + r.e.sec + ' sn)').join(', ') + '. Sınavda soru başına süre sınırlı; bu konularda aynı kademede biraz daha pratik hız kazandırır.</p>');
+    return '<div class="card"><h2>' + who + ' şu an hangi seviyede?</h2>' +
+      '<div class="lvl-all"><b>' + B.LEVEL_NAMES[L.all.level] + '</b><span>genel seviye · ' + fmtLvl(L.all.theta) + ' / 4 · ' + L.all.n + ' cevaba göre, ' + CONF[L.all.conf] + '</span></div>' +
+      '<div class="lvl-rows">' + areas + '</div>' + notes.join('') +
+      '<p class="note">Nasıl hesaplanır: her konuda son 40 cevaba bakılır; hangi kademede çözüldüğü, doğru olup olmadığı ve ne kadar sürdüğü birlikte değerlendirilir. Bir kademedeki soruların yaklaşık %70\'ini doğru yapıyorsa o kademededir. Hızlı doğru cevaplar seviyeyi daha çok yükseltir; uzun süren doğrular da sayılır ama biraz daha az. Son cevaplar daha ağır basar. Az veride tahmin temkinlidir, birkaç cevapla birden değişmez. Alıştırmadaki "Sana uygun seviye" ve Günün Görevi\'ndeki "Bana uygun" seçeneği bu seviyeyi kullanır.</p></div>';
+  }
+
   function parentView() {
-    const rows = B.CATS.map((c) => ({ c: c, s: Store.cat(c.id) }));
+    const rows = B.CATS.map((c) => ({ c: c, s: Store.cat(c.id), e: Store.level(c.id) }));
     const seen = rows.reduce((a, r) => a + r.s.seen, 0), ok = rows.reduce((a, r) => a + r.s.ok, 0), ms = rows.reduce((a, r) => a + r.s.ms, 0);
     const set = Store.data.settings;
     const weak = rows.filter((r) => r.s.seen >= 5 && r.s.ok / r.s.seen < 0.7).sort((a, b) => a.s.ok / a.s.seen - b.s.ok / b.s.seen).slice(0, 3);
@@ -612,10 +654,10 @@
         (strong.length ? '<p class="note"><b>Güçlü olduğu konular:</b> ' + strong.map((r) => r.c.name).join(', ') + '.</p>' : '');
     }
 
-    const table = '<div class="table-wrap"><table><thead><tr><th>Konu</th><th class="num">Çözülen</th><th class="num">Doğru</th><th class="num">Ort. süre</th><th>Son cevaplar</th><th class="num">Yıldız</th></tr></thead><tbody>' +
+    const table = '<div class="table-wrap"><table><thead><tr><th>Konu</th><th>Seviye</th><th class="num">Çözülen</th><th class="num">Doğru</th><th class="num">Ort. süre</th><th>Son cevaplar</th><th class="num">Yıldız</th></tr></thead><tbody>' +
       rows.map((r) => {
         const s = r.s, acc = s.seen ? pct(s.ok, s.seen) : null;
-        return '<tr style="--area: var(--a-' + r.c.area + ')"><td><span class="dot"></span>' + r.c.name + '</td><td class="num">' + s.seen + '</td>' +
+        return '<tr style="--area: var(--a-' + r.c.area + ')"><td><span class="dot"></span>' + r.c.name + '</td><td>' + lvlTag(r.e) + '</td><td class="num">' + s.seen + '</td>' +
           '<td class="num">' + (acc == null ? '—' : '<span class="pill ' + (s.seen >= 5 && acc < 70 ? 'weak' : s.seen >= 5 && acc >= 90 ? 'strong' : '') + '">%' + acc + '</span>') + '</td>' +
           '<td class="num">' + (s.seen ? Math.round(s.ms / s.seen / 1000) + ' sn' : '—') + '</td>' +
           '<td><span class="dots">' + s.recent.slice(-10).map((v) => '<i class="' + (v ? '' : 'x') + '"></i>').join('') + '</span></td>' +
@@ -632,6 +674,7 @@
       '<div class="tile"><b>' + (seen ? '%' + pct(ok, seen) : '—') + '</b><span>doğru cevap oranı</span></div>' +
       '<div class="tile"><b>' + Math.round(ms / 60000) + ' dk</b><span>soru başında geçen süre</span></div>' +
       '<div class="tile"><b>' + Store.streak() + '</b><span>gün üst üste çalışma</span></div></div>' +
+      levelCard(rows) +
       '<div class="card"><h2>Son 7 gün: çözülen soru sayısı</h2>' + week + '</div>' +
       '<div class="card"><h2>Öneriler</h2>' + advice + '</div>' +
       '<div class="card"><h2>Konulara göre durum</h2>' + table + '</div>' +
@@ -649,6 +692,7 @@
       '<div class="set-row"><span>Ses efektleri</span>' + seg('sound', [[true, 'Açık'], [false, 'Kapalı']], set.sound) + '</div>' +
       '<div class="set-row"><span>Sayı Hafızası\'nda yazarken süre</span>' + seg('spanTypeTimed', [[true, 'Süreli'], [false, 'Süresiz']], set.spanTypeTimed !== false) + '</div>' +
       '<div class="set-row"><span>Alıştırmadaki soru sayısı</span>' + seg('len', [[5, '5'], [10, '10'], [15, '15']], set.len) + '</div>' +
+      '<div class="set-row"><span>Veli şifresi</span><button type="button" class="btn btn-ghost btn-sm" data-act="pin-change">Değiştir</button></div>' +
       '<div class="set-row"><span>Bütün ilerlemeyi sil</span><button type="button" class="btn btn-ghost btn-sm" data-act="reset-ask">Sıfırla</button></div>' +
       '</div>' +
       '<div class="card"><h2>Sınav hakkında</h2>' +
@@ -669,7 +713,7 @@
           B.LEVEL_NAMES[lv] + (lv === rec ? '<small>Sana uygun seviye</small>' : '') + '</span>' + starsRow(st.stars[lv - 1]) + '</button>').join('') +
         '</div><p class="note">' + Store.data.settings.len + ' soruluk alıştırma. Soruların çoğunu doğru yaparsan yıldız kazanırsın.</p>';
     } else if (sheet.kind === 'daily') {
-      body = '<div class="sheet-head"><span class="cat-ico">' + robot('happy') + '</span><div><h2>Günün Görevi</h2><p>Her konudan karışık 10 soru. Hangi kademede olsun?</p></div>' + closeBtn + '</div><div class="levels">' +
+      body = '<div class="sheet-head"><span class="cat-ico">' + I.rocket + '</span><div><h2>Günün Görevi</h2><p>Her konudan karışık 10 soru. Hangi kademede olsun?</p></div>' + closeBtn + '</div><div class="levels">' +
         '<button type="button" class="level rec" data-act="daily-go" data-level="0"><span>Bana uygun<small>Her konuda kendi kademen</small></span></button>' +
         B.LEVELS.map((lv) => '<button type="button" class="level" data-act="daily-go" data-level="' + lv + '"><span>' + B.LEVEL_NAMES[lv] + '</span></button>').join('') + '</div>';
     } else if (sheet.kind === 'exam') {
@@ -677,9 +721,9 @@
       body = '<div class="sheet-head"><div><h2>Deneme Sınavı</h2><p>Bütün konulardan sorular. Önce kademeyi, sonra uzunluğu seç.</p></div>' + closeBtn + '</div>' +
         '<div class="set-row"><span>Kademe</span><span class="seg">' + [0].concat(B.LEVELS).map((l) =>
           '<button type="button" class="' + (l === lv ? 'on' : '') + '" data-act="exam-level" data-level="' + l + '" aria-pressed="' + (l === lv) + '">' + (l ? B.LEVEL_NAMES[l] : 'Karışık') + '</button>').join('') + '</span></div>' +
-        '<p class="tip">' + (lv ? 'Bütün sorular <b>' + B.LEVEL_NAMES[lv] + '</b> kademesinden gelir.' : '<b>Karışık:</b> sorular kolaydan en zora doğru sıralanır.') + '</p><div class="levels">' +
-        EXAMS.map((e, i) => '<button type="button" class="level" data-act="exam" data-i="' + i + '"><span>' + e.name + '<small>' + e.n + ' soru · ' + e.min + ' dakika</small></span></button>').join('') +
-        '</div><p class="note">Sınav sırasında doğru cevap gösterilmez. İstediğin soruya geri dönüp cevabını değiştirebilirsin.</p>';
+        '<p class="tip">' + (lv ? 'Bütün sorular <b>' + B.LEVEL_NAMES[lv] + '</b> kademesinden gelir.' : '<b>Karışık:</b> sorular kolaydan zora doğru sıralanır.') + '</p><div class="levels">' +
+        EXAMS.map((e, i) => '<button type="button" class="level" data-act="exam" data-i="' + i + '"><span>' + e.name + '<small>' + e.n + ' soru · en fazla ' + e.n + ' dakika</small></span></button>').join('') +
+        '</div><p class="note">Her sorunun 60 saniyesi var. Süre bitince sıradaki soruya geçilir; geri dönülmez. Doğru cevaplar sınav bitince gösterilir.</p>';
     } else if (sheet.kind === 'span') {
       const set = Store.data.settings, st = set.spanStart, lv = Span.levelOf(set.spanLevel), rec = Store.data.span.best[lv.id], sec = fmtSec(Span.seconds(st, lv.id)), timed = set.spanTypeTimed !== false;
       body = '<div class="sheet-head"><span class="cat-ico">' + I.span + '</span><div><h2>Sayı Hafızası</h2><p>Sayı bir süre görünür ve kapanır. Sonra süre bitmeden klavyeyle yazarsın.</p></div>' + closeBtn + '</div>' +
@@ -698,44 +742,80 @@
         '<form class="pin-form" data-form="pin" autocomplete="off">' +
         '<input id="pin" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" aria-label="Veli şifresi"' + (sheet.wrong ? ' aria-invalid="true"' : '') + '>' +
         (sheet.wrong ? '<p class="pin-err" role="alert">Şifre yanlış. Tekrar dene.</p>' : '') +
-        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button><button type="submit" class="btn btn-sun">Giriş</button></div></form>';
+        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button><button type="submit" class="btn btn-sun">Giriş</button></div>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="pin-forgot">Şifremi unuttum</button></form>';
+    } else if (sheet.kind === 'pinset') {
+      const first = !Store.hasPin();
+      body = '<div class="sheet-head"><div><h2>' + (first ? 'Veli şifresi belirle' : 'Yeni veli şifresi') + '</h2><p>' +
+        (first ? 'Veli paneli bir şifreyle korunur. Çocuğunun bilmediği 4–12 rakamlı bir şifre seç.' : '4–12 rakamlı yeni şifreyi iki kez yaz.') + '</p></div>' + closeBtn + '</div>' +
+        '<form class="pin-form" data-form="pinset" autocomplete="off">' +
+        '<label class="field"><span>Şifre</span><input id="pin" name="a" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="new-password"></label>' +
+        '<label class="field"><span>Şifre (tekrar)</span><input name="b" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="new-password"></label>' +
+        (sheet.err ? '<p class="pin-err" role="alert">' + esc(sheet.err) + '</p>' : '') +
+        '<p class="note">Şifre hesabında saklanır; her cihazda aynıdır. Unutursan hesaptan çıkıp yeniden giriş yaparak yenisini belirleyebilirsin.</p>' +
+        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button><button type="submit" class="btn btn-sun">Kaydet</button></div></form>';
+    } else if (sheet.kind === 'pinforgot') {
+      body = '<div class="sheet-head"><div><h2>Veli şifresini mi unuttun?</h2><p>Yeni şifre belirlemek için önce hesabının şifresiyle (ya da Google veya Apple ile) yeniden giriş yapman gerekir.</p></div>' + closeBtn + '</div>' +
+        '<p class="tip">Çıkış yap, sonra yeniden giriş yap. Girişten sonraki ' + PIN_RESET_MIN + ' dakika içinde Veli paneli düğmesine basınca yeni şifre belirleyebilirsin. İlerleme hesabında saklı olduğu için kaybolmaz.</p>' +
+        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button><button type="button" class="btn btn-sun" data-act="logout">Çıkış yap</button></div>';
     } else if (sheet.kind === 'quit') {
       body = '<div class="sheet-head"><div><h2>Çıkmak istiyor musun?</h2><p>' +
-        (view === 'span' ? 'Oyundan çıkarsan bu oyun biter. Ulaştığın rekor kaydedildi.' : ses.mode === 'exam' ? 'Sınavdan çıkarsan cevapların kaydedilmez.' : 'Şimdiye kadar çözdüğün sorular kaydedildi. Yıldız kazanmak için alıştırmayı bitirmelisin.') +
+        (view === 'span' ? 'Oyundan çıkarsan bu oyun biter. Ulaştığın rekor kaydedildi.' : ses.mode === 'exam' ? 'Çıkarsan bu deneme yarım kalır ve sonucu verilmez. ' + (examAnswered() ? 'Şimdiye kadar cevapladığın ' + examAnswered() + ' soru konu istatistiklerine yazılır.' : 'Henüz cevapladığın soru yok.') : 'Şimdiye kadar çözdüğün sorular kaydedildi. Yıldız kazanmak için alıştırmayı bitirmelisin.') +
         '</p></div></div><div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="home">Çık</button><button type="button" class="btn btn-sun" data-act="close">Devam et</button></div>';
-    } else if (sheet.kind === 'finish') {
-      const blank = ses.items.filter((it) => it.chosen == null).length;
-      body = '<div class="sheet-head"><div><h2>Sınavı bitirelim mi?</h2><p>' + (blank ? blank + ' soru boş kaldı. Geri dönüp cevaplayabilirsin.' : 'Bütün soruları cevapladın.') +
-        '</p></div></div><div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Geri dön</button><button type="button" class="btn btn-sun" data-act="finish">Bitir</button></div>';
     } else if (sheet.kind === 'account') {
       const a = Store.data.profile && Store.data.profile.avatar;
-      const prov = { password: 'E-posta ve şifre', 'google.com': 'Google', 'apple.com': 'Apple' }[user && user.provider] || 'E-posta ve şifre';
-      body = '<div class="sheet-head"><div class="acc-big">' + avatarHtml('acc-art') + '</div><div><h2>' + esc(user ? user.name : 'Hesap') + '</h2><p>Karakterini seç ya da kendi fotoğrafını yükle.</p></div>' + closeBtn + '</div>' +
-        '<div class="acc-info"><div><small>Kullanıcı adı</small><b>' + esc(user ? user.name : '—') + '</b></div>' +
-        '<div><small>E-posta</small><b>' + esc(user && user.email ? user.email : '—') + '</b></div>' +
-        '<div><small>Giriş yöntemi</small><b>' + prov + '</b></div></div>' +
+      const prov = { password: 'E-posta ve şifre', username: 'Kullanıcı adı ve şifre', 'google.com': 'Google', 'apple.com': 'Apple' }[user && user.provider] || 'E-posta ve şifre';
+      body = '<div class="sheet-head"><div class="acc-big">' + avatarHtml() + '</div><div><h2><button type="button" class="acc-name" data-act="rename-ask" title="Adını değiştir">' + esc(user ? user.name : 'Hesap') + '</button></h2><p>Karakterini seç ya da kendi fotoğrafını yükle.</p></div>' + closeBtn + '</div>' +
+        '<div class="acc-info"><div><small>Kullanıcı adı</small><div class="acc-row"><button type="button" class="acc-name" data-act="rename-ask" title="Adını değiştir"><b>' + esc(user ? user.name : '—') + '</b></button>' +
+        '<button type="button" class="btn btn-ghost btn-sm acc-edit" data-act="rename-ask">' + I.pen + 'Değiştir</button></div></div>' +
+        (user && user.login ? '<div><small>Giriş adı</small><b>' + esc(user.login) + '</b></div>' : '<div><small>E-posta</small><b>' + esc(user && user.email ? user.email : '—') + '</b></div>') +
+        '<div><small>Giriş yöntemi</small><b>' + prov + '</b></div>' +
+        (sheet.info ? '<p class="acc-ok" role="status">' + esc(sheet.info) + '</p>' : '') + '</div>' +
         '<div class="avatar-grid">' +
-        '<button type="button" class="avatar-opt' + (!a ? ' on' : '') + '" data-act="avatar-set" data-v="" aria-label="Robot" aria-pressed="' + (!a) + '">' + robot('idle', '') + '</button>' +
-        AVATARS.map((e) => '<button type="button" class="avatar-opt' + (a === e ? ' on' : '') + '" data-act="avatar-set" data-v="' + e + '" aria-label="' + e + '" aria-pressed="' + (a === e) + '">' + e + '</button>').join('') +
+        '<button type="button" class="avatar-opt' + (!a ? ' on' : '') + '" data-act="avatar-set" data-v="" aria-label="Robot" aria-pressed="' + (!a) + '">' + I.avatar + '</button>' +
+        '<button type="button" class="avatar-opt' + (a === 'cocuk' ? ' on' : '') + '" data-act="avatar-set" data-v="cocuk" aria-label="Çocuk" aria-pressed="' + (a === 'cocuk') + '">' + COCUK_AVATAR + '</button>' +
+        AVATARS.map((e) => '<button type="button" class="avatar-opt' + (a === e ? ' on' : '') + '" data-act="avatar-set" data-v="' + e + '" aria-label="' + AVATAR_KIL[e][0] + '" aria-pressed="' + (a === e) + '">' + kilAvatar(e) + '</button>').join('') +
         '</div>' +
-        '<div class="sheet-actions"><label class="btn btn-ghost avatar-file">Fotoğraf seç<input type="file" accept="image/*" data-file="avatar" hidden></label></div>' +
+        '<div class="sheet-actions"><label class="btn btn-ghost avatar-file" for="avatar-file">' + (sheet.busy ? 'Fotoğraf hazırlanıyor…' : 'Fotoğraf seç') + '</label></div>' +
+        (sheet.err ? '<p class="pin-err" role="alert">' + esc(sheet.err) + '</p>' : '') +
         '<div class="sheet-actions"><button type="button" class="btn btn-bad" data-act="logout">Çıkış yap</button><button type="button" class="btn btn-sun" data-act="close">Tamam</button></div>';
+    } else if (sheet.kind === 'rename') {
+      const byLogin = !!(user && user.login);
+      body = '<div class="sheet-head"><div><h2>Adını değiştir</h2><p>' +
+        (byLogin ? 'Yeni kullanıcı adınla giriş yaparsın. Şifren aynı kalır, yıldızların ve istatistiklerin yeni adına taşınır.'
+          : 'Ekranda görünen adın değişir. Girişini yine aynı yöntemle yaparsın.') + '</p></div>' + (sheet.busy ? '' : closeBtn) + '</div>' +
+        '<form class="pin-form" data-form="rename" novalidate>' +
+        '<label class="field"><span>Yeni ' + (byLogin ? 'kullanıcı adı' : 'ad') + '</span><input name="n" class="pin-input login-input" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" value="' + esc(sheet.name != null ? sheet.name : user ? user.name : '') + '"' + (sheet.busy ? ' disabled' : '') + '></label>' +
+        (byLogin ? '<label class="field"><span>Şifren</span><input name="p" type="password" class="pin-input login-input" autocomplete="current-password"' + (sheet.busy ? ' disabled' : '') + '></label>' : '') +
+        (sheet.err ? '<p class="pin-err" role="alert">' + esc(sheet.err) + '</p>' : '') +
+        (byLogin ? '<p class="note">Kullanıcı adında Türkçe harf, rakam, nokta, tire ve alt çizgi olabilir (2–30 karakter, boşluk olmaz). Eski adın (' + esc(user.login) + ') artık çalışmaz.</p>' : '') +
+        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="account"' + (sheet.busy ? ' disabled' : '') + '>Vazgeç</button><button type="submit" class="btn btn-sun"' + (sheet.busy ? ' disabled' : '') + '>' + (sheet.busy ? 'Değiştiriliyor…' : 'Kaydet') + '</button></div></form>';
+    } else if (sheet.kind === 'unsynced') {
+      body = '<div class="sheet-head"><div><h2>İnternet bağlantısı yok</h2><p>Son çalışmalar henüz hesabına gönderilemedi. Şimdi çıkış yaparsan bu cihazdaki son ilerleme kaybolur.</p></div></div>' +
+        '<p class="tip">İnternete bağlanınca ilerleme kendiliğinden gönderilir. Sonra çıkış yapabilirsin.</p>' +
+        '<div class="sheet-actions"><button type="button" class="btn btn-bad" data-act="logout-force">Yine de çık</button><button type="button" class="btn btn-sun" data-act="close">Vazgeç</button></div>';
     } else if (sheet.kind === 'reset') {
       body = '<div class="sheet-head"><div><h2>İlerleme silinsin mi?</h2><p>Bütün yıldızlar, gün serisi ve istatistikler silinir. Bu işlem geri alınamaz.</p></div></div>' +
         '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button><button type="button" class="btn btn-bad" data-act="reset">Sil</button></div>';
     } else if (sheet.kind === 'review') {
       wide = true;
       const i = sheet.i, it = ses.items[i], q = it.q, cat = B.catById(q.type);
-      const state = it.chosen == null ? 'Boş bırakıldı.' : it.chosen === q.answer ? 'Doğru cevapladın.' : 'Yanlış cevapladın.';
-      body = '<div class="sheet-head"><div><h2>Soru ' + (i + 1) + '</h2><p>' + cat.name + ' · ' + B.LEVEL_NAMES[q.level] + '</p></div>' + closeBtn + '</div>' +
-        (q.promptBelow ? '' : '<p class="rv-prompt">' + q.prompt + '</p>') +
+      /* deneme bittikten sonra gözden geçirme: cevaplar burada açılır (deneme sürerken hiçbir yerde gösterilmez).
+         Boş bırakılan soru yanlış sanılmasın diye ayrı etiketlenir; doğru şık yeşil, öbürleri soluk. */
+      const st = it.chosen == null ? 'blank' : it.chosen === q.answer ? 'ok' : 'no';
+      const badge = { blank: 'Boş bıraktın', ok: 'Doğru', no: 'Yanlış' }[st];
+      const lead = st === 'blank' ? 'Bu soruyu boş bıraktın. Doğru cevap yeşil olan ' + LETTERS[q.answer] + ' şıkkı.'
+        : st === 'ok' ? 'Doğru cevapladın.' : 'Sen ' + LETTERS[it.chosen] + ' şıkkını seçtin. Doğru cevap ' + LETTERS[q.answer] + ' şıkkı.';
+      const n = ses.items.length;
+      body = '<div class="sheet-head"><div><h2>Soru ' + (i + 1) + ' <span class="rv-state rv-' + st + '">' + badge + '</span></h2><p>' + cat.name + ' · ' + B.LEVEL_NAMES[q.level] + '</p></div>' + closeBtn + '</div>' +
+        '<p class="rv-prompt">' + q.prompt + '</p>' +
         (q.memo ? '<div class="paper stem">' + q.memo.html + '</div>' : '') +
         (q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '') +
-        (q.promptBelow ? '<p class="rv-prompt">' + q.prompt + '</p>' : '') +
         optsHtml(q, it, 'done') +
-        '<p class="tip"><b>' + state + '</b> Doğru cevap ' + LETTERS[q.answer] + ' şıkkı. ' + q.explain + '</p>' +
+        '<p class="tip' + (st === 'blank' ? ' tip-blank' : '') + '"><b>' + lead + '</b> ' + q.explain + '</p>' +
         '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="review" data-i="' + (i - 1) + '"' + (i === 0 ? ' disabled' : '') + '>Önceki soru</button>' +
-        '<button type="button" class="btn btn-ghost" data-act="review" data-i="' + (i + 1) + '"' + (i === ses.items.length - 1 ? ' disabled' : '') + '>Sonraki soru</button></div>';
+        '<span class="rv-pos">' + (i + 1) + ' / ' + n + '</span>' +
+        '<button type="button" class="btn btn-ghost" data-act="review" data-i="' + (i + 1) + '"' + (i === n - 1 ? ' disabled' : '') + '>Sonraki soru</button></div>';
     }
     return '<div class="scrim"><div class="sheet' + (wide ? ' sheet-wide' : '') + '" role="dialog" aria-modal="true">' + body + '</div></div>';
   }
@@ -746,41 +826,63 @@
       (loadFailed ? 'Giriş servisi yüklenemedi. Sayfayı yenileyip tekrar dene.' : 'Yükleniyor…') + '</p></div>';
   }
   function loginView() {
-    const busy = authBusy || !window.BilsemAuth;
+    const busy = authBusy || !window.BilsemAuth, dis = busy ? ' disabled' : '';
+    const reset = authMode === 'reset';
+    const pwField = (name, label, auto) => '<label class="field"><span>' + label + '</span><input name="' + name + '" type="password" class="pin-input login-input" autocomplete="' + auto + '"' + (authBad === name ? ' aria-invalid="true"' : '') + dis + '></label>';
+    let form;
+    if (reset) {
+      /* Şifremi unuttum: yalnızca e-posta kutusu ve tek amaçlı gönder düğmesi kalır. */
+      form = '<h2 class="login-title">Şifreni sıfırla</h2>' +
+        '<p class="note">Hesabını açarken yazdığın e-postayı gir. Şifre sıfırlama bağlantısı o adrese gelir.</p>' +
+        '<form data-form="auth" class="pin-form" novalidate>' +
+        '<label class="field"><span>E-posta</span><input name="u" type="email" inputmode="email" class="pin-input login-input" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(authName.indexOf('@') > 0 ? authName : '') + '"' + dis + '></label>' +
+        (authErr ? '<p class="pin-err" role="alert">' + esc(authErr) + '</p>' : '') +
+        (authInfo ? '<p class="note" role="status">' + esc(authInfo) + '</p>' : '') +
+        '<button type="submit" class="btn btn-sun"' + dis + '>Sıfırlama bağlantısı gönder</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-act="auth-mode" data-mode="in"' + dis + '>Girişe dön</button>' +
+        '</form>' +
+        '<p class="note">Kullanıcı adıyla açılan (e-postasız) hesabın şifresi e-postayla sıfırlanamaz. Veline sor.</p>';
+    } else {
+      form = '<div class="seg login-tabs" role="group">' +
+        '<button type="button" class="' + (authMode === 'in' ? 'on' : '') + '" data-act="auth-mode" data-mode="in" aria-pressed="' + (authMode === 'in') + '">Giriş yap</button>' +
+        '<button type="button" class="' + (authMode === 'up' ? 'on' : '') + '" data-act="auth-mode" data-mode="up" aria-pressed="' + (authMode === 'up') + '">Hesap aç</button></div>' +
+        '<form data-form="auth" class="pin-form" novalidate>' +
+        (authMode === 'in'
+          ? '<label class="field"><span>Kullanıcı adı ya da e-posta</span><input name="u" type="text" inputmode="email" class="pin-input login-input" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(authName) + '"' + dis + '></label>' +
+            pwField('p', 'Şifre', 'current-password')
+          : '<label class="field"><span>Kullanıcı adı</span><input name="n" class="pin-input login-input" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" value="' + esc(authShown) + '"' + dis + '></label>' +
+            '<label class="field"><span>E-posta (isteğe bağlı)</span><input name="u" type="email" class="pin-input login-input" autocomplete="email" autocapitalize="none" spellcheck="false" value="' + esc(authName) + '"' + dis + '></label>' +
+            pwField('p', 'Şifre', 'new-password') +
+            pwField('p2', 'Şifre (tekrar)', 'new-password')) +
+        (authErr ? '<p class="pin-err" role="alert">' + esc(authErr) + '</p>' : '') +
+        (authInfo ? '<p class="note" role="status">' + esc(authInfo) + '</p>' : '') +
+        '<button type="submit" class="btn btn-sun"' + dis + '>' + (authMode === 'in' ? 'Giriş yap' : 'Hesap aç') + '</button>' +
+        (authMode === 'in' ? '<button type="button" class="btn btn-ghost btn-sm" data-act="auth-mode" data-mode="reset"' + dis + '>Şifremi unuttum</button>' : '') +
+        '</form>' +
+        '<div class="login-or"><span>veya</span></div>' +
+        '<button type="button" class="btn btn-ghost" data-act="auth-google"' + dis + '>Google ile devam et</button>' +
+        '<button type="button" class="btn btn-ghost" data-act="auth-apple"' + dis + '>Apple ile devam et</button>' +
+        (authMode === 'up' ? '<p class="note">Kullanıcı adın ekranda görünür. E-posta yazmazsan kullanıcı adınla giriş yaparsın (şifre en az 4 karakter, şifre sıfırlanamaz). E-posta yazarsan e-postanla giriş yaparsın (şifre en az 6 karakter) ve şifreni unutursan kurtarma bağlantısı o adrese gelir.</p>' : '');
+    }
     return '<div class="page login">' +
-      '<header class="top"><div class="brand">' + robot('idle', 'logo badge') +
-      '<div><span class="brand-name">Enes <b>BİLSEM\'e</b> Hazırlanıyor</span><span class="brand-sub">Devam etmek için giriş yap</span></div></div></header>' +
-      '<section class="card login-card">' +
-      '<div class="seg login-tabs" role="group">' +
-      '<button type="button" class="' + (authMode === 'in' ? 'on' : '') + '" data-act="auth-mode" data-mode="in" aria-pressed="' + (authMode === 'in') + '">Giriş yap</button>' +
-      '<button type="button" class="' + (authMode === 'up' ? 'on' : '') + '" data-act="auth-mode" data-mode="up" aria-pressed="' + (authMode === 'up') + '">Hesap aç</button></div>' +
-      '<form data-form="auth" class="pin-form" novalidate>' +
-      '<label class="field"><span>E-posta</span><input name="u" type="email" class="pin-input login-input" autocomplete="email" autocapitalize="none" spellcheck="false" value="' + esc(authName) + '"' + (busy ? ' disabled' : '') + '></label>' +
-      (authMode === 'up' ? '<label class="field"><span>Görünen ad (isteğe bağlı)</span><input name="n" class="pin-input login-input" autocomplete="nickname" maxlength="30"' + (busy ? ' disabled' : '') + '></label>' : '') +
-      '<label class="field"><span>Şifre</span><input name="p" type="password" class="pin-input login-input" autocomplete="' + (authMode === 'in' ? 'current-password' : 'new-password') + '"' + (busy ? ' disabled' : '') + '></label>' +
-      (authErr ? '<p class="pin-err" role="alert">' + esc(authErr) + '</p>' : '') +
-      (authInfo ? '<p class="note" role="status">' + esc(authInfo) + '</p>' : '') +
-      '<button type="submit" class="btn btn-sun"' + (busy ? ' disabled' : '') + '>' + (authMode === 'in' ? 'Giriş yap' : 'Hesap aç') + '</button>' +
-      (authMode === 'in' ? '<button type="button" class="btn btn-ghost btn-sm" data-act="auth-forgot"' + (busy ? ' disabled' : '') + '>Şifremi unuttum</button>' : '') +
-      '</form>' +
-      '<div class="login-or"><span>veya</span></div>' +
-      '<button type="button" class="btn btn-ghost" data-act="auth-google"' + (busy ? ' disabled' : '') + '>Google ile devam et</button>' +
-      '<button type="button" class="btn btn-ghost" data-act="auth-apple"' + (busy ? ' disabled' : '') + '>Apple ile devam et</button>' +
-      (authMode === 'up' ? '<p class="note">Şifre en az 6 karakter. Bu e-posta adresi şifreni unuttuğunda kurtarma bağlantısını almak için kullanılır.</p>' : '') +
-      '</section></div>';
+      '<header class="login-hero">' + enes('selam') +
+      '<div><span class="brand-name">Enes BİLSEM\'e Hazırlanıyor</span><span class="brand-sub">' + (reset ? 'Şifreni mi unuttun? Sorun değil.' : 'Devam etmek için giriş yap') + '</span></div></header>' +
+      '<section class="card login-card">' + form + '</section></div>';
   }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
   function render() {
     if (user === undefined) { app.innerHTML = S.defs() + loadingView(); return; }
     if (user === null) { app.innerHTML = S.defs() + loginView(); return; }
+    /* deneme sırasında süssüz sınav görünümü (css: html.exam-on); sonuç ekranı normal temada */
+    document.documentElement.classList.toggle('exam-on', view === 'quiz' && !!ses && ses.mode === 'exam');
     const html = view === 'quiz' ? quizView() : view === 'result' ? resultView() : view === 'parent' ? parentView() : view === 'span' ? spanView() : homeView();
     app.innerHTML = S.defs() + html + sheetView();
   }
 
   /* ---------- olaylar ---------- */
   const actions = {
-    home() { stopTimers(); ses = null; span = null; sheet = null; view = 'home'; render(); window.scrollTo(0, 0); },
+    home() { abandonExam(); stopTimers(); ses = null; span = null; sheet = null; view = 'home'; render(); window.scrollTo(0, 0); },
     'span-pick'() { sheet = { kind: 'span' }; render(); },
     'span-go'(el) { spanStart(el.dataset.mode); },
     'span-len'(el) {
@@ -796,25 +898,34 @@
     'span-next': spanNext,
     'span-again'() { sheet = { kind: 'span' }; render(); },
     parent() {
-      sheet = { kind: 'pin', wrong: false }; render();
+      // şifre yoksa ya da hesaba az önce yeniden giriş yapıldıysa yeni şifre belirlenir
+      sheet = !Store.hasPin() || pinResetOpen() ? { kind: 'pinset' } : { kind: 'pin', wrong: false };
+      render();
+      const inp = app.querySelector('#pin'); if (inp) inp.focus();
+    },
+    'pin-forgot'() { sheet = pinResetOpen() ? { kind: 'pinset' } : { kind: 'pinforgot' }; render(); },
+    'pin-change'() {
+      if (view !== 'parent') return;
+      sheet = { kind: 'pinset' }; render();
       const inp = app.querySelector('#pin'); if (inp) inp.focus();
     },
     cat(el) { sheet = { kind: 'cat', id: el.dataset.id }; render(); },
     'exam-pick'() { sheet = { kind: 'exam', level: 0 }; render(); },
     'exam-level'(el) { sheet.level = Number(el.dataset.level); render(); },
     'daily-go'(el) { startDaily(Number(el.dataset.level)); },
-    close() { sheet = null; render(); },
+    close() { if (locked()) return; sheet = null; render(); },
     start(el) { startPractice(el.dataset.id, Number(el.dataset.level)); },
     daily() { if (Store.dailyDone()) { sheet = { kind: 'daily' }; render(); } else startDaily(0); },   // ilk oyun tek dokunuş; tekrarında kademe sorulur
     exam(el) { startExam(Number(el.dataset.i), sheet.level || 0); },
     pick(el) { pick(Number(el.dataset.i)); },
     next: next,
-    prev: prev,
-    'memo-done': memoDone,
+    'memo-done'() { if (ses && ses.mode !== 'exam') memoDone(); },
     quit() { sheet = { kind: 'quit' }; render(); },
-    'finish-ask'() { sheet = { kind: 'finish' }; render(); },
-    finish() { finish(); },
-    review(el) { sheet = { kind: 'review', i: Number(el.dataset.i) }; render(); },
+    review(el) {
+      const i = Number(el.dataset.i);
+      if (view !== 'result' || !ses || !ses.result || !(i >= 0 && i < ses.items.length)) return;   // cevaplar yalnızca bitmiş oturumda
+      sheet = { kind: 'review', i: i }; render();
+    },
     again() {
       sheet = ses.mode === 'practice' ? { kind: 'cat', id: ses.cat } : ses.mode === 'daily' ? { kind: 'daily' } : { kind: 'exam', level: ses.fixed || 0 };
       render();
@@ -830,18 +941,33 @@
     'reset-ask'() { sheet = { kind: 'reset' }; render(); },
     reset() { Store.reset(); sheet = null; render(); },
     account() { sheet = { kind: 'account' }; render(); },
+    'rename-ask'() {
+      sheet = { kind: 'rename' }; render();
+      const inp = app.querySelector('[data-form=rename] [name=n]'); if (inp) { inp.focus(); inp.select(); }
+    },
     'avatar-set'(el) {
       Store.data.profile = Store.data.profile || { avatar: null };
       Store.data.profile.avatar = el.dataset.v || null;
       Store.save(); render();
     },
-    'auth-mode'(el) { authMode = el.dataset.mode === 'up' ? 'up' : 'in'; authErr = ''; authInfo = ''; render(); },
-    'auth-forgot': forgotAuth,
+    'auth-mode'(el) {
+      const u = app.querySelector('[data-form=auth] [name=u]');
+      if (u) authName = u.value.trim();
+      const m = el.dataset.mode;
+      authMode = m === 'up' || m === 'reset' ? m : 'in'; authErr = ''; authInfo = ''; authBad = ''; render();
+      const first = app.querySelector('[data-form=auth] input');
+      if (authMode === 'reset' && first) first.focus();
+    },
     'auth-google'() { socialAuth('google'); },
     'auth-apple'() { socialAuth('apple'); },
-    async logout() {
+    'logout-force'() { actions.logout(null, true); },
+    async logout(el, force) {
       if (!window.BilsemAuth) return;
-      try { await BilsemAuth.out(); } catch (err) { /* çıkışta hata olursa yerel kayıt silinmez */ return; }
+      try { await BilsemAuth.out(force); } catch (err) {
+        // çıkışta hata olursa yerel kayıt silinmez; buluta gitmemiş ilerleme varsa sorulur
+        if (err && err.code === 'bilsem/unsynced') { sheet = { kind: 'unsynced' }; render(); }
+        return;
+      }
       Store.detach();
       ses = null; span = null; sheet = null; view = 'home';
       user = null; authErr = ''; authName = '';
@@ -851,15 +977,26 @@
 
   async function socialAuth(kind) {
     if (!window.BilsemAuth || authBusy) return;
+    markLoginTry();
     authBusy = true; authErr = ''; render();
     try { await BilsemAuth[kind](); } catch (err) { authErr = err.message || 'Giriş yapılamadı.'; }
     authBusy = false; render();
   }
   async function submitAuth(f) {
     if (!window.BilsemAuth || authBusy) return;
+    if (authMode === 'reset') return forgotAuth(f);
     const email = f.querySelector('[name=u]').value, pw = f.querySelector('[name=p]').value;
     const nameEl = f.querySelector('[name=n]'), shown = nameEl ? nameEl.value : '';
-    authName = email.trim(); authBusy = true; authErr = ''; authInfo = ''; render();
+    const pw2El = f.querySelector('[name=p2]');
+    authName = email.trim(); authShown = shown.trim(); authErr = ''; authInfo = ''; authBad = '';
+    /* Hesap açarken şifre iki kez yazılır; aynı değilse hesap açılmaz. */
+    if (pw2El && pw !== pw2El.value) {
+      authErr = 'Şifreler aynı değil. İki kutuya da aynı şifreyi yaz.';
+      authBad = 'p2'; render();
+      const p = app.querySelector('[data-form=auth] [name=p]'); if (p) p.focus();
+      return;
+    }
+    markLoginTry(); authBusy = true; render();
     try {
       if (authMode === 'in') await BilsemAuth.signIn(email, pw);
       else await BilsemAuth.signUp(email, pw, shown);
@@ -867,11 +1004,28 @@
     authBusy = false;
     if (user === null) render();   // başarılıysa olay zaten ekranı değiştirir
   }
-  async function forgotAuth() {
+  /* Ad değiştirilirken pencere kapanmaz: ilerlemenin kopyası alındıktan sonra oynanırsa yeni hesaba geçmezdi. */
+  function locked() { return !!(sheet && sheet.kind === 'rename' && sheet.busy); }
+  async function submitRename(f) {
+    if (!window.BilsemAuth || !sheet || sheet.kind !== 'rename' || sheet.busy) return;
+    const name = f.querySelector('[name=n]').value, pwEl = f.querySelector('[name=p]');
+    sheet = { kind: 'rename', name: name, busy: true }; render();
+    try {
+      const r = await BilsemAuth.rename(name, pwEl ? pwEl.value : '');
+      sheet = { kind: 'account', info: r && r.login ? 'Adın değişti. Bundan sonra "' + r.name + '" ile giriş yap.' : 'Adın değişti.' };
+    } catch (err) {
+      sheet = user ? { kind: 'rename', name: name, err: err.message || 'Ad değiştirilemedi.' } : null;
+    }
+    render();
+    if (sheet && sheet.kind === 'rename') { const inp = app.querySelector('[data-form=rename] [name=' + (pwEl ? 'p' : 'n') + ']'); if (inp) inp.focus(); }
+  }
+  async function forgotAuth(f) {
     if (!window.BilsemAuth || authBusy) return;
-    const el = app.querySelector('[name=u]');
+    const el = f.querySelector('[name=u]');
     authName = el ? el.value.trim() : authName;
-    authBusy = true; authErr = ''; authInfo = ''; render();
+    authErr = ''; authInfo = '';
+    if (!authName) { authErr = 'E-posta adresini yaz.'; render(); return; }
+    authBusy = true; render();
     try {
       await BilsemAuth.forgot(authName);
       authInfo = 'Bu e-posta ile bir hesap varsa şifre sıfırlama bağlantısı gönderildi. Gelen kutunu ve spam klasörünü kontrol et.';
@@ -891,16 +1045,22 @@
       render();
       return;
     }
-    Store.attach(d.user.uid, d.cloud);   // bu cihazdaki kaydı hesabın kaydıyla eşitler
+    if (user && user.uid === d.user.uid) { user = d.user; render(); return; }   // yalnızca ad güncellendi (yeni hesap)
+    Store.attach(d.user.uid, d.cloud, d.offline);   // bu cihazdaki kaydı hesabın kaydıyla birleştirir (internet yoksa yerel kayıtla devam)
+    takeLoginTry();
     user = d.user; authErr = ''; authName = '';
     view = 'home'; sheet = null;
     render(); window.scrollTo(0, 0);
+  });
+  /* başka bir cihazdan gelen ilerleme birleşti: soru ya da oyun sürmüyorsa ekranı yenile */
+  window.addEventListener('bilsem:synced', () => {
+    if (user && view !== 'quiz' && view !== 'span' && !(sheet && /^pin/.test(sheet.kind))) render();
   });
   setTimeout(() => { if (user === undefined) { loadFailed = true; render(); } }, 12000);
 
   app.addEventListener('click', (e) => {
     if (e.target.classList && e.target.classList.contains('scrim')) {
-      if (sheet && sheet.kind !== 'finish') { sheet = null; render(); }
+      if (sheet && !locked()) { sheet = null; render(); }
       return;
     }
     const el = e.target.closest ? e.target.closest('[data-act]') : null;
@@ -909,29 +1069,71 @@
     if (fn) fn(el);
   });
 
-  /* Veli şifresi: yalnızca çocuğun ayarları kazara değiştirmesini önlemek için; gerçek bir güvenlik önlemi değildir. */
-  const PARENT_PIN = '321321';
+  /* Veli şifresi: çocuğun ayarları ve ilerlemeyi kazara değiştirmesini önlemek için; gerçek bir güvenlik önlemi değildir.
+     Şifre hesabın kaydında durur (Store.setPin). Unutulursa: hesaptan çıkıp yeniden giriş yapılır; girişten sonraki
+     PIN_RESET_MIN dakika içinde eski şifre sorulmadan yenisi belirlenebilir. Yeniden giriş hesap şifresini (ya da
+     Google/Apple onayını) istediği için bu yol yalnızca hesabın sahibine açıktır. Açık kalan bir oturumun
+     kendiliğinden geri yüklenmesi sayılmaz; giriş düğmesine basılmış olmalı. */
+  const PIN_RESET_MIN = 10;
+  const LOGIN_TRY_KEY = 'bilsem.loginTry';
+  let pinResetUntil = 0;
+  function markLoginTry() { try { sessionStorage.setItem(LOGIN_TRY_KEY, String(Date.now())); } catch (e) { /* önemli değil */ } }
+  function takeLoginTry() {
+    let t = 0;
+    try { t = Number(sessionStorage.getItem(LOGIN_TRY_KEY)) || 0; sessionStorage.removeItem(LOGIN_TRY_KEY); } catch (e) { t = 0; }
+    // Google/Apple yönlendirmesi sayfayı yeniden yükler; giriş denemesi en çok 10 dakika önce başlamış olmalı
+    if (t && Date.now() - t < 10 * 60000) pinResetUntil = Date.now() + PIN_RESET_MIN * 60000;
+  }
+  function pinResetOpen() { return Date.now() < pinResetUntil; }
+
   document.addEventListener('submit', (e) => {
     const f = e.target;
     if (f && f.dataset && f.dataset.form === 'auth') { e.preventDefault(); submitAuth(f); return; }
+    if (f && f.dataset && f.dataset.form === 'rename') { e.preventDefault(); submitRename(f); return; }
+    if (f && f.dataset && f.dataset.form === 'pinset') {
+      e.preventDefault();
+      if (Store.hasPin() && view !== 'parent' && !pinResetOpen()) { sheet = { kind: 'pin', wrong: false }; render(); return; }
+      const a = f.querySelector('[name=a]').value.trim(), b = f.querySelector('[name=b]').value.trim();
+      const err = !Store.validPin(a) ? 'Şifre 4 ile 12 arasında rakamdan oluşmalı.' : a !== b ? 'İki şifre aynı değil. Tekrar yaz.' : '';
+      if (err) { sheet = { kind: 'pinset', err: err }; render(); const inp = app.querySelector('#pin'); if (inp) inp.focus(); return; }
+      Store.setPin(a);
+      pinResetUntil = 0;
+      sheet = null; view = 'parent'; render(); window.scrollTo(0, 0);
+      return;
+    }
     if (!f || f.dataset.form !== 'pin') return;
     e.preventDefault();
-    if (f.querySelector('#pin').value.trim() === PARENT_PIN) { sheet = null; view = 'parent'; render(); window.scrollTo(0, 0); return; }
+    if (Store.checkPin(f.querySelector('#pin').value)) { sheet = null; view = 'parent'; render(); window.scrollTo(0, 0); return; }
     sheet = { kind: 'pin', wrong: true }; render();
     const inp = app.querySelector('#pin'); if (inp) inp.focus();
   });
-  document.addEventListener('change', (e) => {
-    const f = e.target;
-    if (!f || f.dataset.file !== 'avatar' || !f.files || !f.files[0]) return;
-    resizeImage(f.files[0], 160).then((url) => {
+  /* Fotoğraf seçme girdisi #app'in dışında durur: tablette galeri açılınca sayfa arka plana düşer, geri gelince
+     eşitleme ekranı yeniden çizebilir. Girdi ekranla birlikte silinseydi seçilen fotoğrafın "change" olayı kaybolurdu.
+     Girdi gizli ama display:none değil (bazı tarayıcılar display:none girdinin seçicisini açmıyor). */
+  const avatarInput = document.createElement('input');
+  avatarInput.type = 'file';
+  avatarInput.accept = 'image/*';
+  avatarInput.id = 'avatar-file';
+  avatarInput.className = 'file-hidden';
+  avatarInput.tabIndex = -1;
+  avatarInput.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(avatarInput);
+  avatarInput.addEventListener('change', () => {
+    const file = avatarInput.files && avatarInput.files[0];
+    if (!file) return;
+    if (sheet && sheet.kind === 'account') { sheet.busy = true; sheet.err = ''; render(); }
+    resizeImage(file, 160).then((url) => {
       Store.data.profile = Store.data.profile || { avatar: null };
       Store.data.profile.avatar = url;
-      Store.save(); render();
-    }).catch(() => { authErr = ''; });
-    f.value = '';
+      Store.save();
+      if (sheet && sheet.kind === 'account') { sheet.busy = false; sheet.err = ''; }
+      render();
+    }).catch(() => {
+      if (sheet && sheet.kind === 'account') { sheet.busy = false; sheet.err = 'Bu fotoğraf açılamadı. Başka bir fotoğraf seç ya da fotoğrafı JPG olarak kaydedip yeniden dene.'; render(); }
+    }).then(() => { avatarInput.value = ''; });
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && sheet) { sheet = null; render(); return; }
+    if (e.key === 'Escape' && sheet) { if (locked()) return; sheet = null; render(); return; }
     if (sheet || e.ctrlKey || e.metaKey || e.altKey) return;
     if (view === 'span' && span) {
       // sayı hafızası: rakamlar, Geri tuşu ve Enter

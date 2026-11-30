@@ -22,11 +22,12 @@
     if (rng.chance(0.6)) {
       const n = level + 3, colors = level === 4 ? 4 : 3, k = [0, 7, 11, 15, 21][level];
       const pal = rng.sample(COL, 4), m = randCells(rng, n, k, colors);
-      const mk = (g) => ({ html: S.svg(100, 100, G.draw(g, pal, 6, 6, 88), { cls: 'opt-svg' }), key: G.key(g) });
-      const wrong = [];
-      for (let i = 0; i < 12; i++) wrong.push(mk(G.nudge(rng, m, colors, ['move', 'recolor', 'move'])));
-      q.stem = S.svg(202, 202, G.draw(m, pal, 6, 6, 190), { maxW: 210 });
-      q.explain = 'Satır satır karşılaştır. Diğer şıklarda tek bir kare başka yerde ya da başka renkte.';
+      const mk = (g) => ({ html: S.gridSvg(g, pal), key: G.key(g) });
+      const nud = (g) => G.nudge(rng, g, colors, ['move', 'recolor', 'move']);
+      const wrong = Q.spread(rng, m, nud, G.key).map(mk);
+      for (let i = 0; i < 6; i++) wrong.push(mk(nud(m)));
+      q.stem = S.svg(202, 206, G.draw(m, pal, 6, 6, 190), { maxW: 210 });
+      q.explain = 'Satır satır karşılaştır. Diğer şıklarda bir ya da iki kare başka yerde ya da başka renkte.';
       return Q.finish(rng, q, mk(m), wrong);
     }
     // şekil dizisi; en zor düzeyde şekillerin yönü de değişir
@@ -37,8 +38,8 @@
     do {
       seq = Array.from({ length: len }, () => ({ shape: rng.pick(shapes), color: rng.pick(cols), rot: turning ? rng.pick([0, 90, 180, 270]) : 0 }));
     } while (new Set(seq.map(S.key)).size < 4);
-    const mutate = () => {
-      const x = seq.map((f) => Object.assign({}, f)), i = rng.int(0, len - 1);
+    const mutate = (from) => {
+      const x = (from || seq).map((f) => Object.assign({}, f)), i = rng.int(0, len - 1);
       const kind = rng.pick(turning ? ['swap', 'color', 'rot', 'rot'] : ['swap', 'color', 'shape']);
       if (kind === 'swap') { const j = i < len - 1 ? i + 1 : i - 1, t = x[i]; x[i] = x[j]; x[j] = t; }
       else if (kind === 'color') x[i].color = rng.pick(cols.filter((c) => c !== x[i].color));
@@ -47,11 +48,11 @@
       return x;
     };
     const mk = (sq) => ({ html: figRow(sq, 46, 'opt-svg opt-svg-row'), key: sq.map(S.key).join('+') });
-    const wrong = [];
-    for (let i = 0; i < 14; i++) wrong.push(mk(mutate()));
+    const wrong = Q.spread(rng, seq, mutate, (sq) => sq.map(S.key).join('+')).map(mk);
+    for (let i = 0; i < 6; i++) wrong.push(mk(mutate()));
     q.stem = figRow(seq, 64);
     q.layout = 'wide';
-    q.explain = 'Soldan sağa tek tek karşılaştır. Diğer şıklarda bir şeklin yeri, rengi, biçimi ya da yönü farklı.';
+    q.explain = 'Soldan sağa tek tek karşılaştır. Diğer şıklarda en az bir şeklin yeri, rengi, biçimi ya da yönü farklı.';
     return Q.finish(rng, q, mk(seq), wrong);
   };
 
@@ -60,7 +61,7 @@
 
   /* İç içe şekiller: tepeden yelpaze gibi açılan üçgenler, kareli alan, köşegenli kare */
   function nested(rng, tier) {
-    const q = {}, INK = S.INK;
+    const q = {}, INK = S.INK, PAPER = S.STIL.paper, LW = S.STIL.W.bold;
     const kind = rng.pick(tier === 1 ? ['fan', 'grid'] : tier === 2 ? ['fan', 'fanline', 'grid'] : ['fanline', 'fanline', 'grid', 'diag']);
     let total, why, inner, W, H, prefer, dims = {};
     if (kind === 'fan' || kind === 'fanline') {
@@ -77,8 +78,8 @@
         const t = k / (lines + 1) * 0.92 + 0.04, y = ay + (by - ay) * t;
         d += 'M' + r1(ax + (x0 - ax) * t) + ' ' + r1(y) + 'H' + r1(ax + (x1 - ax) * t);
       }
-      inner = '<path d="M' + ax + ' ' + ay + 'L' + x1 + ' ' + by + 'H' + x0 + 'Z" fill="#fff4cc" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/>' +
-        '<path d="' + d + '" stroke="' + INK + '" stroke-width="5" stroke-linecap="round" fill="none"/>';
+      inner = '<path d="M' + ax + ' ' + ay + 'L' + x1 + ' ' + by + 'H' + x0 + 'Z" fill="' + PAPER + '" stroke="' + INK + '" stroke-width="' + LW + '" stroke-linejoin="round"/>' +
+        '<path d="' + d + '" stroke="' + INK + '" stroke-width="' + LW + '" stroke-linecap="round" fill="none"/>';
       q.prompt = 'Bu şekilde toplam kaç üçgen var? Büyük küçük hepsini say.';
       const parts = [];
       for (let k = 1; k <= n; k++) parts.push(k + ' parçalı ' + (n - k + 1) + ' tane');
@@ -99,15 +100,15 @@
       let d = '';
       for (let i = 1; i < cols; i++) d += 'M' + r1(8 + i * c) + ' 8v' + r1(rows * c);
       for (let i = 1; i < rows; i++) d += 'M8 ' + r1(8 + i * c) + 'h' + r1(cols * c);
-      inner = '<rect x="8" y="8" width="' + r1(cols * c) + '" height="' + r1(rows * c) + '" fill="#e2f6e9" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/>' +
-        '<path d="' + d + '" stroke="' + INK + '" stroke-width="5" fill="none"/>';
+      inner = '<rect x="8" y="8" width="' + r1(cols * c) + '" height="' + r1(rows * c) + '" fill="' + PAPER + '" stroke="' + INK + '" stroke-width="' + LW + '" stroke-linejoin="round"/>' +
+        '<path d="' + d + '" stroke="' + INK + '" stroke-width="' + LW + '" fill="none"/>';
       q.prompt = 'Bu şekilde toplam kaç kare var? Büyük küçük hepsini say.';
       why = 'Kareleri boyuna göre say: ' + parts.join(', ') + '. Toplam ' + total + ' kare.';
       prefer = [rows * cols, rows * cols + 1, total - 1];
     } else {
       total = 8; W = 236; H = 236;
-      inner = '<rect x="8" y="8" width="220" height="220" fill="#e6efff" stroke="' + INK + '" stroke-width="5" stroke-linejoin="round"/>' +
-        '<path d="M8 8L228 228M228 8L8 228" stroke="' + INK + '" stroke-width="5" stroke-linecap="round"/>';
+      inner = '<rect x="8" y="8" width="220" height="220" fill="' + PAPER + '" stroke="' + INK + '" stroke-width="' + LW + '" stroke-linejoin="round"/>' +
+        '<path d="M8 8L228 228M228 8L8 228" stroke="' + INK + '" stroke-width="' + LW + '" stroke-linecap="round"/>';
       q.prompt = 'Bu şekilde toplam kaç üçgen var? Büyük küçük hepsini say.';
       why = 'Köşegenler kareyi 4 küçük üçgene böler. Yan yana iki küçük üçgen birleşince 4 büyük üçgen daha oluşur. Toplam 8 üçgen.';
       prefer = [4, 6];
@@ -115,6 +116,7 @@
     q.stem = S.svg(W, H, inner, { maxW: Math.min(310, W * 1.2) });
     q.explain = why;
     q.meta = Object.assign({ total: total, kind: kind }, dims);
+    q.sim = kind + ':' + total;           // aynı çizim türü ve aynı sonuç: çocuk için aynı soru
     return Q.finishNum(rng, q, total, { min: 1, prefer: prefer });
   }
 
@@ -148,6 +150,7 @@
       prompt: 'Resimde kaç tane ' + label + ' var?',
       stem: S.svg(cols * 100 + 20, rows * 100 + 20, inner, { maxW: cols * 100 + 20 }),
       meta: { total: k, kind: 'scatter' },
+      sim: 'scatter:' + tShape,
     };
     q.explain = 'Soldan sağa, satır satır sayınca ' + k + ' tane ' + label + ' bulunur. Rengi' + (bySize ? ', biçimi ya da boyu' : ' ya da biçimi') + ' farklı olanları sayma.';
     return Q.finishNum(rng, q, k, { min: 1 });
@@ -163,7 +166,7 @@
     for (let i = 0; i < cols * rows; i++) {
       const x = pad + (i % cols) * (s + gap), y = pad + Math.floor(i / cols) * (s + gap);
       if (pics) inner += S.tile(x, y, s) + S.emoji(x + s / 2, y + s / 2, pics[i], 58);
-      else inner += i === hole ? S.qtile(x, y, s) : S.tile(x, y, s, { fill: '#eef3fb' });
+      else inner += i === hole ? S.qtile(x, y, s) : S.tile(x, y, s, { back: true });
     }
     const W = pad * 2 + cols * s + (cols - 1) * gap;
     return S.svg(W, pad * 2 + rows * s + (rows - 1) * gap, inner, { maxW: W * 0.95 });
@@ -173,7 +176,7 @@
     const dims = [null, [2, 2], [3, 2], [4, 2], [3, 3]][level], n = dims[0] * dims[1];
     const pool = rng.shuffle(PICS), shown = pool.slice(0, n), fresh = pool.slice(n, n + 3);
     const kind = rng.pick(level < 3 ? ['where', 'where', 'absent'] : ['where', 'absent', 'new']);
-    const q = { memo: { html: picGrid(dims[0], dims[1], shown), seconds: n }, stem: '' };
+    const q = { memo: { html: picGrid(dims[0], dims[1], shown), seconds: 6 }, stem: '' };
     q.explain = 'Resimde bunlar vardı: ' + shown.join(' ');
     q.meta = { shown: shown, kind: kind };
     if (kind === 'absent') {

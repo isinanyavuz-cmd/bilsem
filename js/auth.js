@@ -3,15 +3,21 @@
  * Firebase SDK'sı js/vendor/firebase.js içinde tek dosya olarak gelir (tools/firebase-entry.js'ten derlenir).
  *
  * Dışarıya iki nesne açar:
- *   window.BilsemAuth  -> signIn, signUp, forgot, google, apple, out
- *   window.BilsemSync  -> push(data): ilerlemeyi bulutta kullanıcının kaydına gönderir (kısa gecikmeli)
- * Durum değişince "bilsem:auth" olayı yayınlanır (detail: { configured, user, cloud, error }).
+ *   window.BilsemAuth  -> signIn, signUp, forgot, google, apple, rename, out
+ *   window.BilsemSync  -> push(): ilerlemeyi bulutla eşitler (kısa gecikmeli); sync(): hemen eşitler
+ * Durum değişince "bilsem:auth" olayı yayınlanır (detail: { configured, user, cloud, offline, error }).
+ * Eşitlemede buluttan gelen ilerleme bu cihazdakiyle birleşir; değiştiyse "bilsem:synced" olayı yayınlanır.
+ *
+ * Eşitleme: önce bulut kaydı okunur, bu cihazdakiyle birleştirilir (Bilsem.Store.mergeCloud), sonra
+ * birleşen kayıt geri yazılır. Böylece iki cihaz birbirinin ilerlemesini silmez. İnternet yoksa uygulama
+ * bu cihazdaki kayıtla çalışmayı sürdürür; bağlantı gelince ya da sayfaya dönülünce yeniden eşitlenir.
  */
 
 import {
-  initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  initializeApp, deleteApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   updateProfile, GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithRedirect,
-  getRedirectResult, signOut, sendPasswordResetEmail, getFirestore, doc, getDoc, setDoc, serverTimestamp,
+  getRedirectResult, signOut, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential, deleteUser,
+  getFirestore, doc, getDoc, setDoc, serverTimestamp,
 } from './vendor/firebase.js';
 
 const cfg = window.BILSEM_FIREBASE || null;
@@ -20,6 +26,7 @@ const auth = app ? getAuth(app) : null;
 const db = app ? getFirestore(app) : null;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const L = window.BilsemLogin;   // kullanıcı adıyla giriş (js/kullanici.js)
 
 const MSG = {
   'auth/invalid-credential': 'E-posta ya da şifre yanlış.',
@@ -38,8 +45,10 @@ const MSG = {
   'auth/operation-not-allowed': 'Bu giriş yöntemi Firebase’de açık değil.',
   'auth/unauthorized-domain': 'Bu adres Firebase’de yetkili alan adları arasında değil.',
 };
-function fail(e) {
-  const err = new Error((e && MSG[e.code]) || 'Bir sorun oldu. Tekrar dene.');
+const BAD_LOGIN = ['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/user-not-found', 'auth/wrong-password'];
+function fail(e, byName) {
+  const bad = e && BAD_LOGIN.indexOf(e.code) >= 0;
+  const err = new Error(byName && bad ? 'Kullanıcı adı ya da şifre yanlış.' : (e && MSG[e.code]) || 'Bir sorun oldu. Tekrar dene.');
   err.code = e && e.code;
   return err;
 }
@@ -52,41 +61,62 @@ function emit(detail) {
 
 /* ---------- bulut kaydı ---------- */
 let uid = null;          // şu an giriş yapmış hesap
-let pending = null;      // henüz gönderilmemiş ilerleme metni
-let pendingUid = null;
+let dirty = false;       // bu cihazda buluta gitmemiş değişiklik var
 let timer = null;
-
-async function flush() {
-  clearTimeout(timer); timer = null;
-  if (!pending || !pendingUid) return;
-  const text = pending, who = pendingUid;
-  pending = null;
-  try {
-    await setDoc(doc(db, 'users', who), { data: text, updatedAt: serverTimestamp() });
-  } catch (e) {
-    // Gönderilemedi: bir sonraki değişiklikte ya da bağlantı geri gelince yeniden denenir.
-    if (!pending) { pending = text; pendingUid = who; }
-    window.addEventListener('online', flush, { once: true });
-  }
-}
+let chain = Promise.resolve();
 
 async function fetchCloud(who) {
   const snap = await getDoc(doc(db, 'users', who));
   return snap.exists() && typeof snap.data().data === 'string' ? snap.data().data : null;
 }
 
+/* Bir eşitleme turu: oku, birleştir, gerekirse yaz. Başarılıysa true. */
+async function syncOnce() {
+  const who = uid, Store = window.Bilsem && window.Bilsem.Store;
+  if (!db || !who || !Store) return false;
+  try {
+    const cloud = await fetchCloud(who);
+    if (uid !== who) return false;                       // bu arada çıkış yapıldı
+    const before = JSON.stringify(Store.data);
+    Store.mergeCloud(cloud);
+    const text = JSON.stringify(Store.data);
+    dirty = false;
+    if (text !== before) window.dispatchEvent(new CustomEvent('bilsem:synced'));
+    if (text !== cloud) await setDoc(doc(db, 'users', who), { data: text, updatedAt: serverTimestamp() });
+    return true;
+  } catch (e) {
+    // İnternet yok ya da bulut yanıt vermedi: kayıt bu cihazda duruyor, bağlantı gelince yeniden denenir.
+    dirty = true;
+    return false;
+  }
+}
+function sync() {
+  clearTimeout(timer); timer = null;
+  chain = chain.then(syncOnce, syncOnce);
+  return chain;
+}
+
 window.BilsemSync = {
-  push(data) {
+  push() {
     if (!db || !uid) return;
-    pending = JSON.stringify(data);
-    pendingUid = uid;
+    dirty = true;
     clearTimeout(timer);
-    timer = setTimeout(flush, 1200);
+    timer = setTimeout(sync, 1200);
   },
+  sync: sync,
+  pending() { return dirty; },
 };
-window.addEventListener('pagehide', () => { flush(); });
+window.addEventListener('online', () => { if (uid) sync(); });
+document.addEventListener('visibilitychange', () => { if (uid && document.visibilityState === 'visible') sync(); });
 
 /* ---------- giriş ---------- */
+/* Kullanıcı adıysa { name, email } döndürür, e-postaysa null. */
+function byName(raw) {
+  const name = L.username(raw);
+  if (name === null) return null;
+  if (!L.validName(name)) throw new Error('Kullanıcı adı yalnızca harf ve rakam içerebilir (en az 2 karakter).');
+  return { name: name, email: L.emailFor(name, cfg) };
+}
 function emailOf(raw) {
   const e = String(raw || '').trim().toLowerCase();
   if (!e) throw new Error('E-posta adresini yaz.');
@@ -112,21 +142,56 @@ window.BilsemAuth = {
   configured: !!auth,
   async signIn(email, password) {
     need();
-    const e = emailOf(email);
-    try { await signInWithEmailAndPassword(auth, e, password); } catch (err) { throw fail(err); }
+    const u = byName(email);
+    if (!u) {
+      const e = emailOf(email);
+      try { await signInWithEmailAndPassword(auth, e, password); } catch (err) { throw fail(err); }
+      return;
+    }
+    const pw = L.passwordFor(password);
+    try {
+      await signInWithEmailAndPassword(auth, u.email, pw);
+    } catch (err) {
+      // Listedeki çocuk hesabı henüz yoksa ilk girişte açılır. Hesap zaten varsa şifre yanlıştır.
+      const shown = L.autoCreate(u.name);
+      if (!shown || BAD_LOGIN.indexOf(err && err.code) < 0 || String(password || '').length < L.MIN_PW) throw fail(err, true);
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, u.email, pw);
+        await updateProfile(cred.user, { displayName: shown });
+        await cred.user.reload();
+        emitUser(auth.currentUser);    // ilk olay ad yazılmadan gelmiş olabilir
+      } catch (err2) { throw fail(err2.code === 'auth/email-already-in-use' ? err : err2, true); }
+    }
   },
+  /* Hesap aç: kullanıcı adı zorunlu ve ekranda görünen ad olur. E-posta boşsa kullanıcı adıyla giriş yapılan
+     e-postasız bir hesap açılır; e-posta yazılırsa giriş ve şifre kurtarma o e-postayla yapılır. */
   async signUp(email, password, name) {
     need();
-    const e = emailOf(email), pw = passwordOf(password);
-    const shown = String(name || '').trim().slice(0, 30) || e.split('@')[0];
+    const shown = String(name || '').trim().slice(0, 30);
+    if (!shown) throw new Error('Kullanıcı adını yaz.');
+    let e, pw, u = null;
+    if (!String(email || '').trim()) {
+      u = byName(shown);
+      if (!u) throw new Error('Kullanıcı adında @ olmamalı.');
+      if (String(password || '').length < L.MIN_PW) throw new Error('Şifre en az ' + L.MIN_PW + ' karakter olmalı.');
+      e = u.email; pw = L.passwordFor(password);
+    } else {
+      e = emailOf(email); pw = passwordOf(password);
+    }
     try {
       const cred = await createUserWithEmailAndPassword(auth, e, pw);
       await updateProfile(cred.user, { displayName: shown });
-    } catch (err) { throw fail(err); }
+      await cred.user.reload();
+      emitUser(auth.currentUser);      // ilk olay ad yazılmadan gelmiş olabilir
+    } catch (err) {
+      if (u && err && err.code === 'auth/email-already-in-use') throw new Error('Bu kullanıcı adı alınmış. Başka bir ad dene.');
+      throw fail(err, !!u);
+    }
   },
   /* Şifre sıfırlama bağlantısını e-postaya gönderir. Hesabın var olup olmadığı bilgisi verilmez. */
   async forgot(email) {
     need();
+    if (byName(email)) throw new Error('Kullanıcı adıyla açılan hesabın şifresi e-postayla sıfırlanamaz. Veliden yardım iste.');
     const e = emailOf(email);
     try { await sendPasswordResetEmail(auth, e); } catch (err) { throw fail(err); }
   },
@@ -143,13 +208,128 @@ window.BilsemAuth = {
     p.addScope('email');
     return providerSignIn(p);
   },
-  async out() {
+  /* Adı değiştirir. E-posta, Google ya da Apple hesabında yalnızca ekranda görünen ad değişir.
+     Kullanıcı adıyla açılan hesapta giriş adı da değişir (bkz. renameLogin); bunun için hesabın şifresi gerekir. */
+  async rename(name, password) {
     need();
-    await flush();          // son değişiklik de buluta gitsin
+    const u = auth.currentUser;
+    if (!u || u.uid !== uid) throw new Error('Önce giriş yap.');
+    const shown = String(name || '').trim().slice(0, 30);
+    if (!shown) throw new Error('Yeni adı yaz.');
+    const login = L.nameOf(u.email, cfg);
+    if (!login) {
+      try {
+        await updateProfile(u, { displayName: shown });
+        await u.reload();
+      } catch (err) { throw fail(err); }
+      emitUser(auth.currentUser);
+      return { login: false };
+    }
+    const n = byName(shown);
+    if (!n) throw new Error('Kullanıcı adında @ olmamalı.');
+    if (n.name === login) {
+      // giriş adı aynı, yalnızca yazılışı değişti (ör. "enes" → "Enes")
+      try {
+        await updateProfile(u, { displayName: shown });
+        await u.reload();
+      } catch (err) { throw fail(err); }
+      emitUser(auth.currentUser);
+      return { login: false };
+    }
+    if (!String(password || '')) throw new Error('Şifreni yaz.');
+    await renameLogin(u, n, shown, L.passwordFor(password));
+    return { login: true, name: n.name };
+  },
+  /* force olmadan, son değişiklik buluta gönderilemezse çıkış yapılmaz ve hata fırlatılır
+     (çıkışta bu cihazdaki kayıt silindiği için ilerleme kaybolmasın). */
+  async out(force) {
+    need();
+    const ok = await sync();          // son değişiklik de buluta gitsin
+    if (!ok && dirty && !force) {
+      const err = new Error('Son ilerleme henüz buluta gönderilemedi.');
+      err.code = 'bilsem/unsynced';
+      throw err;
+    }
     uid = null;
+    dirty = false;
     await signOut(auth);
   },
 };
+
+/* ---------- giriş adını değiştirme ----------
+ * Firebase'de giriş adı, hesabın e-posta adresidir (ad@<authDomain>). Bu adres doğrulanamadığı için e-posta
+ * değiştirme kullanılamaz (e-posta keşfi koruması açıkken Firebase buna izin vermez). Onun yerine:
+ *   1. Şifre doğrulanır (eski hesaba yeniden giriş; silme için de gerekir) ve ilerleme bulutla eşitlenir.
+ *   2. Yeni ad için ikinci bir Firebase örneğinde aynı şifreyle yeni hesap açılır; ad alınmışsa burada durulur.
+ *   3. İlerleme (veli şifresi, avatar ve ayarlar dahil) yeni hesabın bulut kaydına yazılır.
+ *   4. Eski hesap silinir, yeni hesapla giriş yapılır. Bu cihazdaki kayıt yeni hesaba geçer.
+ * 4. adımdan önce bir hata olursa yeni hesap silinir, eski hesap olduğu gibi kalır. Eski bulut kaydı kural gereği
+ * silinemez; sahibi olmayan bu kayda kimse erişemez. */
+let renaming = false;
+let waitUser = null;     // { uid, done } — yeni hesabın giriş olayı yayınlanınca çözülür
+async function renameLogin(old, n, shown, pw) {
+  if (renaming) throw new Error('Ad değiştiriliyor, biraz bekle.');
+  renaming = true;
+  const Store = window.Bilsem && window.Bilsem.Store;
+  let side = null, made = null, oldGone = false;
+  try {
+    try {
+      await reauthenticateWithCredential(old, EmailAuthProvider.credential(old.email, pw));
+    } catch (err) {
+      throw BAD_LOGIN.indexOf(err && err.code) >= 0 ? new Error('Şifre yanlış.') : fail(err, true);
+    }
+    if (!(await sync())) throw new Error('İlerleme buluta gönderilemedi. İnternet bağlantını kontrol edip tekrar dene.');
+    const text = JSON.stringify(Store.data);
+
+    side = initializeApp(cfg, 'ad-degistir-' + Date.now());
+    const sideAuth = getAuth(side);
+    try {
+      made = (await createUserWithEmailAndPassword(sideAuth, n.email, pw)).user;
+    } catch (err) {
+      if (err && err.code === 'auth/email-already-in-use') throw new Error('Bu kullanıcı adı alınmış. Başka bir ad dene.');
+      throw fail(err, true);
+    }
+    try {
+      await updateProfile(made, { displayName: shown });
+      await setDoc(doc(getFirestore(side), 'users', made.uid), { data: text, updatedAt: serverTimestamp() });
+    } catch (err) { throw fail(err, true); }
+
+    // Eski hesap siliniyor: bu andan sonra eski hesaba eşitleme yapılmasın.
+    clearTimeout(timer); timer = null; dirty = false; uid = null;
+    try {
+      await deleteUser(old);
+      oldGone = true;
+    } catch (err) {
+      uid = old.uid;
+      throw fail(err, true);
+    }
+    const ready = new Promise((done) => { waitUser = { uid: made.uid, done: done }; });
+    try {
+      await signInWithEmailAndPassword(auth, n.email, pw);
+    } catch (err) {
+      renaming = false;
+      emit({ configured: true, user: null, error: 'Adın değişti ama giriş yapılamadı. Yeni adın "' + n.name + '" ile giriş yap.' });
+      return;
+    }
+    renaming = false;
+    await Promise.race([ready, new Promise((r) => setTimeout(r, 15000))]);
+  } finally {
+    renaming = false;
+    waitUser = null;
+    if (made && !oldGone) { try { await deleteUser(made); } catch (e) { /* yeni hesap yarım kaldı; eski hesap sağlam */ } }
+    if (side) { try { await deleteApp(side); } catch (e) { /* önemli değil */ } }
+  }
+}
+
+let lastCloud = null, lastOffline = false;
+function emitUser(u) {
+  if (!u || u.uid !== uid) return;
+  const login = L.nameOf(u.email, cfg);           // kullanıcı adı hesabıysa adı
+  const label = u.displayName || (login ? L.shownName(login) : u.email) || 'Hesap';
+  const provider = login ? 'username' : (u.providerData && u.providerData[0] && u.providerData[0].providerId) || 'password';
+  emit({ configured: true, user: { uid: u.uid, name: label, email: login ? '' : u.email || '', login: login || '', provider: provider }, cloud: lastCloud, offline: lastOffline });
+  if (waitUser && waitUser.uid === u.uid) { waitUser.done(); waitUser = null; }
+}
 
 if (auth) {
   // Açılır pencere yerine yönlendirme ile dönüldüyse sonucu al (hata varsa olay yoluyla gösterilir).
@@ -158,25 +338,33 @@ if (auth) {
   onAuthStateChanged(auth, async (u) => {
     if (!u) {
       uid = null;
+      if (renaming) return;          // ad değiştirilirken eski hesap silindi; yeni hesapla hemen giriş yapılıyor
       emit({ configured: true, user: null });
       return;
     }
-    let cloud;
+    let cloud, offline = false;
     try {
       cloud = await fetchCloud(u.uid);
     } catch (e) {
-      // Bulut okunamadı: ilerleme üzerine yazılmasın diye giriş reddedilir.
       cloud = undefined;
     }
     if (cloud === undefined) {
-      emit({ configured: true, user: null, error: 'Kayıtlara ulaşılamadı. İnternet bağlantını kontrol edip tekrar giriş yap.' });
-      try { await signOut(auth); } catch (e) { /* zaten çıkılmış olabilir */ }
-      return;
+      // Bulut okunamadı. Bu cihazda aynı hesabın kaydı varsa onunla devam edilir (internetsiz çalışma);
+      // yoksa boş bir kayıt buluttaki ilerlemenin üzerine yazılmasın diye giriş reddedilir.
+      let owner = null;
+      try { owner = localStorage.getItem('bilsem.owner'); } catch (err) { owner = null; }
+      if (owner !== u.uid) {
+        emit({ configured: true, user: null, error: 'Kayıtlara ulaşılamadı. İnternet bağlantını kontrol edip tekrar giriş yap.' });
+        try { await signOut(auth); } catch (err) { /* zaten çıkılmış olabilir */ }
+        return;
+      }
+      offline = true;
+      dirty = true;
     }
     uid = u.uid;
-    const label = u.displayName || u.email || 'Hesap';
-    const provider = (u.providerData && u.providerData[0] && u.providerData[0].providerId) || 'password';
-    emit({ configured: true, user: { uid: u.uid, name: label, email: u.email || '', provider: provider }, cloud: cloud });
+    lastCloud = offline ? null : cloud;
+    lastOffline = offline;
+    emitUser(u);
   });
 } else {
   emit({ configured: false, user: null });

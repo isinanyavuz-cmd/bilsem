@@ -12,7 +12,7 @@
 
   const spanBlank = () => ({ plays: 0, best: { 1: { both: 0, fwd: 0, bwd: 0 }, 2: { both: 0, fwd: 0, bwd: 0 }, 3: { both: 0, fwd: 0, bwd: 0 } } });
   function blank() {
-    return { v: 3, settings: { sound: true, len: 10, spanStart: 3, spanLevel: 1, spanTypeTimed: true }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null } };
+    return { v: 3, settings: { sound: true, len: 10, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -60,7 +60,8 @@
     return r >= 0.9 ? 3 : r >= 0.7 ? 2 : r >= 0.5 ? 1 : 0;
   }
 
-  /* Beceri puanı 1 ile 4.9 arasında gezer; tam kısmı önerilen kademedir. */
+  /* Eski beceri güncellemesi (geçmiş tutulmadan önceki kayıtlar bununla oluştu). Artık beceri Bilsem.Seviye ile
+     cevap geçmişinden hesaplanıyor; bu fonksiyon yalnızca eski davranışı belgelemek için duruyor. */
   function nextSkill(skill, level, ok) {
     const cur = Math.floor(skill);
     const d = ok ? (level >= cur ? 0.15 : 0.05) : (level <= cur ? -0.2 : -0.05);
@@ -76,23 +77,108 @@
     return n;
   }
 
+  /* Veli şifresi açık metin olarak saklanmaz, kısa bir özeti saklanır. Bu yalnızca şifrenin kayıtta
+     okunup geçilmesini zorlaştırır; gerçek bir güvenlik önlemi değildir (FNV-1a, iki tur). */
+  function pinHash(pin) {
+    let h1 = 0x811c9dc5, h2 = 0x01000193;
+    const s = 'bilsem-veli:' + String(pin);
+    for (let i = 0; i < s.length; i++) {
+      h1 = Math.imul(h1 ^ s.charCodeAt(i), 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ s.charCodeAt(s.length - 1 - i), 0x01000193) >>> 0;
+    }
+    return 'p1:' + h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+  }
+  function textHash(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16) + ':' + s.length;
+  }
+  const PIN_RE = /^[0-9]{4,12}$/;
+
+  /* Ham metni bugünkü biçimde bir kayda çevirir; geçersizse null. */
+  function parse(raw) {
+    try {
+      const d = migrate(typeof raw === 'string' ? JSON.parse(raw) : raw), b = blank();
+      if (d && d.v === 3) {
+        const Sp = Bilsem.Span;
+        const out = Object.assign(b, d, { settings: Object.assign(b.settings, d.settings), span: normalizeSpan(d.span, Sp.MAX) });
+        const set = out.settings;
+        set.spanStart = Math.max(Sp.MIN, Math.min(Sp.MAX, set.spanStart));
+        set.spanLevel = Sp.levelOf(set.spanLevel).id;
+        set.spanTypeTimed = set.spanTypeTimed !== false;
+        /* Kaldırılmış (ya da bilinmeyen) kategorilerin kayıtları toplamlara karışmasın diye atılır. */
+        const cats = {};
+        Object.keys(out.cats || {}).forEach((k) => { if (Bilsem.catById(k)) cats[k] = out.cats[k]; });
+        out.cats = cats;
+        out.ts = Number(out.ts) || 0;
+        out.sts = Number(out.sts) || 0;
+        out.shash = typeof out.shash === 'string' ? out.shash : '';
+        out.epoch = Number(out.epoch) || 0;
+        return out;
+      }
+    } catch (e) { /* bozuk kayıt */ }
+    return null;
+  }
+
+  /* İki cihazın kaydını birleştirir (saf; iki kayıt da parse edilmiş olmalı).
+     İlerleme yalnızca artar: her konuda daha çok soru çözülmüş kayıt alınır, yıldızlar ve rekorlar en
+     büyüğüdür, günler gün gün birleşir, deneme sonuçları birleşip yinelenenler atılır. Ayarlar ve profil
+     en son değiştiren cihazdan gelir (sts). İlerleme bir cihazda sıfırlandıysa (epoch) sıfırlamadan önceki kayıt
+     birleştirilmez; sıfırlanan taraf kazanır.
+     Not: iki cihaz aynı konuda ayrı ayrı çalıştıysa o konunun sayaçları toplanmaz, büyük olan alınır;
+     böylece aynı çalışma iki kez sayılmaz, ama bir cihazdaki birkaç soru istatistiklere girmeyebilir. */
+  function merge(a, b) {
+    if (a.epoch !== b.epoch) return JSON.parse(JSON.stringify(a.epoch > b.epoch ? a : b));
+    const newer = (b.ts || 0) > (a.ts || 0) ? b : a;
+    const out = JSON.parse(JSON.stringify(newer));
+    const older = newer === a ? b : a;
+    // ayarlar ve profil (veli şifresi dâhil) yalnızca kendileri en son değişen cihazdan gelir (sts);
+    // öbür cihazda sonradan soru çözülmesi eski ayarları geri getirmez
+    const setSrc = (older.sts || 0) > (out.sts || 0) ? older : null;
+    if (setSrc) {
+      out.settings = JSON.parse(JSON.stringify(setSrc.settings));
+      out.profile = JSON.parse(JSON.stringify(setSrc.profile));
+      out.sts = setSrc.sts; out.shash = setSrc.shash;
+    }
+    // konular
+    Object.keys(older.cats).forEach((k) => {
+      const o = older.cats[k], n = out.cats[k];
+      if (!n) { out.cats[k] = JSON.parse(JSON.stringify(o)); return; }
+      const base = (o.seen || 0) > (n.seen || 0) ? JSON.parse(JSON.stringify(o)) : n;
+      base.stars = [0, 1, 2, 3].map((i) => Math.max((o.stars || [])[i] || 0, (n.stars || [])[i] || 0));
+      out.cats[k] = base;
+    });
+    // günler
+    Object.keys(older.days).forEach((k) => {
+      const o = older.days[k], n = out.days[k];
+      if (!n) { out.days[k] = Object.assign({}, o); return; }
+      const base = (o.n || 0) > (n.n || 0) ? Object.assign({}, o) : n;
+      base.daily = !!(o.daily || n.daily);
+      const st = Math.max(o.stars || 0, n.stars || 0);
+      if (st || 'stars' in o || 'stars' in n) base.stars = st;
+      out.days[k] = base;
+    });
+    // denemeler
+    const seen = {}, exams = [];
+    older.exams.concat(out.exams).forEach((e) => { const k = JSON.stringify(e); if (!seen[k]) { seen[k] = 1; exams.push(e); } });
+    exams.sort((x, y) => (x.at || 0) - (y.at || 0) || String(x.date).localeCompare(String(y.date)));
+    out.exams = exams.slice(-30);
+    // sayı hafızası
+    out.span.plays = Math.max(older.span.plays || 0, out.span.plays || 0);
+    Object.keys(out.span.best).forEach((l) => Object.keys(out.span.best[l]).forEach((m) => {
+      out.span.best[l][m] = Math.max(out.span.best[l][m] || 0, (older.span.best[l] || {})[m] || 0);
+    }));
+    out.ts = Math.max(a.ts || 0, b.ts || 0);
+    return out;
+  }
+
   const Store = {
     data: blank(),
     /* Ham metindeki kaydı (bugünkü ya da eski biçim) okur. Geçerliyse true döner ve veriyi yükler. */
     hydrate(raw) {
-      try {
-        const d = migrate(JSON.parse(raw)), b = blank();
-        if (d && d.v === 3) {
-          const Sp = Bilsem.Span;
-          this.data = Object.assign(b, d, { settings: Object.assign(b.settings, d.settings), span: normalizeSpan(d.span, Sp.MAX) });
-          const set = this.data.settings;
-          set.spanStart = Math.max(Sp.MIN, Math.min(Sp.MAX, set.spanStart));
-          set.spanLevel = Sp.levelOf(set.spanLevel).id;
-          set.spanTypeTimed = set.spanTypeTimed !== false;
-          return true;
-        }
-      } catch (e) { /* bozuk kayıt */ }
-      return false;
+      const d = parse(raw);
+      if (d) this.data = d;
+      return !!d;
     },
     /* Bu cihazdaki yerel kaydı okur (bugünkü ya da eski anahtar). */
     localRaw() {
@@ -105,6 +191,9 @@
     },
     /* Kaydı bu cihazda saklar ve (giriş yapılmışsa) hesabın bulut kaydına gönderir. */
     save() {
+      this.data.ts = Date.now();
+      const h = textHash(JSON.stringify([this.data.settings, this.data.profile]));
+      if (h !== this.data.shash) { this.data.shash = h; this.data.sts = this.data.ts; }   // ayarlar değişti
       lsSet(KEY, JSON.stringify(this.data));
       if (root.BilsemSync) root.BilsemSync.push(this.data);
     },
@@ -113,26 +202,59 @@
        - Bulutta kayıt varsa onu kullanır (yalnızca bu cihaza yazılır, buluta geri gönderilmez).
        - Bulutta yoksa ve bu cihaz henüz bir hesaba bağlanmamışsa, bu cihazdaki ilerlemeyi ilk hesaba aktarır.
        - Aksi hâlde yeni, boş bir kayıtla başlar. */
-    attach(uid, cloudRaw) {
-      const owner = lsGet(OWNER_KEY), local = this.localRaw();
+    attach(uid, cloudRaw, offline) {
+      const owner = lsGet(OWNER_KEY), localRaw = this.localRaw();
+      const mine = owner === uid ? parse(localRaw) : null;     // bu cihazda aynı hesabın kaydı
+      const cloud = cloudRaw ? parse(cloudRaw) : null;
       let source;
-      if (cloudRaw && this.hydrate(cloudRaw)) source = 'cloud';
-      else if (!owner && local && this.hydrate(local)) source = 'adopted';
+      if (offline) {
+        // Bulut okunamadı (internet yok): bu hesabın bu cihazdaki kaydıyla devam edilir; bağlantı gelince birleştirilir.
+        if (!mine) return 'none';
+        this.data = mine;
+        return 'local';
+      }
+      if (cloud && mine) {
+        this.data = merge(cloud, mine);
+        source = JSON.stringify(this.data) === JSON.stringify(cloud) ? 'cloud' : 'merged';
+      } else if (cloud) { this.data = cloud; source = 'cloud'; }
+      else if (mine) { this.data = mine; source = 'local'; }
+      else if (!owner && localRaw && this.hydrate(localRaw)) source = 'adopted';
       else { this.data = blank(); source = 'blank'; }
       lsSet(OWNER_KEY, uid);
       lsSet(KEY, JSON.stringify(this.data));
       if (source !== 'cloud' && root.BilsemSync) root.BilsemSync.push(this.data);
       return source;
     },
+    /* Bulut kaydını bu cihazdakiyle birleştirir (eşitleme sırasında). Birleşen kaydı döndürür. */
+    mergeCloud(cloudRaw) {
+      const cloud = cloudRaw ? parse(cloudRaw) : null;
+      if (cloud) {
+        this.data = merge(this.data, cloud);
+        lsSet(KEY, JSON.stringify(this.data));
+      }
+      return this.data;
+    },
     /* Çıkışta bu cihazdaki ilerlemeyi siler; ortak kullanılan bir cihazda bir sonraki çocuk onu görmesin. */
     detach() {
       this.data = blank();
       [KEY].concat(OLD_KEYS, [OWNER_KEY]).forEach(lsDel);
     },
+    /* Veli şifresi: 4–12 rakam. Hesabın kaydında (ayarlarda) durur; her cihazda aynıdır ve ilerleme sıfırlanınca silinmez. */
+    hasPin() { return typeof this.data.settings.pin === 'string' && this.data.settings.pin.length > 0; },
+    validPin(pin) { return PIN_RE.test(String(pin || '')); },
+    checkPin(pin) { return this.hasPin() && pinHash(String(pin || '').trim()) === this.data.settings.pin; },
+    setPin(pin) {
+      pin = String(pin || '').trim();
+      if (!PIN_RE.test(pin)) return false;
+      this.data.settings.pin = pinHash(pin);
+      this.save();
+      return true;
+    },
     reset() {
       const s = this.data.settings;
       this.data = blank();
       this.data.settings = s;
+      this.data.epoch = Date.now();   // öbür cihazlardaki eski ilerleme birleştirilirken geri gelmesin
       OLD_KEYS.forEach(lsDel);
       this.save();
     },
@@ -147,14 +269,19 @@
       if (!d[key]) d[key] = { n: 0, ok: 0, daily: false };
       return d[key];
     },
+    /* Her cevap konunun geçmişine yazılır (kademe, doğru mu, saniye); beceri puanı (skill) bu geçmişten
+       Bilsem.Seviye ile yeniden hesaplanır. Geçmiş tutulmadan önce çözülmüş konularda eski beceri puanı ön kabul olur. */
     recordAnswer(id, level, ok, ms) {
       const c = this.cat(id);
+      if (!Array.isArray(c.hist)) { c.hist = []; c.base = c.seen ? c.skill : null; }
       c.seen++;
       if (ok) c.ok++;
       c.ms += Math.max(0, Math.min(ms || 0, 120000));
       c.recent.push(ok ? 1 : 0);
       if (c.recent.length > 20) c.recent.shift();
-      c.skill = nextSkill(c.skill, level, ok);
+      c.hist.push([level, ok ? 1 : 0, Math.round(Math.max(0, Math.min(ms || 0, 120000)) / 100) / 10]);
+      if (c.hist.length > Bilsem.Seviye.KEEP) c.hist.splice(0, c.hist.length - Bilsem.Seviye.KEEP);
+      c.skill = this.level(id).theta;
       const d = this.day();
       d.n++;
       if (ok) d.ok++;
@@ -162,6 +289,19 @@
     setStars(id, level, stars) {
       const c = this.cat(id);
       if (stars > c.stars[level - 1]) c.stars[level - 1] = stars;
+    },
+    /* Konudaki seviye tahmini (Bilsem.Seviye.estimate); hiç çözülmemiş konuda null. */
+    level(id) {
+      const c = this.cat(id);
+      if (!c.seen) return null;
+      return Bilsem.Seviye.estimate(c.hist || [], Array.isArray(c.hist) ? c.base : c.skill);
+    },
+    /* Genel ve alan seviyeleri: { all, areas: { gorsel: ... } }; veri yoksa null değerler. */
+    levels() {
+      const list = Bilsem.CATS.map((c) => ({ area: c.area, core: !!c.core, est: this.data.cats[c.id] ? this.level(c.id) : null }));
+      const areas = {};
+      (Bilsem.AREAS || []).forEach((a) => { areas[a.id] = Bilsem.Seviye.combine(list.filter((x) => x.area === a.id)); });
+      return { all: Bilsem.Seviye.combine(list), areas: areas };
     },
     workLevel(id) { return Math.max(1, Math.min(4, Math.floor(this.cat(id).skill))); },
     /* Toplam yıldız: kategori yıldızları + her günün görevinden kazanılan en iyi yıldız */
@@ -200,7 +340,7 @@
         const s = this.cat(c.id);
         const recent = s.recent.slice(-10);
         const acc = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0.5;
-        return { id: c.id, w: 1 + (1 - acc) * 2 + (s.seen < 5 ? 1 : 0) };
+        return { id: c.id, w: (1 + (1 - acc) * 2 + (s.seen < 5 ? 1 : 0)) * (c.core ? 2 : 1) };   // asıl konular iki kat ağırlıklı
       });
       const plan = [];
       while (plan.length < n && pool.length) {
@@ -213,8 +353,31 @@
     },
   };
 
+  /* Deneme sınavı planı (saf: rastgele sayı üreteci dışarıdan gelir).
+     Kademe sıraya göre: ilk %20 Kolay, sonraki %40 Orta, son %40 Zor; En Zor yalnızca elle seçilirse gelir. */
+  function examLevel(k, n) { return k * 5 < n ? 1 : k * 5 < n * 3 ? 2 : 3; }
+  /* Konu seçimi: asıl (core) konular yaklaşık iki kat sık gelir. n yeterliyse her asıl konu bir kez garantidir;
+     kalan yerler torbadan çekilir (asıl konu 2, diğerleri 1 kopya; garanti edilen kopyalar torbadan düşülür).
+     Art arda aynı konu gelmez. */
+  function examCats(rng, n) {
+    const core = Bilsem.CATS.filter((c) => c.core).map((c) => c.id), all = Bilsem.CATS.map((c) => c.id);
+    const picks = core.length <= n ? core.slice() : rng.sample(core, n);
+    let rest = core.length <= n ? rng.shuffle(all) : [];
+    while (picks.length < n) {
+      if (!rest.length) rest = rng.shuffle(all.concat(core));
+      picks.push(rest.pop());
+    }
+    let seq = null;
+    for (let t = 0; t < 200; t++) {
+      seq = rng.shuffle(picks);
+      if (seq.every((id, i) => !i || id !== seq[i - 1])) return seq;
+    }
+    return seq;
+  }
+
   Bilsem.Store = Store;
-  Bilsem.StoreUtil = { dayKey: dayKey, addDays: addDays, starsFor: starsFor, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan };
+  Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
+  Bilsem.StoreUtil = { dayKey: dayKey, addDays: addDays, starsFor: starsFor, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);
