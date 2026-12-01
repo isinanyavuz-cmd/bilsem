@@ -667,8 +667,10 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .acc-info > div { display: grid; gap: 2px; }
 .acc-info small { font: 700 13px/1.2 var(--font-body); color: var(--ink-soft); }
 .acc-info b { font: 800 17px/1.2 var(--font-display); word-break: break-all; }
-.acc-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 10px; }
-.acc-row b { min-width: 0; }
+.acc-row { display: flex; align-items: center; justify-content: flex-start; gap: 6px 10px; }
+.acc-row b { min-width: 0; overflow-wrap: anywhere; }   /* uzun adda da Değiştir adın yanında kalır */
+.sheet:focus { outline: none; }
+.field[hidden] { display: none; }
 .acc-edit { flex: none; gap: 6px; }
 .acc-edit svg { width: 18px; height: 18px; }
 .acc-ok { color: var(--good-ink); font-weight: 800; }

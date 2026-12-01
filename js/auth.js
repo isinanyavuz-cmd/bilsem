@@ -43,14 +43,22 @@ const MSG = {
   'auth/popup-closed-by-user': 'Giriş penceresi kapatıldı.',
   'auth/cancelled-popup-request': 'Giriş penceresi kapatıldı.',
   'auth/account-exists-with-different-credential': 'Bu e-posta başka bir giriş yöntemiyle açılmış (ör. Google).',
-  'auth/operation-not-allowed': 'Bu giriş yöntemi Firebase’de açık değil.',
-  'auth/unauthorized-domain': 'Bu adres Firebase’de yetkili alan adları arasında değil.',
+  'auth/operation-not-allowed': 'Bu giriş yöntemi Firebase\'de açık değil.',
+  'auth/unauthorized-domain': 'Bu adres Firebase\'de yetkili alan adları arasında değil.',
 };
 const BAD_LOGIN = ['auth/invalid-credential', 'auth/invalid-login-credentials', 'auth/user-not-found', 'auth/wrong-password'];
+/* Hangi kutuyla ilgili olduğu (field) belli olan hatalar; ekran o kutuyu işaretleyip odaklar. */
+const FIELD = { 'auth/weak-password': 'p', 'auth/missing-password': 'p', 'auth/email-already-in-use': 'u', 'auth/invalid-email': 'u', 'auth/missing-email': 'u' };
 function fail(e, byName) {
   const bad = e && BAD_LOGIN.indexOf(e.code) >= 0;
   const err = new Error(byName && bad ? 'Kullanıcı adı ya da şifre yanlış.' : (e && MSG[e.code]) || 'Bir sorun oldu. Tekrar dene.');
   err.code = e && e.code;
+  err.field = bad ? 'p' : (e && FIELD[e.code]) || '';
+  return err;
+}
+function oops(msg, field) {
+  const err = new Error(msg);
+  err.field = field || '';
   return err;
 }
 function need() {
@@ -112,21 +120,21 @@ document.addEventListener('visibilitychange', () => { if (uid && document.visibi
 
 /* ---------- giriş ---------- */
 /* Kullanıcı adıysa { name, email } döndürür, e-postaysa null. */
-function byName(raw) {
+function byName(raw, field) {
   const name = L.username(raw);
   if (name === null) return null;
-  if (!L.validName(name)) throw new Error('Kullanıcı adı yalnızca harf ve rakam içerebilir (en az 2 karakter).');
+  if (!L.validName(name)) throw oops(L.nameError(raw), field || 'u');
   return { name: name, email: L.emailFor(name, cfg) };
 }
 function emailOf(raw) {
   const e = String(raw || '').trim().toLowerCase();
-  if (!e) throw new Error('E-posta adresini yaz.');
-  if (!EMAIL_RE.test(e)) throw new Error('E-posta adresi geçersiz.');
+  if (!e) throw oops('E-posta adresini yaz.', 'u');
+  if (!EMAIL_RE.test(e)) throw oops('E-posta adresi geçersiz.', 'u');
   return e;
 }
 function passwordOf(raw) {
   const pw = String(raw || '');
-  if (pw.length < 6) throw new Error('Şifre en az 6 karakter olmalı.');
+  if (pw.length < 6) throw oops('Şifre en az 6 karakter olmalı.', 'p');
   return pw;
 }
 function providerSignIn(provider) {
@@ -144,7 +152,7 @@ window.BilsemAuth = {
   async signIn(email, password) {
     need();
     const bad = L.checkSignIn(email, password);
-    if (bad) throw new Error(bad.msg);
+    if (bad) throw oops(bad.msg, bad.field);
     const u = byName(email);
     if (!u) {
       const e = emailOf(email);
@@ -157,13 +165,13 @@ window.BilsemAuth = {
      e-postasız bir hesap açılır; e-posta yazılırsa giriş ve şifre kurtarma o e-postayla yapılır. */
   async signUp(email, password, name) {
     need();
-    const shown = String(name || '').trim().slice(0, 30);
-    if (!shown) throw new Error('Kullanıcı adını yaz.');
+    const shown = L.capital(String(name || '').trim().slice(0, 30));
+    if (!shown) throw oops('Kullanıcı adını yaz.', 'n');
     let e, pw, u = null;
     if (!String(email || '').trim()) {
-      u = byName(shown);
-      if (!u) throw new Error('Kullanıcı adında @ olmamalı.');
-      if (String(password || '').length < L.MIN_PW) throw new Error('Şifre en az ' + L.MIN_PW + ' karakter olmalı.');
+      u = byName(shown, 'n');
+      if (!u) throw oops('Kullanıcı adında @ olmamalı.', 'n');
+      if (String(password || '').length < L.MIN_PW) throw oops('Şifre en az ' + L.MIN_PW + ' karakter olmalı.', 'p');
       e = u.email; pw = L.passwordFor(password);
     } else {
       e = emailOf(email); pw = passwordOf(password);
@@ -174,14 +182,17 @@ window.BilsemAuth = {
       await cred.user.reload();
       emitUser(auth.currentUser);      // ilk olay ad yazılmadan gelmiş olabilir
     } catch (err) {
-      if (u && err && err.code === 'auth/email-already-in-use') throw new Error('Bu kullanıcı adı alınmış. Başka bir ad dene.');
+      if (u && err && err.code === 'auth/email-already-in-use') throw oops('Bu kullanıcı adı alınmış. Başka bir ad dene.', 'n');
       throw fail(err, !!u);
     }
   },
   /* Şifre sıfırlama bağlantısını e-postaya gönderir. Hesabın var olup olmadığı bilgisi verilmez. */
   async forgot(email) {
     need();
-    if (byName(email)) throw new Error('Kullanıcı adıyla açılan hesabın şifresi e-postayla sıfırlanamaz. Veliden yardım iste.');
+    const asName = L.username(email);
+    if (asName !== null) {
+      throw oops(L.validName(asName) ? 'Kullanıcı adıyla açılan hesabın şifresi e-postayla sıfırlanamaz. Veline sor.' : 'E-posta adresi geçersiz.', 'u');
+    }
     const e = emailOf(email);
     try { await sendPasswordResetEmail(auth, e); } catch (err) { throw fail(err); }
   },
@@ -204,8 +215,8 @@ window.BilsemAuth = {
     need();
     const u = auth.currentUser;
     if (!u || u.uid !== uid) throw new Error('Önce giriş yap.');
-    const shown = String(name || '').trim().slice(0, 30);
-    if (!shown) throw new Error('Yeni adı yaz.');
+    const shown = L.capital(String(name || '').trim().slice(0, 30));
+    if (!shown) throw oops('Yeni adı yaz.', 'n');
     const login = L.nameOf(u.email, cfg);
     if (!login) {
       try {
@@ -215,8 +226,8 @@ window.BilsemAuth = {
       emitUser(auth.currentUser);
       return { login: false };
     }
-    const n = byName(shown);
-    if (!n) throw new Error('Kullanıcı adında @ olmamalı.');
+    const n = byName(shown, 'n');
+    if (!n) throw oops('Kullanıcı adında @ olmamalı.', 'n');
     if (n.name === login) {
       // giriş adı aynı, yalnızca yazılışı değişti (ör. "enes" → "Enes")
       try {
@@ -226,9 +237,9 @@ window.BilsemAuth = {
       emitUser(auth.currentUser);
       return { login: false };
     }
-    if (!String(password || '')) throw new Error('Şifreni yaz.');
+    if (!String(password || '')) throw oops('Şifreni yaz.', 'p');
     await renameLogin(u, n, shown, L.passwordFor(password));
-    return { login: true, name: n.name };
+    return { login: true, name: n.name, shown: shown };
   },
   /* force olmadan, son değişiklik buluta gönderilemezse çıkış yapılmaz ve hata fırlatılır
      (çıkışta bu cihazdaki kayıt silindiği için ilerleme kaybolmasın). */
@@ -266,7 +277,7 @@ async function renameLogin(old, n, shown, pw) {
     try {
       await reauthenticateWithCredential(old, EmailAuthProvider.credential(old.email, pw));
     } catch (err) {
-      throw BAD_LOGIN.indexOf(err && err.code) >= 0 ? new Error('Şifre yanlış.') : fail(err, true);
+      throw BAD_LOGIN.indexOf(err && err.code) >= 0 ? oops('Şifre yanlış.', 'p') : fail(err, true);
     }
     if (!(await sync())) throw new Error('İlerleme buluta gönderilemedi. İnternet bağlantını kontrol edip tekrar dene.');
     const text = JSON.stringify(Store.data);
@@ -276,7 +287,7 @@ async function renameLogin(old, n, shown, pw) {
     try {
       made = (await createUserWithEmailAndPassword(sideAuth, n.email, pw)).user;
     } catch (err) {
-      if (err && err.code === 'auth/email-already-in-use') throw new Error('Bu kullanıcı adı alınmış. Başka bir ad dene.');
+      if (err && err.code === 'auth/email-already-in-use') throw oops('Bu kullanıcı adı alınmış. Başka bir ad dene.', 'n');
       throw fail(err, true);
     }
     try {

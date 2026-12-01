@@ -47,3 +47,27 @@ test('hesap aç formu: ad, şifre ve şifre tekrarı denetlenir', () => {
   assert.equal(L.checkSignUp('Zeynep', '1234', '1235').field, 'p2');
   assert.equal(L.checkSignUp('Zeynep', '1234', '1234'), null);
 });
+
+test('kullanıcı adı hatası neyin yanlış olduğunu söyler', () => {
+  assert.match(L.nameError('Ali Can'), /boşluk/);
+  assert.match(L.nameError('a'), /en az 2/);
+  assert.match(L.nameError('ali!'), /yalnızca Türkçe harf, rakam, nokta, tire ve alt çizgi/);
+  assert.match(L.nameError('ali@x'), /@/);
+  assert.equal(L.nameError('Çağrı'), '');
+  assert.equal(L.nameError('ali.can'), '');
+});
+
+test('şapkalı harfler düz harfe çevrilir', () => {
+  assert.equal(L.username('Âli'), 'ali');
+  assert.equal(L.username('Kâmil'), 'kamil');
+  assert.equal(L.username('Îpek'), 'ipek');
+  assert.ok(L.validName(L.username('Hûlya')));
+});
+
+test('görünen ad büyük harfle başlar (TDK)', () => {
+  assert.equal(L.capital('zeynep'), 'Zeynep');
+  assert.equal(L.capital('ipek'), 'İpek');
+  assert.equal(L.capital('ılgaz'), 'Ilgaz');
+  assert.equal(L.capital('  ali can '), 'Ali can');
+  assert.equal(L.capital(''), '');
+});
