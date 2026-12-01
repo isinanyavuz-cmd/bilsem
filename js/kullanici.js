@@ -10,8 +10,6 @@
 
   const PREFIX = 'bilsem:';         // şifre eki (Firebase'in 6 karakter sınırı için)
   const NAME_RE = /^[a-z0-9._-]{2,30}$/;
-  /* İlk girişte hesabı kendiliğinden açılan kullanıcı adları (yazım hatasıyla boş hesap açılmasın diye listeli). */
-  const KIDS = { enes: 'Enes' };
   const TR = { 'ı': 'i', 'i̇': 'i', 'ş': 's', 'ğ': 'g', 'ü': 'u', 'ö': 'o', 'ç': 'c' };
 
   function domainOf(cfg) {
@@ -31,10 +29,22 @@
     const e = String(email || '').toLowerCase(), tail = '@' + domainOf(cfg);
     return e.length > tail.length && e.slice(-tail.length) === tail ? e.slice(0, -tail.length) : null;
   }
-  function autoCreate(name) { return Object.prototype.hasOwnProperty.call(KIDS, name) ? KIDS[name] : null; }
-  function shownName(name) { return autoCreate(name) || name.charAt(0).toLocaleUpperCase('tr') + name.slice(1); }
+  function shownName(name) { return name.charAt(0).toLocaleUpperCase('tr') + name.slice(1); }
 
-  const api = { username, validName, emailFor, passwordFor, nameOf, autoCreate, shownName, MIN_PW: 4 };
+  /* Formlar Firebase'e gitmeden önce boş alanları denetler. Hata varsa { field, msg } döndürür (field: kutunun adı). */
+  function checkSignIn(login, pw) {
+    if (!String(login || '').trim()) return { field: 'u', msg: 'Kullanıcı adını ya da e-postanı yaz.' };
+    if (!String(pw || '')) return { field: 'p', msg: 'Şifreni yaz.' };
+    return null;
+  }
+  function checkSignUp(name, pw, pw2) {
+    if (!String(name || '').trim()) return { field: 'n', msg: 'Kullanıcı adını yaz.' };
+    if (!String(pw || '')) return { field: 'p', msg: 'Şifreni yaz.' };
+    if (pw !== pw2) return { field: 'p2', msg: 'Şifreler aynı değil. İki kutuya da aynı şifreyi yaz.' };
+    return null;
+  }
+
+  const api = { username, validName, emailFor, passwordFor, nameOf, shownName, checkSignIn, checkSignUp, MIN_PW: 4 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BilsemLogin = api;
 })(typeof window !== 'undefined' ? window : globalThis);

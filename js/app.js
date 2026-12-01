@@ -19,7 +19,8 @@
   let clock = null, memoT = null, trVoice = null, actx = null;
 
   /* hesap: undefined = henüz bilinmiyor, null = giriş yapılmamış, nesne = giriş yapılmış */
-  let user = undefined, loadFailed = false, authMode = 'in', authErr = '', authInfo = '', authBusy = false, authName = '', authShown = '', authBad = '';
+  let user = undefined, loadFailed = false, authMode = 'in', authErr = '', authInfo = '', authBusy = false, authName = '', authShown = '', authLogin = '', authBad = '';
+  /* authLogin: Giriş yap kutusu (kullanıcı adı ya da e-posta); authShown: Hesap aç'taki kullanıcı adı; authName: e-posta */
 
   /* ---------- simgeler ---------- */
   function star(on) {
@@ -766,7 +767,7 @@
       const a = Store.data.profile && Store.data.profile.avatar;
       const prov = { password: 'E-posta ve şifre', username: 'Kullanıcı adı ve şifre', 'google.com': 'Google', 'apple.com': 'Apple' }[user && user.provider] || 'E-posta ve şifre';
       body = '<div class="sheet-head"><div class="acc-big">' + avatarHtml() + '</div><div><h2>Hesabın</h2><p>Karakterini seç ya da kendi fotoğrafını yükle.</p></div>' + closeBtn + '</div>' +
-        '<div class="acc-info"><div><small>Kullanıcı adı</small><div class="acc-row"><b>' + esc(user ? user.name : '—') + '</b>' +
+        '<div class="acc-info"><div><small>' + (user && user.login ? 'Kullanıcı adı' : 'Adın') + '</small><div class="acc-row"><b>' + esc(user ? user.name : '—') + '</b>' +
         '<button type="button" class="btn btn-ghost btn-sm acc-edit" data-act="rename-ask">' + I.pen + 'Değiştir</button></div></div>' +
         (user && user.login ? '' : '<div><small>E-posta</small><b>' + esc(user && user.email ? user.email : '—') + '</b></div>') +
         '<div><small>Giriş yöntemi</small><b>' + prov + '</b></div>' +
@@ -835,7 +836,7 @@
       form = '<h2 class="login-title">Şifreni sıfırla</h2>' +
         '<p class="note">Hesabını açarken yazdığın e-postayı gir. Şifre sıfırlama bağlantısı o adrese gelir.</p>' +
         '<form data-form="auth" class="pin-form" novalidate>' +
-        '<label class="field"><span>E-posta</span><input name="u" type="email" inputmode="email" class="pin-input login-input" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(authName.indexOf('@') > 0 ? authName : '') + '"' + dis + '></label>' +
+        '<label class="field"><span>E-posta</span><input name="u" type="email" inputmode="email" class="pin-input login-input" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(authLogin.indexOf('@') > 0 ? authLogin : authName.indexOf('@') > 0 ? authName : '') + '"' + (authBad === 'u' ? ' aria-invalid="true"' : '') + dis + '></label>' +
         (authErr ? '<p class="pin-err" role="alert">' + esc(authErr) + '</p>' : '') +
         (authInfo ? '<p class="note" role="status">' + esc(authInfo) + '</p>' : '') +
         '<button type="submit" class="btn btn-sun"' + dis + '>Sıfırlama bağlantısı gönder</button>' +
@@ -848,10 +849,10 @@
         '<button type="button" class="' + (authMode === 'up' ? 'on' : '') + '" data-act="auth-mode" data-mode="up" aria-pressed="' + (authMode === 'up') + '">Hesap aç</button></div>' +
         '<form data-form="auth" class="pin-form" novalidate>' +
         (authMode === 'in'
-          ? '<label class="field"><span>Kullanıcı adı ya da e-posta</span><input name="u" type="text" inputmode="email" class="pin-input login-input" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(authName) + '"' + dis + '></label>' +
+          ? '<label class="field"><span>Kullanıcı adı ya da e-posta</span><input name="u" type="text" inputmode="email" class="pin-input login-input" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(authLogin) + '"' + (authBad === 'u' ? ' aria-invalid="true"' : '') + dis + '></label>' +
             pwField('p', 'Şifre', 'current-password')
-          : '<label class="field"><span>Kullanıcı adı</span><input name="n" class="pin-input login-input" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" value="' + esc(authShown) + '"' + dis + '></label>' +
-            '<label class="field"><span>E-posta (isteğe bağlı)</span><input name="u" type="email" class="pin-input login-input" autocomplete="email" autocapitalize="none" spellcheck="false" value="' + esc(authName) + '"' + dis + '></label>' +
+          : '<label class="field"><span data-name-label>' + (authName ? 'Adın' : 'Kullanıcı adı') + '</span><input name="n" class="pin-input login-input" autocomplete="' + (authName ? 'nickname' : 'username') + '" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" value="' + esc(authShown) + '"' + (authBad === 'n' ? ' aria-invalid="true"' : '') + dis + '></label>' +
+            '<label class="field"><span>E-posta (isteğe bağlı)</span><input name="u" type="email" class="pin-input login-input" autocomplete="' + (authName ? 'username' : 'email') + '" autocapitalize="none" spellcheck="false" value="' + esc(authName) + '"' + (authBad === 'u' ? ' aria-invalid="true"' : '') + dis + '></label>' +
             pwField('p', 'Şifre', 'new-password') +
             pwField('p2', 'Şifre (tekrar)', 'new-password')) +
         (authErr ? '<p class="pin-err" role="alert">' + esc(authErr) + '</p>' : '') +
@@ -862,7 +863,7 @@
         '<div class="login-or"><span>veya</span></div>' +
         '<button type="button" class="btn btn-ghost" data-act="auth-google"' + dis + '>Google ile devam et</button>' +
         '<button type="button" class="btn btn-ghost" data-act="auth-apple"' + dis + '>Apple ile devam et</button>' +
-        (authMode === 'up' ? '<p class="note">Kullanıcı adın ekranda görünür. E-posta yazmazsan kullanıcı adınla giriş yaparsın (şifre en az 4 karakter, şifre sıfırlanamaz). E-posta yazarsan e-postanla giriş yaparsın (şifre en az 6 karakter) ve şifreni unutursan kurtarma bağlantısı o adrese gelir.</p>' : '');
+        (authMode === 'up' ? '<p class="note">E-posta yazmazsan kullanıcı adınla giriş yaparsın (şifre en az 4 karakter, şifre sıfırlanamaz). E-posta yazarsan e-postanla giriş yaparsın (şifre en az 6 karakter); ilk kutudaki ad yalnızca ekranda görünür, şifreni unutursan kurtarma bağlantısı e-postana gelir.</p>' : '');
     }
     return '<div class="page login">' +
       '<header class="login-hero">' + enes('selam') +
@@ -951,8 +952,7 @@
       Store.save(); render();
     },
     'auth-mode'(el) {
-      const u = app.querySelector('[data-form=auth] [name=u]');
-      if (u) authName = u.value.trim();
+      keepAuthFields();
       const m = el.dataset.mode;
       authMode = m === 'up' || m === 'reset' ? m : 'in'; authErr = ''; authInfo = ''; authBad = ''; render();
       const first = app.querySelector('[data-form=auth] input');
@@ -970,7 +970,7 @@
       }
       Store.detach();
       ses = null; span = null; sheet = null; view = 'home';
-      user = null; authErr = ''; authName = '';
+      user = null; clearAuthForm();
       render();
     },
   };
@@ -988,12 +988,13 @@
     const email = f.querySelector('[name=u]').value, pw = f.querySelector('[name=p]').value;
     const nameEl = f.querySelector('[name=n]'), shown = nameEl ? nameEl.value : '';
     const pw2El = f.querySelector('[name=p2]');
-    authName = email.trim(); authShown = shown.trim(); authErr = ''; authInfo = ''; authBad = '';
-    /* Hesap açarken şifre iki kez yazılır; aynı değilse hesap açılmaz. */
-    if (pw2El && pw !== pw2El.value) {
-      authErr = 'Şifreler aynı değil. İki kutuya da aynı şifreyi yaz.';
-      authBad = 'p2'; render();
-      const p = app.querySelector('[data-form=auth] [name=p]'); if (p) p.focus();
+    keepAuthFields();
+    authErr = ''; authInfo = ''; authBad = '';
+    /* Boş alan ve (hesap açarken) şifre tekrarı Firebase'e gitmeden denetlenir; hatalı kutu işaretlenip odaklanır. */
+    const bad = authMode === 'in' ? window.BilsemLogin.checkSignIn(email, pw) : window.BilsemLogin.checkSignUp(shown, pw, pw2El ? pw2El.value : pw);
+    if (bad) {
+      authErr = bad.msg; authBad = bad.field; render();
+      const inp = app.querySelector('[data-form=auth] [name=' + (bad.field === 'p2' ? 'p' : bad.field) + ']'); if (inp) inp.focus();
       return;
     }
     markLoginTry(); authBusy = true; render();
@@ -1003,6 +1004,29 @@
     } catch (err) { authErr = err.message || 'Giriş yapılamadı.'; }
     authBusy = false;
     if (user === null) render();   // başarılıysa olay zaten ekranı değiştirir
+  }
+  /* Giriş formundaki yazılanları saklar; sekme değişince her değer kendi kutusuna gider
+     (kullanıcı adı E-posta kutusuna, e-posta Kullanıcı adı kutusuna kaymaz). */
+  function keepAuthFields() {
+    const f = app.querySelector('[data-form=auth]');
+    if (!f) return;
+    const u = f.querySelector('[name=u]'), n = f.querySelector('[name=n]');
+    const uv = u ? u.value.trim() : '';
+    if (authMode === 'in') {
+      authLogin = uv;
+      if (uv.indexOf('@') >= 0) authName = uv; else if (uv) { authShown = uv; authName = ''; }
+    } else if (authMode === 'up') {
+      authShown = n ? n.value.trim() : authShown;
+      authName = uv;
+      authLogin = uv || authShown;
+    } else if (u) {
+      authName = uv;
+      if (uv) authLogin = uv;
+    }
+  }
+  /* Çıkışta ve girişte form temizlenir: ortak cihazda bir sonraki kişi öncekinin adını görmesin. */
+  function clearAuthForm() {
+    authMode = 'in'; authErr = ''; authInfo = ''; authBad = ''; authName = ''; authShown = ''; authLogin = '';
   }
   /* Ad değiştirilirken pencere kapanmaz: ilerlemenin kopyası alındıktan sonra oynanırsa yeni hesaba geçmezdi. */
   function locked() { return !!(sheet && sheet.kind === 'rename' && sheet.busy); }
@@ -1021,10 +1045,9 @@
   }
   async function forgotAuth(f) {
     if (!window.BilsemAuth || authBusy) return;
-    const el = f.querySelector('[name=u]');
-    authName = el ? el.value.trim() : authName;
-    authErr = ''; authInfo = '';
-    if (!authName) { authErr = 'E-posta adresini yaz.'; render(); return; }
+    keepAuthFields();
+    authErr = ''; authInfo = ''; authBad = '';
+    if (!authName) { authErr = 'E-posta adresini yaz.'; authBad = 'u'; render(); const el = app.querySelector('[data-form=auth] [name=u]'); if (el) el.focus(); return; }
     authBusy = true; render();
     try {
       await BilsemAuth.forgot(authName);
@@ -1048,7 +1071,7 @@
     if (user && user.uid === d.user.uid) { user = d.user; render(); return; }   // yalnızca ad güncellendi (yeni hesap)
     Store.attach(d.user.uid, d.cloud, d.offline);   // bu cihazdaki kaydı hesabın kaydıyla birleştirir (internet yoksa yerel kayıtla devam)
     takeLoginTry();
-    user = d.user; authErr = ''; authName = '';
+    user = d.user; clearAuthForm();
     view = 'home'; sheet = null;
     render(); window.scrollTo(0, 0);
   });
@@ -1086,6 +1109,15 @@
   }
   function pinResetOpen() { return Date.now() < pinResetUntil; }
 
+  /* Hesap aç: e-posta yazılınca ilk kutu artık giriş adı değil, ekranda görünen ad olur; etiket ona göre değişir. */
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (authMode !== 'up' || !t || t.name !== 'u' || !t.closest || !t.closest('[data-form=auth]')) return;
+    const withMail = !!t.value.trim(), label = app.querySelector('[data-name-label]'), n = app.querySelector('[data-form=auth] [name=n]');
+    if (label) label.textContent = withMail ? 'Adın' : 'Kullanıcı adı';
+    if (n) n.setAttribute('autocomplete', withMail ? 'nickname' : 'username');
+    t.setAttribute('autocomplete', withMail ? 'username' : 'email');
+  });
   document.addEventListener('submit', (e) => {
     const f = e.target;
     if (f && f.dataset && f.dataset.form === 'auth') { e.preventDefault(); submitAuth(f); return; }

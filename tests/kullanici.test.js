@@ -27,10 +27,23 @@ test('Enes / enes Firebase kurallarına uyan sabit bir hesaba çevrilir', () => 
   assert.equal(L.nameOf('baba@gmail.com', cfg), null);
 });
 
-test('yalnızca listedeki çocuk hesabı ilk girişte kendiliğinden açılır', () => {
-  assert.equal(L.autoCreate('enes'), 'Enes');
-  assert.equal(L.autoCreate('ens'), null);
-  assert.equal(L.autoCreate('constructor'), null);
+test('kullanıcı adıyla kendiliğinden hesap açılmaz; ad büyük harfle gösterilir', () => {
+  assert.equal(L.autoCreate, undefined, 'kullanıcı adıyla kendiliğinden hesap açılmamalı');
   assert.equal(L.shownName('enes'), 'Enes');
   assert.equal(L.shownName('ali'), 'Ali');
+});
+
+test('giriş formu: boş alanlar Firebase\'e gitmeden yakalanır', () => {
+  assert.deepEqual(L.checkSignIn('', ''), { field: 'u', msg: 'Kullanıcı adını ya da e-postanı yaz.' });
+  assert.deepEqual(L.checkSignIn('   ', 'x'), { field: 'u', msg: 'Kullanıcı adını ya da e-postanı yaz.' });
+  assert.deepEqual(L.checkSignIn('enes', ''), { field: 'p', msg: 'Şifreni yaz.' });
+  assert.deepEqual(L.checkSignIn('ali@x.com', ''), { field: 'p', msg: 'Şifreni yaz.' });
+  assert.equal(L.checkSignIn('enes', 'enes'), null);
+});
+
+test('hesap aç formu: ad, şifre ve şifre tekrarı denetlenir', () => {
+  assert.equal(L.checkSignUp('', '1234', '1234').field, 'n');
+  assert.equal(L.checkSignUp('Zeynep', '', '').field, 'p');
+  assert.equal(L.checkSignUp('Zeynep', '1234', '1235').field, 'p2');
+  assert.equal(L.checkSignUp('Zeynep', '1234', '1234'), null);
 });

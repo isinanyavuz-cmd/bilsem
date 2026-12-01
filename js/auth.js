@@ -37,6 +37,7 @@ const MSG = {
   'auth/weak-password': 'Şifre en az 6 karakter olmalı.',
   'auth/invalid-email': 'E-posta adresi geçersiz.',
   'auth/missing-email': 'Önce e-posta adresini yaz.',
+  'auth/missing-password': 'Şifreni yaz.',
   'auth/too-many-requests': 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.',
   'auth/network-request-failed': 'İnternet bağlantısı yok gibi görünüyor.',
   'auth/popup-closed-by-user': 'Giriş penceresi kapatıldı.',
@@ -142,26 +143,15 @@ window.BilsemAuth = {
   configured: !!auth,
   async signIn(email, password) {
     need();
+    const bad = L.checkSignIn(email, password);
+    if (bad) throw new Error(bad.msg);
     const u = byName(email);
     if (!u) {
       const e = emailOf(email);
       try { await signInWithEmailAndPassword(auth, e, password); } catch (err) { throw fail(err); }
       return;
     }
-    const pw = L.passwordFor(password);
-    try {
-      await signInWithEmailAndPassword(auth, u.email, pw);
-    } catch (err) {
-      // Listedeki çocuk hesabı henüz yoksa ilk girişte açılır. Hesap zaten varsa şifre yanlıştır.
-      const shown = L.autoCreate(u.name);
-      if (!shown || BAD_LOGIN.indexOf(err && err.code) < 0 || String(password || '').length < L.MIN_PW) throw fail(err, true);
-      try {
-        const cred = await createUserWithEmailAndPassword(auth, u.email, pw);
-        await updateProfile(cred.user, { displayName: shown });
-        await cred.user.reload();
-        emitUser(auth.currentUser);    // ilk olay ad yazılmadan gelmiş olabilir
-      } catch (err2) { throw fail(err2.code === 'auth/email-already-in-use' ? err : err2, true); }
-    }
+    try { await signInWithEmailAndPassword(auth, u.email, L.passwordFor(password)); } catch (err) { throw fail(err, true); }
   },
   /* Hesap aç: kullanıcı adı zorunlu ve ekranda görünen ad olur. E-posta boşsa kullanıcı adıyla giriş yapılan
      e-postasız bir hesap açılır; e-posta yazılırsa giriş ve şifre kurtarma o e-postayla yapılır. */
