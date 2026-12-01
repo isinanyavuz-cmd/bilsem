@@ -758,7 +758,7 @@
     } else if (sheet.kind === 'pinforgot') {
       body = '<div class="sheet-head"><div><h2>Veli şifresini mi unuttun?</h2><p>Yeni şifre belirlemek için önce hesabının şifresiyle (ya da Google veya Apple ile) yeniden giriş yapman gerekir.</p></div>' + closeBtn + '</div>' +
         '<p class="tip">Çıkış yap, sonra yeniden giriş yap. Girişten sonraki ' + PIN_RESET_MIN + ' dakika içinde Veli paneli düğmesine basınca yeni şifre belirleyebilirsin. İlerleme hesabında saklı olduğu için kaybolmaz.</p>' +
-        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button><button type="button" class="btn btn-sun" data-act="logout">Çıkış yap</button></div>';
+        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button>' + outBtn('btn-sun', 'logout', 'Çıkış yap') + '</div>';
     } else if (sheet.kind === 'quit') {
       body = '<div class="sheet-head"><div><h2>Çıkmak istiyor musun?</h2><p>' +
         (view === 'span' ? 'Oyundan çıkarsan bu oyun biter. Ulaştığın rekor kaydedildi.' : ses.mode === 'exam' ? 'Çıkarsan bu deneme yarım kalır ve sonucu verilmez. ' + (examAnswered() ? 'Şimdiye kadar cevapladığın ' + examAnswered() + ' soru konu istatistiklerine yazılır.' : 'Henüz cevapladığın soru yok.') : 'Şimdiye kadar çözdüğün sorular kaydedildi. Yıldız kazanmak için alıştırmayı bitirmelisin.') +
@@ -779,22 +779,22 @@
         '</div>' +
         '<div class="sheet-actions"><label class="btn btn-ghost avatar-file" for="avatar-file">' + (sheet.busy ? 'Fotoğraf hazırlanıyor…' : 'Fotoğraf seç') + '</label></div>' +
         (sheet.err ? '<p class="pin-err" role="alert">' + esc(sheet.err) + '</p>' : '') +
-        '<div class="sheet-actions"><button type="button" class="btn btn-bad" data-act="logout">Çıkış yap</button><button type="button" class="btn btn-sun" data-act="close">Tamam</button></div>';
+        '<div class="sheet-actions">' + outBtn('btn-bad', 'logout', 'Çıkış yap') + '<button type="button" class="btn btn-sun" data-act="close">Tamam</button></div>';
     } else if (sheet.kind === 'rename') {
       const byLogin = !!(user && user.login);
       body = '<div class="sheet-head"><div><h2>Adını değiştir</h2><p>' +
         (byLogin ? 'Yeni kullanıcı adınla giriş yaparsın. Şifren aynı kalır, yıldızların ve istatistiklerin yeni adına taşınır.'
           : 'Ekranda görünen adın değişir. Girişini yine aynı yöntemle yaparsın.') + '</p></div>' + (sheet.busy ? '' : closeBtn) + '</div>' +
         '<form class="pin-form" data-form="rename" novalidate>' +
-        '<label class="field"><span>Yeni ' + (byLogin ? 'kullanıcı adı' : 'ad') + '</span><input name="n" class="pin-input login-input" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" value="' + esc(sheet.name != null ? sheet.name : user ? user.name : '') + '"' + (sheet.busy ? ' disabled' : '') + '></label>' +
-        (byLogin ? '<label class="field"><span>Şifren</span><input name="p" type="password" class="pin-input login-input" autocomplete="current-password"' + (sheet.busy ? ' disabled' : '') + '></label>' : '') +
+        '<label class="field"><span>Yeni ' + (byLogin ? 'kullanıcı adı' : 'ad') + '</span><input name="n" class="pin-input login-input" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" value="' + esc(sheet.name != null ? sheet.name : user ? user.name : '') + '"' + (sheet.err && sheet.field !== 'p' ? ' aria-invalid="true"' : '') + (sheet.busy ? ' disabled' : '') + '></label>' +
+        (byLogin ? '<label class="field" data-rename-pw' + (sameLogin(sheet.name != null ? sheet.name : user.name) ? ' hidden' : '') + '><span>Şifren</span><input name="p" type="password" class="pin-input login-input" autocomplete="current-password"' + (sheet.err && sheet.field === 'p' ? ' aria-invalid="true"' : '') + (sheet.busy ? ' disabled' : '') + '></label>' : '') +
         (sheet.err ? '<p class="pin-err" role="alert">' + esc(sheet.err) + '</p>' : '') +
         (byLogin ? '<p class="note">Kullanıcı adında Türkçe harf, rakam, nokta, tire ve alt çizgi olabilir (2–30 karakter, boşluk olmaz). Eski kullanıcı adın (' + esc(user.name) + ') artık çalışmaz.</p>' : '') +
         '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="account"' + (sheet.busy ? ' disabled' : '') + '>Vazgeç</button><button type="submit" class="btn btn-sun"' + (sheet.busy ? ' disabled' : '') + '>' + (sheet.busy ? 'Değiştiriliyor…' : 'Kaydet') + '</button></div></form>';
     } else if (sheet.kind === 'unsynced') {
       body = '<div class="sheet-head"><div><h2>İnternet bağlantısı yok</h2><p>Son çalışmalar henüz hesabına gönderilemedi. Şimdi çıkış yaparsan bu cihazdaki son ilerleme kaybolur.</p></div></div>' +
         '<p class="tip">İnternete bağlanınca ilerleme kendiliğinden gönderilir. Sonra çıkış yapabilirsin.</p>' +
-        '<div class="sheet-actions"><button type="button" class="btn btn-bad" data-act="logout-force">Yine de çık</button><button type="button" class="btn btn-sun" data-act="close">Vazgeç</button></div>';
+        '<div class="sheet-actions">' + outBtn('btn-bad', 'logout-force', 'Yine de çık') + '<button type="button" class="btn btn-sun" data-act="close">Vazgeç</button></div>';
     } else if (sheet.kind === 'reset') {
       body = '<div class="sheet-head"><div><h2>İlerleme silinsin mi?</h2><p>Bütün yıldızlar, gün serisi ve istatistikler silinir. Bu işlem geri alınamaz.</p></div></div>' +
         '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button><button type="button" class="btn btn-bad" data-act="reset">Sil</button></div>';
@@ -818,7 +818,11 @@
         '<span class="rv-pos">' + (i + 1) + ' / ' + n + '</span>' +
         '<button type="button" class="btn btn-ghost" data-act="review" data-i="' + (i + 1) + '"' + (i === n - 1 ? ' disabled' : '') + '>Sonraki soru</button></div>';
     }
-    return '<div class="scrim"><div class="sheet' + (wide ? ' sheet-wide' : '') + '" role="dialog" aria-modal="true">' + body + '</div></div>';
+    return '<div class="scrim"><div class="sheet' + (wide ? ' sheet-wide' : '') + '" role="dialog" aria-modal="true" tabindex="-1">' + body + '</div></div>';
+  }
+
+  function outBtn(cls, act, label) {
+    return '<button type="button" class="btn ' + cls + '" data-act="' + act + '"' + (loggingOut ? ' disabled' : '') + '>' + (loggingOut ? 'Çıkılıyor…' : label) + '</button>';
   }
 
   /* ---------- giriş ekranı ---------- */
@@ -867,7 +871,7 @@
     }
     return '<div class="page login">' +
       '<header class="login-hero">' + enes('selam') +
-      '<div><span class="brand-name">Enes BİLSEM\'e Hazırlanıyor</span><span class="brand-sub">' + (reset ? 'Şifreni mi unuttun? Sorun değil.' : 'Devam etmek için giriş yap') + '</span></div></header>' +
+      '<div><span class="brand-name">Enes BİLSEM\'e Hazırlanıyor</span><span class="brand-sub">' + (reset ? 'Şifreni mi unuttun? Sorun değil.' : authMode === 'up' ? 'Yeni hesap aç, hemen başla' : 'Devam etmek için giriş yap') + '</span></div></header>' +
       '<section class="card login-card">' + form + '</section></div>';
   }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -879,7 +883,12 @@
     document.documentElement.classList.toggle('exam-on', view === 'quiz' && !!ses && ses.mode === 'exam');
     const html = view === 'quiz' ? quizView() : view === 'result' ? resultView() : view === 'parent' ? parentView() : view === 'span' ? spanView() : homeView();
     app.innerHTML = S.defs() + html + sheetView();
+    /* Pencere açıkken odak pencerede durur (ekran okuyucu ve klavye için); kapanınca açan düğmeye döner. */
+    const box = app.querySelector('.sheet');
+    if (box) box.focus({ preventScroll: true });
+    else if (opener) { const o = app.querySelector('[data-act="' + opener + '"]'); opener = null; if (o) o.focus({ preventScroll: true }); }
   }
+  let opener = null;   // pencereyi açan düğmenin data-act değeri
 
   /* ---------- olaylar ---------- */
   const actions = {
@@ -962,12 +971,18 @@
     'auth-apple'() { socialAuth('apple'); },
     'logout-force'() { actions.logout(null, true); },
     async logout(el, force) {
-      if (!window.BilsemAuth) return;
+      if (!window.BilsemAuth || loggingOut) return;
+      loggingOut = true;
+      if (sheet) render();   // düğme "Çıkılıyor…" olur; son ilerleme buluta gönderilirken tekrar basılamaz
       try { await BilsemAuth.out(force); } catch (err) {
+        loggingOut = false;
         // çıkışta hata olursa yerel kayıt silinmez; buluta gitmemiş ilerleme varsa sorulur
-        if (err && err.code === 'bilsem/unsynced') { sheet = { kind: 'unsynced' }; render(); }
+        if (err && err.code === 'bilsem/unsynced') sheet = { kind: 'unsynced' };
+        else sheet = { kind: 'account', err: (err && err.message) || 'Çıkış yapılamadı. Tekrar dene.' };
+        render();
         return;
       }
+      loggingOut = false;
       Store.detach();
       ses = null; span = null; sheet = null; view = 'home';
       user = null; clearAuthForm();
@@ -992,18 +1007,33 @@
     authErr = ''; authInfo = ''; authBad = '';
     /* Boş alan ve (hesap açarken) şifre tekrarı Firebase'e gitmeden denetlenir; hatalı kutu işaretlenip odaklanır. */
     const bad = authMode === 'in' ? window.BilsemLogin.checkSignIn(email, pw) : window.BilsemLogin.checkSignUp(shown, pw, pw2El ? pw2El.value : pw);
-    if (bad) {
-      authErr = bad.msg; authBad = bad.field; render();
-      const inp = app.querySelector('[data-form=auth] [name=' + (bad.field === 'p2' ? 'p' : bad.field) + ']'); if (inp) inp.focus();
-      return;
-    }
+    const pw2 = pw2El ? pw2El.value : '';
+    if (bad) { showAuthErr(bad.msg, bad.field, pw, pw2); return; }
     markLoginTry(); authBusy = true; render();
+    let err = null;
     try {
       if (authMode === 'in') await BilsemAuth.signIn(email, pw);
       else await BilsemAuth.signUp(email, pw, shown);
-    } catch (err) { authErr = err.message || 'Giriş yapılamadı.'; }
+    } catch (e) { err = e; }
     authBusy = false;
-    if (user === null) render();   // başarılıysa olay zaten ekranı değiştirir
+    if (user !== null) return;   // başarılıysa olay zaten ekranı değiştirir
+    if (err) showAuthErr(err.message || 'Giriş yapılamadı.', err.field || '', pw, pw2);
+    else render();
+  }
+  /* Hata gösterilir, ilgili kutu işaretlenip odaklanır (telefonda klavye açık kalır). Şifre kutusuyla ilgili olmayan
+     hatada yazılan şifreler silinmez; şifre hatasında şifre kutuları boşalır. */
+  function showAuthErr(msg, field, pw, pw2) {
+    authErr = msg; authBad = field; render();
+    const f = app.querySelector('[data-form=auth]');
+    if (!f) return;
+    const pwBad = field === 'p' || field === 'p2';
+    if (!pwBad) {
+      const a = f.querySelector('[name=p]'), b = f.querySelector('[name=p2]');
+      if (a) a.value = pw || '';
+      if (b) b.value = pw2 || '';
+    }
+    const target = f.querySelector('[name=' + (field === 'p2' ? 'p' : field || 'u') + ']') || f.querySelector('input');
+    if (target) target.focus();
   }
   /* Giriş formundaki yazılanları saklar; sekme değişince her değer kendi kutusuna gider
      (kullanıcı adı E-posta kutusuna, e-posta Kullanıcı adı kutusuna kaymaz). */
@@ -1029,19 +1059,29 @@
     authMode = 'in'; authErr = ''; authInfo = ''; authBad = ''; authName = ''; authShown = ''; authLogin = '';
   }
   /* Ad değiştirilirken pencere kapanmaz: ilerlemenin kopyası alındıktan sonra oynanırsa yeni hesaba geçmezdi. */
-  function locked() { return !!(sheet && sheet.kind === 'rename' && sheet.busy); }
+  function locked() { return loggingOut || !!(sheet && sheet.kind === 'rename' && sheet.busy); }
+  let loggingOut = false;
+  /* Yeni ad aynı giriş adına çıkıyorsa (yalnızca büyük/küçük harf değişti) şifre gerekmez. */
+  function sameLogin(v) {
+    const n = window.BilsemLogin.username(v);
+    return !!(user && user.login && n !== null && n === user.login);
+  }
   async function submitRename(f) {
     if (!window.BilsemAuth || !sheet || sheet.kind !== 'rename' || sheet.busy) return;
     const name = f.querySelector('[name=n]').value, pwEl = f.querySelector('[name=p]');
     sheet = { kind: 'rename', name: name, busy: true }; render();
     try {
       const r = await BilsemAuth.rename(name, pwEl ? pwEl.value : '');
-      sheet = { kind: 'account', info: r && r.login ? 'Adın değişti. Bundan sonra "' + r.name + '" ile giriş yap.' : 'Adın değişti.' };
+      sheet = { kind: 'account', info: r && r.login ? 'Adın değişti. Bundan sonra "' + (r.shown || r.name) + '" ile giriş yap.' : 'Adın değişti.' };
     } catch (err) {
-      sheet = user ? { kind: 'rename', name: name, err: err.message || 'Ad değiştirilemedi.' } : null;
+      sheet = user ? { kind: 'rename', name: name, err: err.message || 'Ad değiştirilemedi.', field: err.field || '' } : null;
     }
     render();
-    if (sheet && sheet.kind === 'rename') { const inp = app.querySelector('[data-form=rename] [name=' + (pwEl ? 'p' : 'n') + ']'); if (inp) inp.focus(); }
+    if (sheet && sheet.kind === 'rename') {
+      const p = app.querySelector('[data-form=rename] [name=p]');
+      const inp = sheet.field === 'p' && p && p.offsetParent !== null ? p : app.querySelector('[data-form=rename] [name=n]');
+      if (inp) inp.focus();
+    }
   }
   async function forgotAuth(f) {
     if (!window.BilsemAuth || authBusy) return;
@@ -1052,7 +1092,7 @@
     try {
       await BilsemAuth.forgot(authName);
       authInfo = 'Bu e-posta ile bir hesap varsa şifre sıfırlama bağlantısı gönderildi. Gelen kutunu ve spam klasörünü kontrol et.';
-    } catch (err) { authErr = err.message || 'Gönderilemedi.'; }
+    } catch (err) { authBusy = false; showAuthErr(err.message || 'Gönderilemedi.', 'u'); return; }
     authBusy = false; render();
   }
 
@@ -1089,7 +1129,10 @@
     const el = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!el || el.disabled) return;
     const fn = actions[el.dataset.act];
-    if (fn) fn(el);
+    if (!fn) return;
+    const had = !!sheet;
+    fn(el);
+    if (!had && sheet) opener = el.dataset.act;
   });
 
   /* Veli şifresi: çocuğun ayarları ve ilerlemeyi kazara değiştirmesini önlemek için; gerçek bir güvenlik önlemi değildir.
@@ -1112,6 +1155,11 @@
   /* Hesap aç: e-posta yazılınca ilk kutu artık giriş adı değil, ekranda görünen ad olur; etiket ona göre değişir. */
   document.addEventListener('input', (e) => {
     const t = e.target;
+    if (t && t.name === 'n' && t.closest && t.closest('[data-form=rename]')) {
+      const pw = app.querySelector('[data-rename-pw]');
+      if (pw) pw.hidden = sameLogin(t.value);
+      return;
+    }
     if (authMode !== 'up' || !t || t.name !== 'u' || !t.closest || !t.closest('[data-form=auth]')) return;
     const withMail = !!t.value.trim(), label = app.querySelector('[data-name-label]'), n = app.querySelector('[data-form=auth] [name=n]');
     if (label) label.textContent = withMail ? 'Adın' : 'Kullanıcı adı';
@@ -1166,6 +1214,16 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && sheet) { if (locked()) return; sheet = null; render(); return; }
+    if (e.key === 'Tab' && sheet) {
+      // Tab pencerenin içinde döner, arkadaki ana ekrana geçmez
+      const box = app.querySelector('.sheet');
+      const all = box ? [...box.querySelectorAll('button:not([disabled]), input:not([disabled]), label[for], [href]')].filter((x) => x.offsetParent !== null) : [];
+      if (!all.length) return;
+      const first = all[0], last = all[all.length - 1], at = document.activeElement;
+      if (e.shiftKey && (at === first || at === box)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (at === last || !box.contains(at))) { e.preventDefault(); first.focus(); }
+      return;
+    }
     if (sheet || e.ctrlKey || e.metaKey || e.altKey) return;
     if (view === 'span' && span) {
       // sayı hafızası: rakamlar, Geri tuşu ve Enter

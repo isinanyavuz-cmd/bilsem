@@ -10,7 +10,7 @@
 
   const PREFIX = 'bilsem:';         // şifre eki (Firebase'in 6 karakter sınırı için)
   const NAME_RE = /^[a-z0-9._-]{2,30}$/;
-  const TR = { 'ı': 'i', 'i̇': 'i', 'ş': 's', 'ğ': 'g', 'ü': 'u', 'ö': 'o', 'ç': 'c' };
+  const TR = { 'ı': 'i', 'i̇': 'i', 'ş': 's', 'ğ': 'g', 'ü': 'u', 'ö': 'o', 'ç': 'c', 'â': 'a', 'î': 'i', 'û': 'u' };
 
   function domainOf(cfg) {
     return String((cfg && cfg.authDomain) || 'bilsem.app').toLowerCase();
@@ -19,9 +19,23 @@
   function username(raw) {
     const s = String(raw || '').trim();
     if (!s || s.indexOf('@') >= 0) return null;
-    return s.toLocaleLowerCase('tr').replace(/i̇|[ışğüöç]/g, (c) => TR[c]);
+    return s.toLocaleLowerCase('tr').replace(/i̇|[ışğüöçâîû]/g, (c) => TR[c]);
   }
   function validName(name) { return NAME_RE.test(name); }
+  /* Geçersiz kullanıcı adı için neyin yanlış olduğunu söyleyen mesaj (ham yazılan addan). */
+  function nameError(raw) {
+    const s = String(raw || '').trim(), name = username(s);
+    if (name === null) return s ? 'Kullanıcı adında @ olmamalı.' : 'Kullanıcı adını yaz.';
+    if (/\s/.test(s)) return 'Kullanıcı adında boşluk olmamalı. Bitişik yaz ya da nokta, tire kullan (ör. ali.can).';
+    if (name.length < 2) return 'Kullanıcı adı en az 2 karakter olmalı.';
+    if (name.length > 30) return 'Kullanıcı adı en çok 30 karakter olabilir.';
+    return validName(name) ? '' : 'Kullanıcı adında yalnızca Türkçe harf, rakam, nokta, tire ve alt çizgi olabilir.';
+  }
+  /* Ekranda görünen ad büyük harfle başlar (özel ad, TDK): "zeynep" → "Zeynep". */
+  function capital(s) {
+    const t = String(s || '').trim();
+    return t ? t.charAt(0).toLocaleUpperCase('tr') + t.slice(1) : t;
+  }
   function emailFor(name, cfg) { return name + '@' + domainOf(cfg); }
   function passwordFor(pw) { return PREFIX + String(pw || ''); }
   /* Bir e-posta kullanıcı adı hesabına aitse kullanıcı adını döndürür. */
@@ -29,7 +43,7 @@
     const e = String(email || '').toLowerCase(), tail = '@' + domainOf(cfg);
     return e.length > tail.length && e.slice(-tail.length) === tail ? e.slice(0, -tail.length) : null;
   }
-  function shownName(name) { return name.charAt(0).toLocaleUpperCase('tr') + name.slice(1); }
+  function shownName(name) { return capital(name); }
 
   /* Formlar Firebase'e gitmeden önce boş alanları denetler. Hata varsa { field, msg } döndürür (field: kutunun adı). */
   function checkSignIn(login, pw) {
@@ -44,7 +58,7 @@
     return null;
   }
 
-  const api = { username, validName, emailFor, passwordFor, nameOf, shownName, checkSignIn, checkSignUp, MIN_PW: 4 };
+  const api = { username, validName, nameError, capital, emailFor, passwordFor, nameOf, shownName, checkSignIn, checkSignUp, MIN_PW: 4 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BilsemLogin = api;
 })(typeof window !== 'undefined' ? window : globalThis);
