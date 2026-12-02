@@ -134,6 +134,11 @@
     fruit: () => S.emoji(24, 50, '🍎', 32) + S.label(50, 50, '+', 26) + S.emoji(76, 50, '🍌', 32),
     code: () => S.figAt(F('triangle', 'red'), 0, 27, 46) + S.label(53, 50, '=', 26) + S.text(78, 50, '7', 42),
     same: () => { const m = [[1, 0, 2], [0, 1, 0], [2, 0, 0]], p = ['purple', 'yellow']; return S.Grid.draw(m, p, 4, 28, 44) + S.Grid.draw(m, p, 52, 28, 44); },
+    parts: () => [[0, 0], [1, 0], [1, 1]].map((p) => S.block(6 + p[1] * 17, 20 + p[0] * 17, 15, 15, 'red', { rx: 3, flat: true })).join('') +
+      [[0, 0], [0, 1], [1, 1]].map((p) => S.block(44 + p[1] * 17, 20 + p[0] * 17, 15, 15, 'yellow', { rx: 3, flat: true })).join('') + S.label(39, 37, '+', 16) +
+      [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]].map((p) => S.block(26 + p[1] * 17, 62 + p[0] * 15, 15, 13, 'purple', { rx: 3, flat: true })).join(''),
+    diff: () => S.board(4, 22, 42, 56, { rx: 7 }) + S.board(54, 22, 42, 56, { rx: 7 }) + S.figAt(F('circle', 'blue'), 9, 26, 32) + S.figAt(F('star', 'yellow'), 9, 50, 32) +
+      S.figAt(F('circle', 'blue'), 59, 26, 32) + S.figAt(F('star', 'red'), 59, 50, 32),
     count: () => S.figAt(F('star', 'yellow'), 2, 4, 46) + S.figAt(F('star', 'yellow'), 50, 18, 46) + S.figAt(F('star', 'yellow'), 14, 50, 46),
     memory: () => S.tile(6, 28, 42) + S.emoji(27, 49, '🐱', 26) + S.qtile(52, 28, 42),
     path: () => cmdTile(9, 12, 90) + cmdTile(53, 12, 90) + cmdTile(53, 54, 180),
