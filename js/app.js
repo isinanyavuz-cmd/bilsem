@@ -126,8 +126,8 @@
       [28, 72].map((x) => '<circle cx="' + x + '" cy="40" r="7" fill="' + S.STIL.tile + '" stroke="' + S.INK + '" stroke-width="' + S.STIL.W.thin + '"/>').join(''),
     sudoku: () => [['red', 'blue'], ['blue', 'red']].map((row, r) => row.map((col, c) => (r === 1 && c === 1 ? S.qtile(14 + c * 38, 14 + r * 38, 36) :
       S.tile(14 + c * 38, 14 + r * 38, 36) + S.figAt(F('circle', col), 14 + c * 38, 14 + r * 38, 36))).join('')).join(''),
-    cipher: () => ['K', 'U', 'Ş'].map((ch, i) => S.tile(8 + i * 28, 12, 26) + S.text(21 + i * 28, 25, ch, 17)).join('') + S.arrow(50, 45, 50, 56, { w: 3.5 }) +
-      ['L', 'Ü', 'T'].map((ch, i) => S.tile(8 + i * 28, 62, 26, { tone: 'purple' }) + S.text(21 + i * 28, 75, ch, 17)).join(''),
+    cipher: () => [['circle', 'red'], ['square', 'blue'], ['star', 'yellow']].map((c, i) => S.tile(8 + i * 28, 12, 26) + S.figAt(F(c[0], c[1]), 11 + i * 28, 15, 20)).join('') + S.arrow(50, 45, 50, 56, { w: 3.5 }) +
+      [['heart', 'green'], ['triangle', 'orange'], ['plus', 'purple']].map((c, i) => S.tile(8 + i * 28, 62, 26, { tone: 'purple' }) + S.figAt(F(c[0], c[1]), 11 + i * 28, 65, 20)).join(''),
     equiv: () => S.figAt(F('circle', 'red'), 4, 20, 26) + S.figAt(F('circle', 'red'), 4, 52, 26) + S.label(46, 50, '=', 28) + S.figAt(F('square', 'blue'), 58, 34, 34),
     stack: () => [['blue', 'M14 72L86 30'], ['yellow', 'M12 40L88 58'], ['red', 'M26 18L74 84']].map((l) => S.rope(l[1], l[0], 10)).join(''),
     numseq: () => S.tile(3, 35, 29) + S.text(17.5, 49.5, '2', 20) + S.tile(35.5, 35, 29) + S.text(50, 49.5, '4', 20) + S.qtile(68, 35, 29),
