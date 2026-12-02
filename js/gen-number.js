@@ -144,7 +144,7 @@
   B.GEN.fruit = function (rng, level) {
     const q = { prompt: 'Her meyve bir sayıyı gösteriyor. Soru işaretinin yerine hangi sayı gelmeli?' };
     const f = rng.sample(FRUITS, 4), fr = { A: f[0], B: f[1], C: f[2], D: f[3] };
-    const v = rng.sample([1, 2, 3, 4, 5, 6, 7, 8, 9], 4);
+    const vmax = [0, 5, 6, 6, 7][level], v = rng.sample(Array.from({ length: vmax }, (_, i) => i + 1), 4);   // kâğıt kalem gerekmesin
     let a = v[0], b = v[1], c = v[2], d = v[3];
     let lines, ans, why, prefer;
     const kind = rng.pick([null, ['chain', 'sum', 'triple'], ['all', 'sumdiff', 'elim'], ['swap', 'sub', 'four'], ['tri', 'ratio', 'mix']][level]);
@@ -183,8 +183,8 @@
       why = 'İki satırı toplayınca üç ' + A + ' ile üç ' + Bq + ' ' + (3 * a + 3 * b) + ' eder; yani ' + A + ' + ' + Bq + ' = ' + (a + b) + '. Bunu ilk satırdan çıkarınca ' +
         A + ' = ' + a + ', ikinci satırdan çıkarınca ' + Bq + ' = ' + b + ' bulunur.';
     } else if (kind === 'sub') {
-      a = rng.pick([2, 4, 6, 8]); b = a / 2;
-      c = rng.pick([1, 2, 3, 4, 5, 6, 7, 8, 9].filter((x) => x !== a && x !== b));
+      a = rng.pick([2, 4, 6]); b = a / 2;
+      c = rng.pick(Array.from({ length: vmax }, (_, i) => i + 1).filter((x) => x !== a && x !== b));
       lines = [['A', '+', 'A', '=', 2 * a], ['B', '+', 'B', '=', 'A'], ['A', '+', 'B', '+', 'C', '=', a + b + c], ['C', '=', '?']];
       ans = c; prefer = [a, b, a + b];
       why = A + ' + ' + A + ' = ' + 2 * a + ' ise ' + A + ' = ' + a + '. İki ' + Bq + ' bir ' + A + ' ediyorsa ' + Bq + ' = ' + b + '. ' + a + ' + ' + b + ' + ' + C + ' = ' + (a + b + c) + ' ise ' + C + ' = ' + c + '.';
@@ -201,7 +201,7 @@
       why = 'Üç satırı toplayınca her meyveden ikişer tane olur: ' + (a + b) + ' + ' + (b + c) + ' + ' + (a + c) + ' = ' + sum2 + '. Yarısı ' + A + ' + ' + Bq + ' + ' + C + ' = ' + (a + b + c) + '.' +
         (total ? '' : ' Bundan ' + Bq + ' + ' + C + ' = ' + (b + c) + ' çıkarılınca ' + A + ' = ' + a + ' kalır.');
     } else if (kind === 'ratio') {
-      const k = rng.int(1, 3), askA = rng.chance(0.5);
+      const k = rng.int(1, 2), askA = rng.chance(0.5);
       a = 2 * k; b = 3 * k;
       lines = [['A', '+', 'A', '+', 'A', '=', 'B', '+', 'B'], ['A', '+', 'B', '=', a + b], [askA ? 'A' : 'B', '=', '?']];
       ans = askA ? a : b; prefer = [a, b, a + b];

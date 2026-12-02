@@ -1,67 +1,83 @@
-/* BİLSEM'in resmî tiplerinden eksik kalanlar: Harf Şifresi (şifreleme) ve Eşitlik.
+/* BİLSEM'in resmî tiplerinden eksik kalanlar: Şekil Şifresi (şifreleme) ve Eşitlik.
    Cevaplar hesaplanır; kural ve eşitlik sistemlerinin tek cevap verdiği üretimde denetlenir. */
 (function (root) {
   'use strict';
   const B = root.Bilsem, S = B.Shapes, Q = B.Q;
   const r1 = S.r1, PAL = S.COLOR_IDS;
 
-  /* ---------- Harf Şifresi ---------- */
-  const ALPHA = Array.from('ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ');   // 29 harflik Türk alfabesi
-  const WORDS = ['KEDİ', 'ELMA', 'KUŞ', 'ARABA', 'KALEM', 'OKUL', 'BALIK', 'KUZU', 'MASA', 'ÇİÇEK', 'GÖZ', 'AĞAÇ', 'DENİZ', 'BULUT', 'TAVUK', 'YILDIZ', 'AYI', 'KOLTUK'];
-  const N29 = ALPHA.length;
-  /* kural: { kind: 'shift' | 'atbash', k, rev } */
-  function encode(word, rule) {
-    const out = Array.from(word).map((ch) => {
-      const i = ALPHA.indexOf(ch);
-      if (i < 0) throw new Error('alfabede olmayan harf: ' + ch);
-      return ALPHA[rule.kind === 'shift' ? (((i + rule.k) % N29) + N29) % N29 : N29 - 1 - i];
-    });
-    return (rule.rev ? out.reverse() : out).join('');
+  /* ---------- Şekil Şifresi ----------
+     Okuma gerektirmez: örnekte her şeklin yerine hangi şeklin yazıldığına bakılır, aynı şifre yeni diziye uygulanır.
+     Düzey 3-4'te şifreli satır ayrıca tersten yazılır. Örnekte tekrar eden bir şekil bulunur; böylece "tersten mi
+     yazılıyor" sorusunun tek cevabı olur (kural çıkarımı denetlenir). */
+  const SHAPE_POOL = ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'hexagon', 'diamond'];
+  /* örnek (ex) ile şifreli satır (coded) için hangi yönün (ters ya da düz) bir eşleme olarak tutarlı olduğu */
+  function cipherFits(ex, coded, rev) {
+    const m = {};
+    for (let i = 0; i < ex.length; i++) {
+      const c = coded[rev ? ex.length - 1 - i : i];
+      if (m[ex[i]] != null && m[ex[i]] !== c) return false;
+      m[ex[i]] = c;
+    }
+    return true;
   }
-  const RULES = [];
-  [false, true].forEach((rev) => {
-    [-3, -2, -1, 1, 2, 3].forEach((k) => RULES.push({ kind: 'shift', k: k, rev: rev }));
-    RULES.push({ kind: 'atbash', k: 0, rev: rev });
-  });
-  const ruleKey = (r) => r.kind + r.k + (r.rev ? 'r' : '');
-  const ruleText = (r) => {
-    const base = r.kind === 'atbash' ? 'Alfabede ilk harfin yerine son harf, ikinci harfin yerine sondan ikinci harf yazılıyor (A yerine Z, B yerine Y gibi).'
-      : 'Her harfin yerine alfabede ondan ' + Math.abs(r.k) + (r.k > 0 ? ' sonraki' : ' önceki') + ' harf yazılıyor.';
-    return base + (r.rev ? ' Sonra kelime tersten yazılıyor.' : '');
-  };
 
   B.GEN.cipher = function (rng, level) {
-    const pool = level === 1 ? RULES.filter((r) => r.kind === 'shift' && !r.rev && Math.abs(r.k) === 1)
-      : level === 2 ? RULES.filter((r) => r.kind === 'shift' && !r.rev && Math.abs(r.k) >= 2)
-        : level === 3 ? RULES.filter((r) => (r.kind === 'atbash' && !r.rev) || (r.kind === 'shift' && r.rev && Math.abs(r.k) === 1))
-          : RULES.filter((r) => r.rev);
-    let rule, ex, target;
+    const m = [0, 3, 4, 4, 5][level], rev = level >= 3, within = level === 4;   // within: şifre aynı şekiller arasında dönüşür
+    const exLen = m + 1, tLen = m;
+    // tüm şekiller: 0..m-1 giriş, (within ise aynıları) yoksa m..2m-1 çıkış
+    const nSym = within ? m : 2 * m, shapes = rng.sample(SHAPE_POOL, nSym), colors = S.COLOR_IDS;
+    const cols = rng.shuffle(colors.slice());
+    const all = shapes.map((sh, i) => ({ shape: sh, color: cols[i % cols.length] }));
+    let f, ex, target;
     for (let t = 0; ; t++) {
-      if (t > 500) throw new Error('şifre üretilemedi');
-      rule = rng.pick(pool);
-      const w = rng.sample(WORDS.filter((x) => (level === 1 ? x.length <= 4 : x.length >= 3)), 2);
-      ex = w[0]; target = w[1];
-      if (level === 1 && target.length > 4) continue;
-      // örnek çifti tek bir kurala uymalı
-      const fits = RULES.filter((r) => encode(ex, r) === encode(ex, rule));
-      if (fits.length !== 1) continue;
-      if (new Set(Array.from(target)).size < 3) continue;
+      if (t > 500) throw new Error('şekil şifresi üretilemedi');
+      if (within) {
+        f = rng.shuffle(Array.from({ length: m }, (_, i) => i));
+        if (f.some((v, i) => v === i)) continue;
+      } else f = rng.shuffle(Array.from({ length: m }, (_, i) => m + i));
+      ex = rng.shuffle(Array.from({ length: m }, (_, i) => i).concat([rng.int(0, m - 1)]));
+      target = Array.from({ length: tLen }, () => rng.int(0, m - 1));
+      if (new Set(target).size < Math.min(3, m) || new Set(target).size === m && level > 2 && rng.chance(0.4)) continue;
+      const exCode0 = ex.map((k) => f[k]), exCode = rev ? exCode0.slice().reverse() : exCode0;
+      if (!cipherFits(ex, exCode, rev) || cipherFits(ex, exCode, !rev)) continue;
+      if (ex.join() === target.join()) continue;
       break;
     }
-    const exCode = encode(ex, rule), answer = encode(target, rule);
-    // şekil: örnek kelime ve şifresi, altında sorulan kelime
-    const cs = 40, g = 6, row = (letters, y, coded) => Array.from(letters).map((ch, i) => S.tile(8 + i * (cs + g), y, cs, coded ? { tone: 'purple' } : {}) + S.text(8 + i * (cs + g) + cs / 2, y + cs / 2, ch, 26)).join('');
-    const W = Math.max(ex.length, target.length) * (cs + g) + 16 + 2;
+    const coded0 = ex.map((k) => f[k]), exCode = rev ? coded0.slice().reverse() : coded0;
+    const enc = (seq, r) => { const o = seq.map((k) => f[k]); return r ? o.reverse() : o; };
+    const answer = enc(target, rev);
+    const cs = level === 4 ? 40 : 46, g = 6, ink = (i) => all[i];
+    const row = (seq, y, coded) => seq.map((k, i) => S.tile(8 + i * (cs + g), y, cs, coded ? { tone: 'purple' } : {}) + S.figAt(ink(k), 8 + i * (cs + g) + 4, y + 4, cs - 8)).join('');
+    const W = Math.max(exLen, tLen) * (cs + g) + 16 - g;
+    const pad = (n) => (W - (n * (cs + g) - g + 16)) / 2;       // satırı ortala
+    const place = (n, svg) => '<g transform="translate(' + pad(n) + ' 0)">' + svg + '</g>';
     const arrow = (y) => S.arrow(W / 2, y + 1, W / 2, y + 17, { w: S.STIL.W.line, head: 9 });
-    const inner = S.label(W / 2, 10, 'şifre', 14) + row(ex, 20) + arrow(66) + row(exCode, 90, true) +
-      S.label(W / 2, 148, 'aynı şifre', 14) + row(target, 158) + arrow(204) + Array.from(target).map((_, i) => S.qtile(8 + i * (cs + g), 228, cs)).join('');
-    const q = { stem: S.svg(W, 276, inner, { maxW: Math.min(W * 1.2, 360) }) };
-    q.prompt = 'Bir şifrede ' + ex + ' kelimesi ' + exCode + ' olarak yazılıyor. Aynı şifreyle ' + target + ' nasıl yazılır?';
-    q.meta = { rule: rule, ex: ex, exCode: exCode, target: target, answer: answer };
-    const pairs = Array.from(ex).map((ch, i) => ch + '→' + Array.from(exCode)[rule.rev ? ex.length - 1 - i : i]);
-    q.explain = ruleText(rule) + ' (Örnekte ' + (rule.rev ? 'tersten yazmadan önce: ' : '') + pairs.join(', ') + '.) ' + target + ' kelimesi böylece ' + answer + ' olur.';
-    const wrong = RULES.filter((r) => ruleKey(r) !== ruleKey(rule)).map((r) => encode(target, r));
-    return Q.finish(rng, q, Q.text(answer), rng.shuffle(wrong).map(Q.text));
+    const y2 = 20 + cs + 24;
+    const inner = S.label(W / 2, 10, 'şifre', 14) + place(exLen, row(ex, 20)) + arrow(20 + cs + 4) + place(exLen, row(exCode, y2, true)) +
+      S.label(W / 2, y2 + cs + 22, 'aynı şifre', 14) + place(tLen, row(target, y2 + cs + 32)) + arrow(y2 + cs + 32 + cs + 4) +
+      place(tLen, target.map((_, i) => S.qtile(8 + i * (cs + g), y2 + 2 * cs + 32 + 28, cs)).join(''));
+    const q = { stem: S.svg(W, y2 + 2 * cs + 32 + 28 + cs + 8, inner, { maxW: Math.min(W * 1.2, 360) }) };
+    q.prompt = 'Şifrede üstteki şekiller alttaki şekillere dönüşüyor. Aynı şifreyle alttaki şekiller nasıl yazılır?';
+    q.speech = 'Şifreyi bul. Üstteki şekiller alttaki şekillere dönüşüyor. Aynı şifreyle, alttaki şekiller nasıl yazılır?';
+    q.meta = { rev: rev, f: f, ex: ex, exCode: exCode, target: target, answer: answer, all: all };
+    const pairs = [], seen = new Set();
+    ex.forEach((k) => { if (!seen.has(k)) { seen.add(k); pairs.push(S.name(ink(k)) + ' yerine ' + S.name(ink(f[k]))); } });
+    q.explain = 'Örnekte ' + pairs.join(', ') + ' yazılmış.' + (rev ? ' Şifreli satır ayrıca tersten yazılmış: sonuncu şekil başa gelmiş.' : '') +
+      ' Aynı kuralı uygula: ' + answer.map((k) => S.name(ink(k))).join(', ') + '.';
+    const key = (seq) => 'c' + seq.map((k) => String.fromCharCode(97 + k)).join('');
+    const mk = (seq) => ({ html: S.svg(tLen * (46 + 6) + 2, 54, seq.map((k, i) => S.tile(4 + i * 52, 4, 46) + S.figAt(ink(k), 8 + i * 52, 8, 38)).join(''), { cls: 'opt-svg opt-svg-row' }), key: key(seq) });
+    const outs = Array.from(new Set(f));
+    const muts = [];
+    muts.push(enc(target, !rev));                                   // ters/düz yanlış anlama
+    for (let i = 0; i < tLen - 1; i++) if (answer[i] !== answer[i + 1]) { const x = answer.slice(); x[i] = answer[i + 1]; x[i + 1] = answer[i]; muts.push(x); }
+    for (let i = 0; i < tLen; i++) outs.forEach((o) => { if (o !== answer[i]) { const x = answer.slice(); x[i] = o; muts.push(x); } });
+    const nud = (from) => {
+      const x = from.slice(), i = rng.int(0, tLen - 1);
+      if (rng.chance(0.4) && i < tLen - 1) { const t = x[i]; x[i] = x[i + 1]; x[i + 1] = t; } else x[i] = rng.pick(outs.filter((o) => o !== x[i]));
+      return x;
+    };
+    const wrong = Q.spread(rng, answer, nud, key, { pool: rng.shuffle(muts).slice(0, 4) }).concat(rng.shuffle(muts));
+    return Q.finish(rng, q, mk(answer), wrong.map(mk));
   };
 
   /* ---------- Eşitlik ---------- */
