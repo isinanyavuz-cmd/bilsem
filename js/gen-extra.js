@@ -33,17 +33,17 @@
 
   // tek girişli kurallar: [işlev, açıklama, en küçük giriş, en büyük giriş]
   const RULES1 = {
-    dbl: [(n) => 2 * n, 'Makine her sayının 2 katını alıyor.', 1, 10],
-    dbl1: [(n) => 2 * n + 1, 'Makine sayının 2 katını alıp 1 ekliyor.', 1, 10],
-    dblm: [(n) => 2 * n - 1, 'Makine sayının 2 katını alıp 1 çıkarıyor.', 1, 10],
-    tri: [(n) => 3 * n, 'Makine her sayının 3 katını alıyor.', 1, 8],
+    dbl: [(n) => 2 * n, 'Makine her sayının 2 katını alıyor.', 1, 9],
+    dbl1: [(n) => 2 * n + 1, 'Makine sayının 2 katını alıp 1 ekliyor.', 1, 9],
+    dblm: [(n) => 2 * n - 1, 'Makine sayının 2 katını alıp 1 çıkarıyor.', 1, 9],
+    tri: [(n) => 3 * n, 'Makine her sayının 3 katını alıyor.', 1, 6],
     ten: [(n) => 10 - n, 'Makine her sayıyı 10\'dan çıkarıyor. Giren ile çıkanın toplamı hep 10.', 0, 10],
-    tri1: [(n) => 3 * n + 1, 'Makine sayının 3 katını alıp 1 ekliyor.', 1, 9],
-    trim: [(n) => 3 * n - 1, 'Makine sayının 3 katını alıp 1 çıkarıyor.', 1, 9],
-    dbl3: [(n) => 2 * n + 3, 'Makine sayının 2 katını alıp 3 ekliyor.', 1, 10],
-    sq: [(n) => n * n, 'Makine her sayıyı kendisiyle çarpıyor.', 1, 7],
+    tri1: [(n) => 3 * n + 1, 'Makine sayının 3 katını alıp 1 ekliyor.', 1, 6],
+    trim: [(n) => 3 * n - 1, 'Makine sayının 3 katını alıp 1 çıkarıyor.', 1, 6],
+    dbl3: [(n) => 2 * n + 3, 'Makine sayının 2 katını alıp 3 ekliyor.', 1, 8],
+    sq: [(n) => n * n, 'Makine her sayıyı kendisiyle çarpıyor.', 1, 5],
     twenty: [(n) => 20 - n, 'Makine her sayıyı 20\'den çıkarıyor. Giren ile çıkanın toplamı hep 20.', 1, 19],
-    half: [(n) => n / 2, 'Makine her sayının yarısını alıyor.', 2, 20],
+    half: [(n) => n / 2, 'Makine her sayının yarısını alıyor.', 2, 16],
   };
   // iki girişli kurallar
   const RULES2 = {
@@ -65,7 +65,7 @@
         const seen = new Set();
         rows = [];
         while (rows.length < 4) {
-          const a = rng.int(2, 6), b = rng.int(1, 5);
+          const a = rng.int(2, 5), b = rng.int(1, 4);
           if (seen.has(a + ',' + b) || a === b || fn(a, b) < 0) continue;
           seen.add(a + ',' + b);
           rows.push({ ins: [a, b], out: fn(a, b) });
@@ -88,11 +88,11 @@
       : level === 2 ? (rng.chance(0.2) ? 'add' : rng.pick(['dbl1', 'dblm', 'tri', 'ten']))
         : rng.pick(['tri1', 'trim', 'dbl3', 'sq', 'twenty', 'half']);
     if (id === 'add') {
-      const k = level === 1 ? rng.int(6, 10) : rng.int(11, 15);
-      fn = (n) => n + k; why = 'Makine her sayıya ' + k + ' ekliyor.'; lo = 1; hi = 20;
+      const k = level === 1 ? rng.int(2, 5) : rng.int(6, 9);
+      fn = (n) => n + k; why = 'Makine her sayıya ' + k + ' ekliyor.'; lo = 1; hi = 10;
     } else if (id === 'sub') {
       const k = rng.int(4, 9);
-      fn = (n) => n - k; why = 'Makine her sayıdan ' + k + ' çıkarıyor.'; lo = k; hi = k + 15;
+      fn = (n) => n - k; why = 'Makine her sayıdan ' + k + ' çıkarıyor.'; lo = k; hi = k + 9;
     } else {
       fn = RULES1[id][0]; why = RULES1[id][1]; lo = RULES1[id][2]; hi = RULES1[id][3];
     }

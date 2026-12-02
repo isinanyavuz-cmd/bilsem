@@ -87,7 +87,7 @@ uzunluğu bu yüzden seçilebilir bırakıldı.
 | Yön | Döndürme, Ayna Görüntüsü, Küp Sayma, Küpün Yüzünü Bul, Küp Görünümü, Küp Açılımı, Katlama |
 | Sayı Bulmacaları | Sayı Örüntüsü, Meyveli İşlem, Şifre Çözme, Sayı Makinesi, Eşitlik |
 | Dikkat ve Hafıza | Aynısını Bul, Şekil Sayma, Görsel Hafıza, Gölge Bulma |
-| Mantık Yürütme | Ok Yolu, Terazi, Mini Sudoku, Harf Şifresi |
+| Mantık Yürütme | Ok Yolu, Terazi, Mini Sudoku, Şekil Şifresi |
 
 ## Kademeler
 
@@ -112,7 +112,7 @@ Her soru türünün dört kademesi var: 1 Kolay, 2 Orta, 3 Zor, 4 En Zor. Örnek
 | Katlama | 4×4 kâğıt, bir katlama, 1 delik | 6×6 kâğıt, bir katlama, 2 delik | iki katlama (dikey sonra yatay), 1–2 delik | 6×6, iki katlama, 2–3 delik |
 | Simetri | 4×4, dikey ayna çizgisi, yarıyı tamamla | 6×6, dikey ya da yatay çizgi | 5×5, çapraz ayna çizgisi | kaç simetri ekseni var? (0–4; yalnızca dönme simetrisi olan şekiller de var) |
 | Mini Sudoku | 3×3, 3 renk, 4 boş kare | 4×4, her satır ve sütunda 4 renk | 4×4, 2×2 kutular da | 4×4 kutulu, çok az ipucu |
-| Harf Şifresi | örnek kelimeden kural çıkar: alfabede 1 ileri ya da geri kayma | 2–3 harf kayma | alfabeyi tersten yazma (A yerine Z) ya da kayma ve tersten yazma | kayma ya da ters alfabe, ayrıca kelime tersten yazılır |
+| Şekil Şifresi | örnekte her şeklin yerine hangi şeklin yazıldığını bul, yeni diziye uygula (okuma gerekmez) | 3 şekil, düz yazım | 4 şekil, tekrarlı | şifreli satır tersten yazılır | 5 şekil, tersten yazılır, şifre aynı şekiller arasında döner |
 | Eşitlik | iki şekil, bir eşitlik | iki şekil, iki eşitlik | üç şekil, iki eşitlik | üç şekil, üç eşitlik; her şekil sayısı 9'a kadar değer alabilir |
 
 3. sınıf için eklenen beş türde (Desen Tamamlama, Şeffaf Kâğıt, Küpün Yüzünü Bul, Küp Görünümü, Küp Açılımı) En Zor kademe 3. sınıf düzeyindedir; Kolay kademe 2. sınıfa da uygundur. Sınıf seçimi yoktur: tüm türler tek havuzda, kademeler ilerlemeye göre otomatik önerilir.
@@ -190,7 +190,7 @@ Bütün türleri yan yana görmek için `tools/galeri.html` dosyasını tarayıc
 | `js/gen-*.js` | Soru üreticileri: `Bilsem.GEN[tür](rng, kademe)`; kademe 1–4 |
 | `js/gen-sinif3.js` | 3. sınıf türleri: Desen Tamamlama, Şeffaf Kâğıt, Küpün Yüzünü Bul, Küp Görünümü, Küp Açılımı |
 | `js/gen-sinif3b.js` | Katlama, Simetri, Mini Sudoku |
-| `js/gen-bilsem.js` | BİLSEM'in resmî tiplerinden: Harf Şifresi, Eşitlik |
+| `js/gen-bilsem.js` | BİLSEM'in resmî tiplerinden: Şekil Şifresi, Eşitlik |
 | `js/span.js` | Sayı Hafızası: sayı üretimi ve oyun kuralları |
 | `js/store.js` | Yıldızlar, gün serisi, konu istatistikleri, rekorlar (`localStorage`) |
 | `js/app.js` | Arayüz |

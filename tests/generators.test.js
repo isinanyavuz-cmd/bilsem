@@ -326,3 +326,21 @@ test('döndürme: sağa ya da sola sayılı çeyrek turların sonucu bağımsız
   }
   assert.strictEqual(seen.size, 6, 'iki yön ve bir, iki, üç kez dönüşlerin hepsi çıkıyor');
 });
+
+test('şekil şifresi: örnek tek yöne uyar, cevap kuralla üretilir', () => {
+  forEach('cipher', (q, lv) => {
+    const m = q.meta, rev = lv >= 3;
+    assert.strictEqual(m.rev, rev);
+    const enc = (seq) => { const o = seq.map((k) => m.f[k]); return rev ? o.reverse() : o; };
+    assert.deepStrictEqual(enc(m.ex), m.exCode);
+    assert.deepStrictEqual(enc(m.target), m.answer);
+    assert.ok(new Set(m.ex).size < m.ex.length, 'örnekte tekrar eden şekil olmalı');
+    assert.ok(m.target.every((k) => m.ex.includes(k)), 'hedefteki her şekil örnekte görülmüş olmalı');
+    assert.ok(!/[A-ZÇĞİÖŞÜ]{2}/.test(q.stem.replace(/<[^>]*>/g, '')), 'soruda harf olmamalı');
+  });
+});
+
+test('sayısal türlerde sayılar küçük kalır (kâğıt kalem gerekmez)', () => {
+  forEach('machine', (q) => q.meta.rows.forEach((r) => assert.ok(r.out <= 30 && r.ins.every((x) => x <= 20), 'makine: ' + JSON.stringify(r))));
+  forEach('fruit', (q) => assert.ok(Math.max(...Object.values(q.meta.vals)) <= 7 && q.meta.ans <= 30, 'meyve: ' + q.meta.ans));
+});
