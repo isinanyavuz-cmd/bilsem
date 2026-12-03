@@ -353,7 +353,7 @@
     const total = starSum(Store.cat(c.id));
     return '<button type="button" class="cat" data-act="cat" data-id="' + c.id + '">' +
       '<span class="cat-ico">' + icon(c.id) + '</span><span class="cat-name">' + c.name + '</span><span class="cat-desc">' + c.desc + '</span>' +
-      '<span class="cat-stars">' + star(total > 0) + total + '<i>/ ' + STAR_MAX + '</i></span></button>';
+      '<span class="cat-stars" title="' + STAR_MAX + ' yıldızın ' + total + ' tanesi kazanıldı">' + star(total > 0) + total + '<i>yıldız</i></span></button>';
   }
   const fmtSec = (v) => String(v).replace('.', ',');
   function spanRecords() {
@@ -429,7 +429,7 @@
       : '<span class="chip' + (cur().chosen != null && cur().chosen === cur().q.answer ? ' bump' : '') + '">' + star(true) + '<b>' + ses.items.filter((it) => it.chosen != null && it.chosen === it.q.answer).length + '</b></span>';
     return '<header class="quiz-top"><button type="button" class="icon-btn" data-act="quit" aria-label="Çık">' + I.x + '</button>' +
       '<div class="prog" aria-hidden="true"><div class="prog-bar" style="width:' + pct(ses.idx + 1, n) + '%"></div></div>' +
-      '<span class="prog-txt">' + (ses.idx + 1) + ' / ' + n + '</span>' + right + '</header>';
+      '<span class="prog-txt"><small>Soru</small> ' + (ses.idx + 1) + ' / ' + n + '</span>' + right + '</header>';
   }
   function quizView() {
     const it = cur(), q = it.q, cat = B.catById(q.type), exam = ses.mode === 'exam';
@@ -603,7 +603,7 @@
       const list = items.filter((it) => B.catById(it.q.type).area === a.id);
       if (!list.length) return '';
       const ok = list.filter((it) => it.chosen === it.q.answer).length;
-      return '<div class="bar-row" style="--area: var(--a-' + a.id + ')"><span>' + a.name + '</span><div class="bar"><i style="width:' + pct(ok, list.length) + '%"></i></div><b>' + ok + ' / ' + list.length + '</b></div>';
+      return '<div class="bar-row" style="--area: var(--a-' + a.id + ')"><span>' + a.name + '</span><div class="bar"><i style="width:' + pct(ok, list.length) + '%"></i></div><b>' + ok + ' / ' + list.length + ' <small>doğru</small></b></div>';
     }).join('') + '</div>';
   }
   /* sonuç ekranındaki ödüller: yeni yıldız, yeni unvan, yeni rozetler (deneme sınavında gösterilmez) */
@@ -722,7 +722,7 @@
           '<td class="num">' + (acc == null ? '—' : '<span class="pill ' + (s.seen >= 5 && acc < 70 ? 'weak' : s.seen >= 5 && acc >= 90 ? 'strong' : '') + '">%' + acc + '</span>') + '</td>' +
           '<td class="num">' + (s.seen ? Math.round(s.ms / s.seen / 1000) + ' sn' : '—') + '</td>' +
           '<td><span class="dots">' + s.recent.slice(-10).map((v) => '<i class="' + (v ? '' : 'x') + '"></i>').join('') + '</span></td>' +
-          '<td class="num">' + starSum(s) + ' / ' + STAR_MAX + '</td></tr>';
+          '<td class="num"><span class="tbl-star">' + star(starSum(s) > 0) + starSum(s) + '</span></td></tr>';
       }).join('') + '</tbody></table></div>';
 
     const exams = Store.data.exams.slice(-8).reverse();
@@ -885,7 +885,7 @@
         optsHtml(q, it, 'done') +
         '<p class="tip' + (st === 'blank' ? ' tip-blank' : '') + '"><b>' + lead + '</b> ' + q.explain + '</p>' +
         '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="review" data-i="' + (i - 1) + '"' + (i === 0 ? ' disabled' : '') + '>Önceki soru</button>' +
-        '<span class="rv-pos">' + (i + 1) + ' / ' + n + '</span>' +
+        '<span class="rv-pos">Soru ' + (i + 1) + ' / ' + n + '</span>' +
         '<button type="button" class="btn btn-ghost" data-act="review" data-i="' + (i + 1) + '"' + (i === n - 1 ? ' disabled' : '') + '>Sonraki soru</button></div>';
     }
     return '<div class="scrim"><div class="sheet' + (wide ? ' sheet-wide' : '') + '" role="dialog" aria-modal="true" tabindex="-1">' + body + '</div></div>';
