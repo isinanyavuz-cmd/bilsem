@@ -209,17 +209,17 @@
     enter();
   }
   function startPractice(id, level) {
-    const n = Store.data.settings.len;
+    const n = Store.data.settings.qn;
     begin({ mode: 'practice', cat: id, level: level, items: makeItems(B.practiceSpecs(id, level, n)) });   // son sorular bir üst kademeden
   }
   function startDaily(level) {
-    const plan = rng.shuffle(Store.dailyPlan(rng, 10));
+    const plan = rng.shuffle(Store.dailyPlan(rng, Store.data.settings.qn));
     if (level) plan.forEach((sp) => { sp.level = level; });
     begin({ mode: 'daily', fixed: level || 0, items: makeItems(plan) });
   }
   function startExam(i, level) {
     const ex = EXAMS[i], types = B.Exam.examCats(rng, ex.n);
-    const specs = types.map((t, k) => ({ type: t, level: level || B.Exam.examLevel(k, ex.n) }));   // seçilmediyse kolaydan zora (En Zor yok)
+    const specs = types.map((t, k) => ({ type: t, level: level || B.Exam.examLevel(k, ex.n) }));   // seçilmediyse kolaydan zora
     begin({ mode: 'exam', exam: i, fixed: level || 0, deadline: 0, left: EXAM_Q_SEC, items: makeItems(specs) });
   }
   function stopTimers() { clearInterval(clock); clearTimeout(memoT); clock = null; memoT = null; }
@@ -394,7 +394,7 @@
       '<section class="hero">' +
       '<button type="button" class="hero-card hero-daily" data-act="daily">' +
       '<span class="hc"><span class="hc-title">Günün Görevi</span><span class="hc-text">' +
-      (done ? 'Bugünkü görev tamam.' : '10 soru · 10 dakika') +
+      (done ? 'Bugünkü görev tamam.' : Store.data.settings.qn + ' soru · ' + Store.data.settings.qn + ' dakika') +
       (seri && !bugun ? '<span class="seri-not">' + I.flame + 'Bugün de çalış, serin ' + (seri + 1) + '. güne çıksın!</span>' : '') +
       '</span><span class="hero-go">' + (done ? 'Tekrar oyna' : 'Başla') + I.back + '</span></span></button>' +
       '<button type="button" class="hero-card hero-exam" data-act="exam-pick">' + I.exam +
@@ -663,9 +663,9 @@
     if (!e) return '<span class="lvl-tag none">—</span>';
     return '<span class="lvl-tag l' + e.level + (e.conf === 'az' ? ' soft' : '') + '" title="' + CONF[e.conf] + '">' + B.LEVEL_NAMES[e.level] + ' <small>' + fmtLvl(e.theta) + '</small></span>';
   }
-  /* 1 ile 4.9 arasındaki seviyeyi çubukta gösterir; çizgiler kademe sınırlarıdır */
+  /* 1 ile 3.9 arasındaki seviyeyi çubukta gösterir; çizgiler kademe sınırlarıdır */
   function lvlBar(e) {
-    const w = e ? Math.round(((e.theta - 1) / 3.9) * 100) : 0;
+    const w = e ? Math.round(((e.theta - 1) / (B.Seviye.MAX - 1)) * 100) : 0;
     return '<span class="lvl-bar" aria-hidden="true">' + (e ? '<i style="width:' + Math.max(3, w) + '%"></i>' : '') + '</span>';
   }
   function levelCard(rows) {
@@ -685,7 +685,7 @@
     if (rush.length) notes.push('<p class="note"><b>Acele ediyor olabilir:</b> ' + rush.map((r) => r.c.name).join(', ') + '. Son cevaplarda birkaç saniyede verilen yanlışlar var; soruyu sonuna kadar okumasını hatırlatın.</p>');
     if (slow.length) notes.push('<p class="note"><b>Doğru ama yavaş:</b> ' + slow.map((r) => r.c.name + ' (' + r.e.sec + ' sn)').join(', ') + '. Sınavda soru başına süre sınırlı; bu konularda aynı kademede biraz daha pratik hız kazandırır.</p>');
     return '<div class="card"><h2>' + who + ' şu an hangi seviyede?</h2>' +
-      '<div class="lvl-all"><b>' + B.LEVEL_NAMES[L.all.level] + '</b><span>genel seviye · ' + fmtLvl(L.all.theta) + ' / 4 · ' + L.all.n + ' cevaba göre, ' + CONF[L.all.conf] + '</span></div>' +
+      '<div class="lvl-all"><b>' + B.LEVEL_NAMES[L.all.level] + '</b><span>genel seviye · ' + fmtLvl(L.all.theta) + ' / ' + B.TOP + ' · ' + L.all.n + ' cevaba göre, ' + CONF[L.all.conf] + '</span></div>' +
       '<div class="lvl-rows">' + areas + '</div>' + notes.join('') +
       '<p class="note">Nasıl hesaplanır: her konuda son 40 cevaba bakılır; hangi kademede çözüldüğü, doğru olup olmadığı ve ne kadar sürdüğü birlikte değerlendirilir. Bir kademedeki soruların yaklaşık %70\'ini doğru yapıyorsa o kademededir. Hızlı doğru cevaplar seviyeyi daha çok yükseltir; uzun süren doğrular da sayılır ama biraz daha az. Son cevaplar daha ağır basar. Az veride tahmin temkinlidir, birkaç cevapla birden değişmez. Alıştırmadaki "Sana uygun seviye" ve Günün Görevi\'ndeki "Bana uygun" seçeneği bu seviyeyi kullanır.</p></div>';
   }
@@ -752,7 +752,7 @@
       '<div class="card"><h2>Ayarlar</h2>' +
       '<div class="set-row"><span>Ses efektleri</span>' + seg('sound', [[true, 'Açık'], [false, 'Kapalı']], set.sound) + '</div>' +
       '<div class="set-row"><span>Sayı Hafızası\'nda yazarken süre</span>' + seg('spanTypeTimed', [[true, 'Süreli'], [false, 'Süresiz']], set.spanTypeTimed !== false) + '</div>' +
-      '<div class="set-row"><span>Alıştırmadaki soru sayısı</span>' + seg('len', [[5, '5'], [10, '10'], [15, '15']], set.len) + '</div>' +
+      '<div class="set-row"><span>Alıştırma ve Günün Görevi\'nde soru sayısı</span>' + seg('qn', B.ROUND_CHOICES.map((v) => [v, String(v)]), set.qn) + '</div>' +
       '<div class="set-row"><span>Veli şifresi</span><button type="button" class="btn btn-ghost btn-sm" data-act="pin-change">Değiştir</button></div>' +
       '<div class="set-row"><span>Bütün ilerlemeyi sil</span><button type="button" class="btn btn-ghost btn-sm" data-act="reset-ask">Sıfırla</button></div>' +
       '</div>' +
@@ -772,9 +772,9 @@
         '<p class="tip"><b>İpucu:</b> ' + c.tip + '</p><div class="levels">' +
         B.LEVELS.map((lv) => '<button type="button" class="level' + (lv === rec ? ' rec' : '') + '" data-act="start" data-id="' + c.id + '" data-level="' + lv + '"><span>' +
           B.LEVEL_NAMES[lv] + (lv === rec ? '<small>Sana uygun seviye</small>' : '') + '</span>' + starsRow(st.stars[lv - 1]) + '</button>').join('') +
-        '</div><p class="note">' + Store.data.settings.len + ' soruluk alıştırma. Soruların çoğunu doğru yaparsan yıldız kazanırsın.</p>';
+        '</div><p class="note">' + Store.data.settings.qn + ' soruluk alıştırma. Soruların çoğunu doğru yaparsan yıldız kazanırsın.</p>';
     } else if (sheet.kind === 'daily') {
-      body = '<div class="sheet-head"><span class="cat-ico">' + I.rocket + '</span><div><h2>Günün Görevi</h2><p>Her konudan karışık 10 soru. Hangi kademede olsun?</p></div>' + closeBtn + '</div><div class="levels">' +
+      body = '<div class="sheet-head"><span class="cat-ico">' + I.rocket + '</span><div><h2>Günün Görevi</h2><p>Her konudan karışık ' + Store.data.settings.qn + ' soru. Hangi kademede olsun?</p></div>' + closeBtn + '</div><div class="levels">' +
         '<button type="button" class="level rec" data-act="daily-go" data-level="0"><span>Bana uygun<small>Her konuda kendi kademen</small></span></button>' +
         B.LEVELS.map((lv) => '<button type="button" class="level" data-act="daily-go" data-level="' + lv + '"><span>' + B.LEVEL_NAMES[lv] + '</span></button>').join('') + '</div>';
     } else if (sheet.kind === 'exam') {

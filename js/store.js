@@ -12,7 +12,7 @@
 
   const spanBlank = () => ({ plays: 0, best: { 1: { both: 0, fwd: 0, bwd: 0 }, 2: { both: 0, fwd: 0, bwd: 0 }, 3: { both: 0, fwd: 0, bwd: 0 } } });
   function blank() {
-    return { v: 3, settings: { sound: true, len: 10, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -27,7 +27,8 @@
     return out;
   }
 
-  /* Eski kayıtları bugünkü dört kademeye taşır (1 Kolay, 2 Orta, 3 Zor, 4 En Zor).
+  /* Eski kayıtları dört kademeli biçime taşır (1 Kolay, 2 Orta, 3 Zor, 4 En Zor); ardından parse içinde dropTop
+     4. kademeyi Zor'a katar (bugün üç kademe var).
      v1 (ilk sürüm: kolay, orta, zor): eski orta = 1. kademe, eski zor = 2. kademe; eski kolayın karşılığı yok.
      v2 (üç kademe): her kademe bir yukarı kayar; altına yeni 1. kademe eklenir.
      Hiç çözülmemiş konular 1. kademeden başlar. */
@@ -41,6 +42,18 @@
     });
     d.v = 3;
     return d;
+  }
+
+  /* En Zor (4. kademe) kaldırıldı: o kademedeki yıldızlar Zor'a katılır (büyüğü), beceri ve cevap geçmişi Zor'a
+     indirilir. Her okumada çalışır (yerel ya da buluttan gelen eski kayıt); zaten üç kademeli kayıtta bir şey değiştirmez. */
+  function dropTop(c) {
+    if (!c || typeof c !== 'object') return c;
+    const TOP = Bilsem.TOP || 3, st = Array.isArray(c.stars) ? c.stars : [];
+    c.stars = Array.from({ length: TOP }, (_, i) => (i < TOP - 1 ? st[i] || 0 : Math.max.apply(null, [0].concat(st.slice(i).map((v) => v || 0)))));
+    if (typeof c.skill === 'number' && c.skill >= TOP + 1) c.skill = TOP + 0.9;
+    if (typeof c.base === 'number' && c.base >= TOP + 1) c.base = TOP + 0.9;
+    if (Array.isArray(c.hist)) c.hist.forEach((h) => { if (Array.isArray(h) && h[0] > TOP) h[0] = TOP; });
+    return c;
   }
 
   function dayKey(d) {
@@ -107,8 +120,11 @@
         set.spanLevel = Sp.levelOf(set.spanLevel).id;
         set.spanTypeTimed = set.spanTypeTimed !== false;
         /* Kaldırılmış (ya da bilinmeyen) kategorilerin kayıtları toplamlara karışmasın diye atılır. */
+        /* Soru sayısı ayarı: eski 'len' (10/15 varsayılanı) bırakılır, herkes yeni varsayılan 5 ile başlar. */
+        delete set.len;
+        if ((Bilsem.ROUND_CHOICES || [5, 7, 10]).indexOf(set.qn) < 0) set.qn = Bilsem.ROUND_N || 5;
         const cats = {};
-        Object.keys(out.cats || {}).forEach((k) => { if (Bilsem.catById(k)) cats[k] = out.cats[k]; });
+        Object.keys(out.cats || {}).forEach((k) => { if (Bilsem.catById(k)) cats[k] = dropTop(out.cats[k]); });
         out.cats = cats;
         out.ts = Number(out.ts) || 0;
         out.sts = Number(out.sts) || 0;
@@ -146,7 +162,7 @@
       const o = older.cats[k], n = out.cats[k];
       if (!n) { out.cats[k] = JSON.parse(JSON.stringify(o)); return; }
       const base = (o.seen || 0) > (n.seen || 0) ? JSON.parse(JSON.stringify(o)) : n;
-      base.stars = [0, 1, 2, 3].map((i) => Math.max((o.stars || [])[i] || 0, (n.stars || [])[i] || 0));
+      base.stars = [0, 1, 2].map((i) => Math.max((o.stars || [])[i] || 0, (n.stars || [])[i] || 0));
       out.cats[k] = base;
     });
     // günler
@@ -267,7 +283,7 @@
     },
     cat(id) {
       const c = this.data.cats;
-      if (!c[id]) c[id] = { stars: [0, 0, 0, 0], seen: 0, ok: 0, ms: 0, recent: [], skill: 1 };
+      if (!c[id]) c[id] = { stars: [0, 0, 0], seen: 0, ok: 0, ms: 0, recent: [], skill: 1 };
       return c[id];
     },
     day(key) {
@@ -312,7 +328,7 @@
       (Bilsem.AREAS || []).forEach((a) => { areas[a.id] = Bilsem.Seviye.combine(list.filter((x) => x.area === a.id)); });
       return { all: Bilsem.Seviye.combine(list), areas: areas };
     },
-    workLevel(id) { return Math.max(1, Math.min(4, Math.floor(this.cat(id).skill))); },
+    workLevel(id) { return Math.max(1, Math.min(Bilsem.TOP || 3, Math.floor(this.cat(id).skill))); },
     /* Toplam yıldız: kategori yıldızları + her günün görevinden kazanılan en iyi yıldız */
     totalStars() {
       let n = 0;
@@ -367,7 +383,7 @@
   };
 
   /* Deneme sınavı planı (saf: rastgele sayı üreteci dışarıdan gelir).
-     Kademe sıraya göre: ilk %20 Kolay, sonraki %40 Orta, son %40 Zor; En Zor yalnızca elle seçilirse gelir. */
+     Kademe sıraya göre: ilk %20 Kolay, sonraki %40 Orta, son %40 Zor. */
   function examLevel(k, n) { return k * 5 < n ? 1 : k * 5 < n * 3 ? 2 : 3; }
   /* Konu seçimi: asıl (core) konular yaklaşık iki kat sık gelir. n yeterliyse her asıl konu bir kez garantidir;
      kalan yerler torbadan çekilir (asıl konu 2, diğerleri 1 kopya; garanti edilen kopyalar torbadan düşülür).

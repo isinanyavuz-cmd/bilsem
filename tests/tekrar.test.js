@@ -2,7 +2,7 @@
    - Aynı soru (B.qKey: çeldiriciler hariç soru kimliği) bir turda iki kez çıkmaz.
    - Benzer soru (B.qSim: renkleri silinmiş görsel ya da üreticinin verdiği yapı anahtarı) art arda gelmez,
      turda ortalama en çok 1 kez, 8-9-10. sorularda ortalama en çok 1 kez tekrar eder.
-   - Turun son %30'u bir üst kademedendir (En Zor hariç); kademe tur boyunca hiç düşmez. */
+   - Turun son %30'u bir üst kademedendir (Zor hariç; Zor en yüksek kademe); kademe tur boyunca hiç düşmez. */
 const test = require('node:test');
 const assert = require('node:assert');
 const B = require('./load.js') && globalThis.Bilsem;
@@ -16,8 +16,17 @@ test('alıştırma kademeleri sona doğru artıyor', () => {
     assert.strictEqual(sp.length, LEN);
     for (let i = 1; i < LEN; i++) assert.ok(sp[i].level >= sp[i - 1].level, 'kademe düşmemeli');
     const up = sp.filter((s) => s.level === L + 1).length;
-    if (L < 4) { assert.strictEqual(up, 3, 'son 3 soru bir üst kademe'); assert.deepStrictEqual(sp.slice(7).map((s) => s.level), [L + 1, L + 1, L + 1]); }
-    else assert.ok(sp.every((s) => s.level === 4));
+    if (L < B.TOP) { assert.strictEqual(up, 3, 'son 3 soru bir üst kademe'); assert.deepStrictEqual(sp.slice(7).map((s) => s.level), [L + 1, L + 1, L + 1]); }
+    else assert.ok(sp.every((s) => s.level === B.TOP));
+  }
+});
+
+test('5 soruluk tur (varsayılan): son 2 soru bir üst kademe, Zor\'da hepsi Zor; 4. kademe hiç istenmez', () => {
+  assert.strictEqual(B.ROUND_N, 5);
+  for (const L of B.LEVELS) {
+    const lv = B.practiceSpecs('pattern', L, B.ROUND_N).map((s) => s.level);
+    assert.deepStrictEqual(lv, L < B.TOP ? [L, L, L, L + 1, L + 1] : [L, L, L, L, L]);
+    assert.ok(lv.every((x) => x <= B.TOP));
   }
 });
 

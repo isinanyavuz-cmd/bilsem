@@ -78,3 +78,14 @@ test('her rozetin görseli var ve tek dosya sürümüne gömülebilir', () => {
   }
   assert.ok(O.BADGES.length >= 15);
 });
+
+test('Zirve rozeti: En Zor kalktı, Zor seviyede 3 yıldızla verilir', () => {
+  const d = U.blank();
+  d.cats.pattern = { stars: [0, 0, 2], seen: 10, ok: 8, ms: 0, recent: [], skill: 3 };
+  let got = O.award(d, '2026-12-03');
+  assert.ok(got.includes('zor') && !got.includes('enzor'));
+  d.cats.pattern.stars = [0, 0, 3];
+  got = O.award(d, '2026-12-03');
+  assert.ok(got.includes('enzor'));
+  assert.ok(!O.BADGES.some((b) => /En Zor/.test(b.how)));
+});
