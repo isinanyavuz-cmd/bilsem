@@ -22,7 +22,9 @@ test('seviye: yarı yarıya doğru seviyeyi düşürür, yüksek doğruluk yüks
   const yari = [].concat(...rep([[2, 1, 15], [2, 0, 15]], 6));
   assert.strictEqual(V.estimate(yari).level, 1);
   assert.strictEqual(V.estimate([].concat(rep([3, 1, 15], 9), [[3, 0, 15]])).level, 3);
-  assert.strictEqual(V.estimate(rep([4, 1, 10], 20)).level, 4);
+  assert.strictEqual(V.estimate(rep([3, 1, 10], 20)).level, 3);
+  assert.strictEqual(V.estimate(rep([4, 1, 10], 20)).level, 3, 'eski kayıttaki En Zor cevapları Zor sayılır');
+  assert.ok(V.estimate(rep([3, 1, 10], 40)).theta <= 3.9);
 });
 
 test('seviye: hızlı doğru yavaş doğrudan daha çok yükseltir, süre puanı en az 0.85', () => {

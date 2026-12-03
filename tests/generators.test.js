@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const B = require('./load.js');
 
-const LEVELS = B.LEVELS;      // 1 Kolay, 2 Orta, 3 Zor, 4 En Zor
+const LEVELS = B.LEVELS;      // 1 Kolay, 2 Orta, 3 Zor
 const RUNS = 300;
 const gen = (id, lv, seed) => B.generate(id, lv, new B.RNG(seed));
 const value = (q) => q.options[q.answer].value;
@@ -268,9 +268,10 @@ test('şekil tablosu (üst üste koyma): üçüncü sütun ilk ikisinin birleşi
   assert.ok(seen > 100);
 });
 
-test('dört kademe var ve adları Kolay, Orta, Zor, En Zor', () => {
-  assert.deepStrictEqual(B.LEVELS, [1, 2, 3, 4]);
-  assert.deepStrictEqual(B.LEVEL_NAMES.slice(1), ['Kolay', 'Orta', 'Zor', 'En Zor']);
+test('üç kademe var ve adları Kolay, Orta, Zor (En Zor kaldırıldı)', () => {
+  assert.deepStrictEqual(B.LEVELS, [1, 2, 3]);
+  assert.deepStrictEqual(B.LEVEL_NAMES.slice(1), ['Kolay', 'Orta', 'Zor']);
+  assert.strictEqual(B.TOP, 3);
 });
 
 test('kademe yükseldikçe sorular büyür: küp sayısı, hafıza resmi', () => {
@@ -280,7 +281,7 @@ test('kademe yükseldikçe sorular büyür: küp sayısı, hafıza resmi', () =>
   for (const fn of [cubes, pics]) {
     const a = avg(fn);
     for (let i = 1; i < a.length; i++) assert.ok(a[i] >= a[i - 1], fn.id + ': ' + a.join(' < '));
-    assert.ok(a[3] > a[0], fn.id);
+    assert.ok(a[a.length - 1] > a[0], fn.id);
   }
 });
 

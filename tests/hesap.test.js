@@ -129,7 +129,7 @@ test('attach: aynı hesabın internetsiz yapılmış ilerlemesi buluttakiyle bir
     ls.setItem('bilsem.v3', JSON.stringify(local));
     ls.setItem('bilsem.owner', 'uid-a');
     assert.equal(Store.attach('uid-a', JSON.stringify(cloud)), 'merged');
-    assert.deepEqual(Store.data.cats.cubes.stars, [3, 2, 0, 0], 'yıldızların en büyüğü');
+    assert.deepEqual(Store.data.cats.cubes.stars, [3, 2, 0], 'yıldızların en büyüğü');
     assert.equal(Store.data.cats.cubes.seen, 14, 'daha çok çözülen kayıt');
     assert.equal(Store.data.cats.odd.seen, 5, 'yalnızca bu cihazdaki konu da gelir');
     assert.equal(pushes.length, 1);
@@ -155,7 +155,7 @@ test('merge: iki cihaz birbirinin ilerlemesini silmez', () => {
   });
   for (const [x, y] of [[a, b], [b, a]]) {
     const m = U.merge(U.parse(x), U.parse(y));
-    assert.deepEqual(m.cats.cubes.stars, [3, 2, 0, 0]);
+    assert.deepEqual(m.cats.cubes.stars, [3, 2, 0]);
     assert.equal(m.cats.cubes.seen, 20);
     assert.equal(m.cats.memory.seen, 4);
     assert.deepEqual(m.days['2026-11-27'], { n: 14, ok: 9, daily: true, stars: 2 });

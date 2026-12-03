@@ -93,15 +93,15 @@ test('üç kademeli kayıt taşınır: her kademe bir yukarı kayar, altına yen
   assert.deepStrictEqual(U.migrate({ v: 3, x: 1 }), { v: 3, x: 1 }, 'güncel kayıt değişmez');
 });
 
-test('yeni konu dört kademe için yıldız tutar ve 1. kademeden başlar', () => {
+test('yeni konu üç kademe için yıldız tutar ve 1. kademeden başlar', () => {
   const S = B.Store;
   S.data = U.blank();
-  assert.deepStrictEqual(S.cat('cubes').stars, [0, 0, 0, 0]);
+  assert.deepStrictEqual(S.cat('cubes').stars, [0, 0, 0]);
   assert.strictEqual(S.workLevel('cubes'), 1);
-  S.setStars('cubes', 4, 3);
+  S.setStars('cubes', 3, 3);
   assert.strictEqual(S.totalStars(), 3);
   S.cat('cubes').skill = 4.9;
-  assert.strictEqual(S.workLevel('cubes'), 4);
+  assert.strictEqual(S.workLevel('cubes'), 3, 'en yüksek kademe Zor');
 });
 
 test('sayı hafızası kaydı: rekor düzeye göre tutulur ve yalnız yükselir, denemeler güne işlenir', () => {
@@ -164,4 +164,23 @@ test('veli şifresi: başta yoktur, belirlenir, açık metin saklanmaz, sıfırl
   assert.strictEqual(S.setPin('99887766'), true);
   assert.strictEqual(S.checkPin('4826'), false);
   assert.strictEqual(S.checkPin('99887766'), true);
+});
+
+test('En Zor kaldırıldı: eski kayıttaki 4. kademe Zor\'a katılır, soru sayısı 5\'e döner', () => {
+  const old = U.blank();
+  old.settings.len = 10; delete old.settings.qn;
+  old.cats.cubes = { stars: [3, 2, 1, 2], seen: 30, ok: 25, ms: 0, recent: [1], skill: 4.4, base: 4.2, hist: [[4, 1, 12], [3, 0, 20], [2, 1, 8]] };
+  old.cats.odd = { stars: [1, 0, 3, 0], seen: 9, ok: 7, ms: 0, recent: [1], skill: 2.1 };
+  const d = U.parse(JSON.stringify(old));
+  assert.deepStrictEqual(d.cats.cubes.stars, [3, 2, 2], 'Zor = max(Zor, En Zor)');
+  assert.deepStrictEqual(d.cats.odd.stars, [1, 0, 3]);
+  assert.ok(d.cats.cubes.skill < 4 && d.cats.cubes.base < 4);
+  assert.deepStrictEqual(d.cats.cubes.hist.map((h) => h[0]), [3, 3, 2]);
+  assert.strictEqual(d.settings.qn, 5);
+  assert.ok(!('len' in d.settings));
+  const again = U.parse(JSON.stringify(d));
+  assert.deepStrictEqual(again.cats, d.cats, 'ikinci okumada değişmez');
+  // seçilen 7 korunur
+  d.settings.qn = 7;
+  assert.strictEqual(U.parse(JSON.stringify(d)).settings.qn, 7);
 });

@@ -66,8 +66,14 @@
     { id: 'balance', area: 'sozel', name: 'Terazi', desc: 'Hangisi daha ağır?', tip: 'Terazinin aşağı inen kefesi daha ağırdır. Şekilleri ağırdan hafife doğru sıraya diz.' },
   ];
   Bilsem.catById = function (id) { return Bilsem.CATS.find((c) => c.id === id); };
-  Bilsem.LEVELS = [1, 2, 3, 4];
-  Bilsem.LEVEL_NAMES = ['', 'Kolay', 'Orta', 'Zor', 'En Zor'];
+  /* Üç kademe: 1 Kolay, 2 Orta, 3 Zor. Eskiden 4. kademe (En Zor) vardı; Sinan isteğiyle kaldırıldı (2026-12-03).
+     Üreticiler 4. kademeyi hâlâ tanır ama uygulama artık istemez; eski kayıtlardaki 4. kademe Zor'a eşlenir (store.js). */
+  Bilsem.LEVELS = [1, 2, 3];
+  Bilsem.LEVEL_NAMES = ['', 'Kolay', 'Orta', 'Zor'];
+  Bilsem.TOP = 3;
+  /* Alıştırma ve Günün Görevi turlarındaki soru sayısı (veli panelinden 5, 7 ya da 10 seçilebilir) */
+  Bilsem.ROUND_N = 5;
+  Bilsem.ROUND_CHOICES = [5, 7, 10];
 
   /* Soru üreticileri buraya kaydolur: GEN[tip] = function (rng, seviye) -> soru */
   Bilsem.GEN = {};
@@ -210,8 +216,8 @@
     return q.prompt + '#' + decolor(b || q.options.map((o) => o.key + o.html).sort().join());
   };
 
-  /* Alıştırma turu: ilk %70 seçilen kademede, son %30 bir üst kademede (En Zor'da hepsi En Zor).
-     Böylece 8-9-10. sorular gittikçe zorlaşır. */
+  /* Alıştırma turu: ilk %70 seçilen kademede, son %30 bir üst kademede (Zor'da hepsi Zor).
+     Böylece son sorular gittikçe zorlaşır (5 soruluk turda son 2 soru). */
   Bilsem.RAMP = 0.3;
   Bilsem.practiceSpecs = function (type, level, n) {
     const hard = level < Bilsem.LEVELS.length ? Math.round(n * Bilsem.RAMP) : 0;

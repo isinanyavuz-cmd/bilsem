@@ -34,7 +34,8 @@
     { id: 'seri14', name: 'İki Hafta Ateş', how: '14 gün üst üste çalış', art: 'flame', ok: (c) => c.streak >= 14 },
     { id: 'tam', name: 'Üç Yıldız', how: 'Bir alıştırmada 3 yıldız al', art: 'yildiz', ok: (c) => c.maxStars >= 3 },
     { id: 'zor', name: 'Zorlu Tırmanış', how: 'Zor seviyede yıldız kazan', art: 'kup-kirmizi', ok: (c) => c.topLevel >= 3 },
-    { id: 'enzor', name: 'Zirve', how: 'En Zor seviyede yıldız kazan', art: 'kupa', ok: (c) => c.topLevel >= 4 },
+    // En Zor kademesi kaldırılınca 'enzor' rozeti Zor'da 3 yıldıza bağlandı (kimlik aynı kaldı, kazanılmışsa durur)
+    { id: 'enzor', name: 'Zirve', how: 'Zor seviyede 3 yıldız al', art: 'kupa', ok: (c) => c.topFull >= 3 },
     { id: 'dogru50', name: '50 Doğru', how: 'Toplam 50 soruyu doğru yap', art: 'kup-sari', ok: (c) => c.ok >= 50 },
     { id: 'dogru200', name: '200 Doğru', how: 'Toplam 200 soruyu doğru yap', art: 'kup-mavi', ok: (c) => c.ok >= 200 },
     { id: 'dogru500', name: '500 Doğru', how: 'Toplam 500 soruyu doğru yap', art: 'kupa', ok: (c) => c.ok >= 500 },
@@ -47,12 +48,12 @@
 
   /* Kayıttan rozetlerin baktığı özet. today: 'YYYY-AA-GG' (seri için). */
   function summary(d, today) {
-    const U = Bilsem.StoreUtil, c = { seen: 0, ok: 0, maxStars: 0, topLevel: 0, areaDone: {}, dailies: 0, streak: 0, spanBest: 0, exams: (d.exams || []).length };
+    const U = Bilsem.StoreUtil, c = { seen: 0, ok: 0, maxStars: 0, topLevel: 0, topFull: 0, areaDone: {}, dailies: 0, streak: 0, spanBest: 0, exams: (d.exams || []).length };
     const cats = d.cats || {};
     Object.keys(cats).forEach((k) => {
       const s = cats[k];
       c.seen += s.seen || 0; c.ok += s.ok || 0;
-      (s.stars || []).forEach((v, i) => { if (v > c.maxStars) c.maxStars = v; if (v > 0 && i + 1 > c.topLevel) c.topLevel = i + 1; });
+      (s.stars || []).forEach((v, i) => { if (v > c.maxStars) c.maxStars = v; if (v > 0 && i + 1 > c.topLevel) c.topLevel = i + 1; if (v >= 3 && i + 1 > c.topFull) c.topFull = i + 1; });
     });
     (Bilsem.AREAS || []).forEach((a) => {
       const list = (Bilsem.CATS || []).filter((x) => x.area === a.id);

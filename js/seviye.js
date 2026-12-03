@@ -1,7 +1,7 @@
 /* Seviye tespiti: her konuda son cevapların kademesi, doğruluğu ve süresinden çocuğun o konudaki yeteneğini tahmin eder.
    Saf hesap; kayıt (Store) her cevaptan sonra buradaki tahmini kullanır.
 
-   Model: yetenek θ, 1 (Kolay) ile 4.9 (En Zor) arasında bir sayıdır; tam kısmı önerilen kademedir.
+   Model: yetenek θ, 1 (Kolay) ile 3.9 (Zor) arasında bir sayıdır; tam kısmı önerilen kademedir.
    θ = L iken L kademesindeki bir soruyu doğru yapma olasılığı %75'tir. Dört şıklı sorularda şans payı %25 olduğu için
    olasılık hiçbir zaman %25'in altına inmez:  P(doğru | L) = 0.25 + 0.75 · σ(EGIM · (θ − L) + ln 2)
    Her cevap bir "puan" taşır: yanlış 0; doğru 1, ama çok uzun süren doğru biraz daha az (en az 0.7). Yani hızlı ve doğru
@@ -13,7 +13,7 @@
   'use strict';
   const Bilsem = root.Bilsem = root.Bilsem || {};
 
-  const MIN = 1, MAX = 4.9;
+  const MIN = 1, MAX = 3.9, TOP = 3;   // En Zor (4) kaldırıldı; eski kayıtlarda 4. kademe cevapları Zor sayılır
   const EGIM = 1.2;            // kademe farkı başına ne kadar zorlaştığı
   const PRIOR_MU = 1.5;        // hiç verisi olmayan konu: Kolay ile Orta arası
   const PRIOR_SD = 0.6;
@@ -46,12 +46,12 @@
   }
 
   /* hist: [[kademe, doğru, saniye], ...] eskiden yeniye. prior: ön kabul θ (yoksa PRIOR_MU).
-     Dönen: theta, level (1–4), n (etkin cevap sayısı), conf ('az' | 'orta' | 'iyi'), acc (son cevaplarda doğru oranı),
+     Dönen: theta, level (1–3), n (etkin cevap sayısı), conf ('az' | 'orta' | 'iyi'), acc (son cevaplarda doğru oranı),
      sec (doğru cevapların ortanca süresi), speed ('hizli' | 'normal' | 'yavas' | null), rush (acele ediyor mu). */
   function estimate(hist, prior) {
     hist = (hist || []).slice(-KEEP);
     const N = hist.length;
-    const items = hist.map((h, i) => ({ L: h[0], c: credit(h), w: weightOf(h) * Math.pow(0.5, (N - 1 - i) / HALF) }));
+    const items = hist.map((h, i) => ({ L: Math.min(TOP, h[0]), c: credit(h), w: weightOf(h) * Math.pow(0.5, (N - 1 - i) / HALF) }));
     /* Ön kabul: çocuğun çalıştığı kademelerin (ağırlıklı) ortalaması; çocuk kendine uygun kademede çalışıyorsa
        tahmin oradan başlar ve doğrulukla yukarı ya da aşağı kayar. Eski kayıttan gelen beceri puanı varsa onunla yarı yarıya. */
     const known = typeof prior === 'number' && isFinite(prior) ? Math.max(MIN, Math.min(MAX, prior)) : null;
@@ -75,7 +75,7 @@
     const rushN = last.filter((h) => !h[1] && h[2] > 0 && h[2] < RUSH).length;
     return {
       theta: Math.round(best * 100) / 100,
-      level: Math.max(1, Math.min(4, Math.floor(best))),
+      level: Math.max(1, Math.min(TOP, Math.floor(best))),
       n: Math.round(n * 10) / 10,
       conf: n < 6 ? 'az' : n < 15 ? 'orta' : 'iyi',
       acc: last.length ? last.filter((h) => h[1]).length / last.length : null,
@@ -97,7 +97,7 @@
     });
     if (!sw) return null;
     const theta = Math.round((st / sw) * 100) / 100;
-    return { theta: theta, level: Math.max(1, Math.min(4, Math.floor(theta))), n: Math.round(n), conf: n < 20 ? 'az' : n < 60 ? 'orta' : 'iyi' };
+    return { theta: theta, level: Math.max(1, Math.min(TOP, Math.floor(theta))), n: Math.round(n), conf: n < 20 ? 'az' : n < 60 ? 'orta' : 'iyi' };
   }
 
   Bilsem.Seviye = { estimate: estimate, combine: combine, pOk: pOk, credit: credit, KEEP: KEEP, PRIOR_MU: PRIOR_MU, MIN: MIN, MAX: MAX };
