@@ -185,7 +185,7 @@
         q.level = level;
         if (q.stem == null) q.stem = '';
         // "= 3. 4 + 3" gibi sayıdan sonra gelen nokta çarpım/ondalık gibi okunur: sayı ya da emojiyle başlayan cümleler arasına virgül koy
-        if (q.explain) q.explain = q.explain.replace(/([\d\p{Extended_Pictographic}])\.\s+(?=[\d\p{Extended_Pictographic}])/gu, '$1, ');
+        if (q.explain) q.explain = q.explain.replace(/([\d\p{Extended_Pictographic}])\.\s+(?=[\d\p{Extended_Pictographic}])/gu, '$1,&nbsp; ');   // HTML ardışık boşluğu teke indirir: virgülden sonra iki boşluk için &nbsp;
         return Q.validate(q);
       } catch (e) { last = e; }
     }
