@@ -268,7 +268,9 @@ svg { display: block; }
 .cat-desc { font-size: 13px; line-height: 1.25; color: var(--ink-soft); min-height: 2.5em; }
 .cat-stars { display: inline-flex; align-items: center; gap: 5px; font: 800 15px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .cat-stars svg { width: 18px; height: 18px; }
-.cat-stars i { font-style: normal; color: var(--ink-soft); font-weight: 700; }
+.cat-stars i { font: 700 13px/1 var(--font-body); color: var(--ink-soft); }
+.tbl-star { display: inline-flex; align-items: center; gap: 4px; }
+.tbl-star svg { width: 15px; height: 15px; }
 
 /* Sayı hafızası */
 
@@ -382,6 +384,7 @@ svg { display: block; }
   box-shadow: inset 0 2px 2px #ffffff45, inset 0 -2px 2px #18226052; transition: width .3s ease;
 }
 .prog-txt { font: 800 18px/1 var(--font-display); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.prog-txt small { font: 700 13px/1 var(--font-body); color: var(--ink-soft); }
 
 .chip-time.hid { visibility: hidden; }
 .chip-time.low { background: var(--bad-soft); color: var(--bad-ink); box-shadow: inset 0 0 0 2px var(--bad); }
@@ -513,7 +516,8 @@ svg { display: block; }
 .bar-row { display: grid; grid-template-columns: minmax(0, 11em) 1fr auto; align-items: center; gap: 10px; font-size: 15px; }
 .bar { height: 16px; border-radius: 999px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 999px; background: var(--area, var(--a-gorsel)); }
-.bar-row b { font: 800 15px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.bar-row b { font: 800 15px/1 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar-row b small { font: 700 12px/1 var(--font-body); color: var(--ink-soft); }
 @media (max-width: 480px) { .bar-row { grid-template-columns: 1fr auto; } .bar-row .bar { grid-column: 1 / -1; grid-row: 2; } }
 
 /* ---------- veli paneli ---------- */
