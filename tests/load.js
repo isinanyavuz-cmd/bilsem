@@ -13,4 +13,6 @@ require('../js/gen-bilsem.js');
 require('../js/gen-parca.js');
 require('../js/span.js');
 require('../js/seviye.js');
-module.exports = require('../js/store.js');
+const B = require('../js/store.js');
+require('../js/odul.js');
+module.exports = B;
