@@ -65,6 +65,13 @@
   const maskot = () => { const a = Store.data.profile && Store.data.profile.avatar; return (a && MASKOT[a]) || ENES; };
   const ALAN = { gorsel: 'assets/kil/alan-gorsel.webp', uzamsal: 'assets/kil/alan-uzamsal.webp', sayisal: 'assets/kil/alan-sayisal.webp', dikkat: 'assets/kil/alan-dikkat.webp', sozel: 'assets/kil/alan-sozel.webp' };
   const KUPA = '<img class="kupa" src="assets/kil/kupa.webp" alt="">';
+  const Odul = B.Odul;
+  /* rozet görselleri (tam yollar: tek dosya aracı bunları gömer) */
+  const ROZET_ART = { roket: 'assets/kil/roket.webp', yildiz: 'assets/kil/yildiz.webp', kupa: 'assets/kil/kupa.webp', sayilar: 'assets/kil/sayilar.webp', kronometre: 'assets/kil/kronometre.webp',
+    'kup-kirmizi': 'assets/kil/kup-kirmizi.webp', 'kup-sari': 'assets/kil/kup-sari.webp', 'kup-mavi': 'assets/kil/kup-mavi.webp' };
+  const rozetArt = (b) => (b.art === 'flame' ? '<span class="rozet-art rozet-flame">' + I.flame + '</span>'
+    : '<img class="rozet-art" src="' + (ROZET_ART[b.art] || ALAN[b.area] || ROZET_ART.yildiz) + '" alt="">');
+  const CONFETTI = '<div class="konfeti" aria-hidden="true">' + Array.from({ length: 18 }, (_, i) => '<i style="--k:' + i + '"></i>').join('') + '</div>';
   const enes = (poz) => '<img class="enes enes-' + poz + '" src="' + maskot()[poz] + '" alt="">';
 
   /* Avatar seçilmemişse kil robot, "cocuk" seçildiyse eski kil çocuk gösterilir. */
@@ -276,6 +283,8 @@
     it.ms = performance.now() - it.t0;
     const ok = i === it.q.answer;
     it.msg = rng.pick(ok ? PRAISE : CHEER);
+    ses.combo = ok ? (ses.combo || 0) + 1 : 0;   // yanlışta sessizce sıfırlanır, "seri bozuldu" denmez
+    it.combo = ok ? Odul.comboText(ses.combo) : '';
     Store.recordAnswer(it.q.type, it.q.level, ok, it.ms);
     Store.save();
     beep(ok ? SND.ok : SND.no);
@@ -304,11 +313,15 @@
     });
     const total = ses.items.length, stars = U.starsFor(ok, total);
     const sec = Math.round((Date.now() - ses.startedAt) / 1000);
-    if (ses.mode === 'practice') Store.setStars(ses.cat, ses.level, stars);
-    if (ses.mode === 'daily') Store.finishDaily(stars);
+    const rank0 = Odul.rankFor(Store.totalStars()).i;
+    let gained = 0, badges = [];
+    if (ses.mode === 'practice') gained = Store.setStars(ses.cat, ses.level, stars);
+    if (ses.mode === 'daily') gained = Store.finishDaily(stars);
     if (ses.mode === 'exam') Store.addExam({ date: U.dayKey(), at: Date.now(), n: total, ok: ok, blank: blank, sec: sec });
+    else badges = Store.award();   // denemenin sonucu sade kalır; denemeden gelen rozet ana sayfada açılır
     Store.save();
-    ses.result = { ok: ok, total: total, blank: blank, stars: stars, sec: sec };
+    const rank1 = Odul.rankFor(Store.totalStars());
+    ses.result = { ok: ok, total: total, blank: blank, stars: stars, sec: sec, gained: gained, badges: badges, rankUp: rank1.i > rank0 ? rank1.name : '' };
     sheet = null;
     view = 'result';
     render();
@@ -348,21 +361,41 @@
     const list = Span.LEVELS.map((l) => ({ name: l.name, v: Math.max(best[l.id].both, best[l.id].fwd, best[l.id].bwd) })).filter((x) => x.v);
     return list.length ? 'Rekor: ' + list.map((x) => x.name + ' ' + x.v + ' basamak').join(' · ') : 'Sayıları düzden ve tersten hatırla';
   }
+  /* Ana sayfadaki ilerleme kartı: unvan ve sonraki unvana çubuk, son 7 günün alevleri, rozetler */
+  function progressCard() {
+    const total = Store.totalStars(), rk = Odul.rankFor(total), got = Store.data.badges || {};
+    const nb = Odul.BADGES.filter((b) => got[b.id]).length;
+    const today = U.dayKey(), keys = [];
+    for (let i = 6; i >= 0; i--) keys.push(U.addDays(today, -i));
+    const week = keys.map((k) => {
+      const p = k.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]), on = !!(Store.data.days[k] && Store.data.days[k].n > 0);
+      return '<span class="gun' + (on ? ' on' : '') + (k === today ? ' bugun' : '') + '"><i>' + (on ? I.flame : '') + '</i>' + DAYS[d.getDay()] + '</span>';
+    }).join('');
+    return '<section class="ilerleme">' +
+      '<div class="unvan"><img class="unvan-ico" src="assets/kil/yildiz.webp" alt=""><div class="unvan-txt"><small>Unvanın</small><b>' + rk.name + '</b>' +
+      '<span class="unvan-bar" aria-hidden="true"><i style="width:' + Math.round(rk.p * 100) + '%"></i></span>' +
+      '<span class="unvan-not">' + (rk.next ? rk.next.name + ' için ' + rk.need + ' yıldız daha' : 'En yüksek unvan senin!') + '</span></div></div>' +
+      '<div class="hafta" aria-label="Son 7 gün">' + week + '</div>' +
+      '<button type="button" class="rozet-btn" data-act="badges"><img src="assets/kil/kupa.webp" alt=""><span><b>' + nb + ' / ' + Odul.BADGES.length + '</b><small>rozet</small></span>' + I.back + '</button>' +
+      '</section>';
+  }
   function homeView() {
-    const done = Store.dailyDone();
+    const done = Store.dailyDone(), seri = Store.streak(), bugun = !!(Store.data.days[U.dayKey()] && Store.data.days[U.dayKey()].n > 0);
     const pname = user && user.name ? esc(user.name) : 'Enes';
     return '<div class="page home">' +
       '<header class="top"><div class="brand">' +
-      '<button type="button" class="avatar-card" data-act="account" aria-label="Hesap bilgileri">' + avatarHtml() + '</button>' +
+      '<button type="button" class="avatar-card rank-' + Odul.rankFor(Store.totalStars()).i + '" data-act="account" aria-label="Hesap bilgileri">' + avatarHtml() + '</button>' +
       '<div class="title-wrap"><div class="title-line"><span class="brand-name">' + pname + ' <b>BİLSEM\'e</b> Hazırlanıyor</span>' +
       '<span class="chips chips-inline"><span class="chip">' + star(true) + '<b>' + Store.totalStars() + '</b><small>yıldız</small></span>' +
       '<span class="chip">' + I.flame + '<b>' + Store.streak() + '</b><small>gün üst üste</small></span></span></div>' +
       '<span class="brand-sub">2. ve 3. sınıf genel yetenek alıştırmaları</span></div></div>' +
       '<button type="button" class="btn btn-ghost btn-sm parent-corner" data-act="parent">Veli paneli</button></header>' +
+      progressCard() +
       '<section class="hero">' +
       '<button type="button" class="hero-card hero-daily" data-act="daily">' +
       '<span class="hc"><span class="hc-title">Günün Görevi</span><span class="hc-text">' +
       (done ? 'Bugünkü görev tamam.' : '10 soru · 10 dakika') +
+      (seri && !bugun ? '<span class="seri-not">' + I.flame + 'Bugün de çalış, serin ' + (seri + 1) + '. güne çıksın!</span>' : '') +
       '</span><span class="hero-go">' + (done ? 'Tekrar oyna' : 'Başla') + I.back + '</span></span></button>' +
       '<button type="button" class="hero-card hero-exam" data-act="exam-pick">' + I.exam +
       '<span class="hc"><span class="hc-title">Deneme Sınavı</span><span class="hc-text">Süreli ve karışık sorular</span></span>' + I.back + '</button>' +
@@ -382,7 +415,8 @@
       attr = ' disabled';
       cls += i === q.answer ? ' ok' : i === it.chosen ? ' no' : ' dim';
     }
-    return '<button type="button" class="' + cls + '"' + attr + '><span class="opt-letter">' + LETTERS[i] + '</span>' + q.options[i].html + '</button>';
+    const burst = mode === 'done' && i === it.chosen && i === q.answer ? '<span class="burst" aria-hidden="true">' + '<i></i>'.repeat(8) + '</span>' : '';
+    return '<button type="button" class="' + cls + '"' + attr + '><span class="opt-letter">' + LETTERS[i] + '</span>' + q.options[i].html + burst + '</button>';
   }
   function optsHtml(q, it, mode) {
     return '<div class="opts opts-' + q.options.length + (q.layout === 'wide' ? ' opts-wide' : '') + '">' +
@@ -392,7 +426,7 @@
     const n = ses.items.length, exam = ses.mode === 'exam';
     const right = exam
       ? '<span class="chip chip-time ' + (ses.left <= EXAM_LOW ? 'low' : 'hid') + '" id="clock">' + I.clock + '<b>' + ses.left + '</b></span>'
-      : '<span class="chip">' + star(true) + '<b>' + ses.items.filter((it) => it.chosen != null && it.chosen === it.q.answer).length + '</b></span>';
+      : '<span class="chip' + (cur().chosen != null && cur().chosen === cur().q.answer ? ' bump' : '') + '">' + star(true) + '<b>' + ses.items.filter((it) => it.chosen != null && it.chosen === it.q.answer).length + '</b></span>';
     return '<header class="quiz-top"><button type="button" class="icon-btn" data-act="quit" aria-label="Çık">' + I.x + '</button>' +
       '<div class="prog" aria-hidden="true"><div class="prog-bar" style="width:' + pct(ses.idx + 1, n) + '%"></div></div>' +
       '<span class="prog-txt">' + (ses.idx + 1) + ' / ' + n + '</span>' + right + '</header>';
@@ -417,7 +451,7 @@
     if (answered) {
       const ok = it.chosen === q.answer;
       html += '<div class="fb ' + (ok ? 'fb-ok' : 'fb-no') + '" role="status">' + enes(ok ? 'sevinc' : 'selam') +
-        '<div class="fb-msg"><b>' + it.msg + '</b>' + (ok ? '' : 'Doğru cevap ' + LETTERS[q.answer] + ' şıkkı. ') + q.explain + '</div>' +
+        '<div class="fb-msg"><b>' + it.msg + '</b>' + (it.combo ? '<span class="combo">' + I.flame + it.combo + '</span>' : '') + (ok ? '' : 'Doğru cevap ' + LETTERS[q.answer] + ' şıkkı. ') + q.explain + '</div>' +
         '<button type="button" class="btn btn-sun" data-act="next">' + (last ? 'Bitir' : 'Devam') + '</button></div>';
     }
     if (exam) {
@@ -572,12 +606,31 @@
       return '<div class="bar-row" style="--area: var(--a-' + a.id + ')"><span>' + a.name + '</span><div class="bar"><i style="width:' + pct(ok, list.length) + '%"></i></div><b>' + ok + ' / ' + list.length + '</b></div>';
     }).join('') + '</div>';
   }
+  /* sonuç ekranındaki ödüller: yeni yıldız, yeni unvan, yeni rozetler (deneme sınavında gösterilmez) */
+  function rewardCard(r) {
+    const parts = [];
+    if (r.gained) parts.push('<span class="kazanc">' + star(true) + '+' + r.gained + ' yeni yıldız</span>');
+    if (r.rankUp) parts.push('<span class="kazanc kazanc-unvan">Yeni unvan: <b>' + r.rankUp + '</b></span>');
+    const bs = (r.badges || []).map(Odul.badge).filter(Boolean);
+    let html = parts.length ? '<div class="kazanclar">' + parts.join('') + '</div>' : '';
+    if (bs.length) html += '<div class="card rozet-yeni"><h2>Yeni rozet' + (bs.length > 1 ? 'ler' : '') + '!</h2><div class="rozetler">' + bs.map((b) => rozetHtml(b, true)).join('') + '</div></div>';
+    if (!r.gained && !r.rankUp) {
+      const rk = Odul.rankFor(Store.totalStars());
+      if (rk.next) html += '<p class="result-sub sonraki">' + rk.next.name + ' unvanına ' + rk.need + ' yıldız kaldı.</p>';
+    }
+    return html;
+  }
+  function rozetHtml(b, on) {
+    return '<div class="rozet' + (on ? ' on' : '') + '">' + rozetArt(b) + '<b>' + b.name + '</b><small>' + b.how + '</small></div>';
+  }
   function resultView() {
     const r = ses.result, exam = ses.mode === 'exam', p = r.ok / r.total;
     const title = p >= 0.9 ? 'Harikasın!' : p >= 0.7 ? 'Çok iyi gidiyorsun!' : p >= 0.5 ? 'Güzel çalıştın!' : 'Denemeye devam!';
     let sub;
     if (ses.mode === 'practice') {
-      sub = B.catById(ses.cat).name + ' · ' + B.LEVEL_NAMES[ses.level] + (r.stars ? ' · ' + r.stars + ' yıldız kazandın' : ' · Yıldız için soruların en az yarısını doğru yapmalısın');
+      const best = Store.cat(ses.cat).stars[ses.level - 1];
+      sub = B.catById(ses.cat).name + ' · ' + B.LEVEL_NAMES[ses.level] + (r.stars ? '' : ' · Yıldız için soruların en az yarısını doğru yapmalısın') +
+        (r.stars && !r.gained && best ? ' · Bu seviyedeki en iyin ' + best + ' yıldız' + (best < 3 ? '; geçersen yeni yıldız kazanırsın' : '') : '');
     } else if (ses.mode === 'daily') {
       sub = 'Günün görevi' + (ses.fixed ? ' (' + B.LEVEL_NAMES[ses.fixed] + ')' : '') + ' tamamlandı. ' + Store.streak() + ' gündür üst üste çalışıyorsun.';
     } else {
@@ -585,7 +638,9 @@
     }
     let html = '<div class="page result"><div class="result-art">' + enes(p >= 0.7 ? 'sevinc' : p >= 0.5 ? 'selam' : 'dusun') + (p >= 0.9 ? KUPA : '') + '</div><h1>' + title + '</h1>';
     if (!exam) html += '<div class="big-stars">' + [0, 1, 2].map((i) => star(i < r.stars)).join('') + '</div>';
+    if (!exam && (r.gained || (r.badges && r.badges.length) || r.rankUp)) html = CONFETTI + html;
     html += '<div class="score">' + r.ok + '<small> / ' + r.total + ' doğru</small></div><p class="result-sub">' + sub + '</p>';
+    if (!exam) html += rewardCard(r);
     if (ses.mode !== 'practice') html += '<div class="card"><h2>Konulara göre</h2>' + areaBars(ses.items) + '</div>';
     html += '<div class="card"><h2>Sorulara tekrar bak</h2><p class="qchip-key"><span class="qchip ok">✓</span>doğru <span class="qchip no">✗</span>yanlış <span class="qchip blank">–</span>boş</p><div class="qchips">' + ses.items.map((it, i) => {
       const cls = it.chosen == null ? 'blank' : it.chosen === it.q.answer ? 'ok' : 'no';
@@ -764,6 +819,16 @@
       body = '<div class="sheet-head"><div><h2>Veli şifresini mi unuttun?</h2><p>Yeni şifre belirlemek için önce hesabının şifresiyle (ya da Google veya Apple ile) yeniden giriş yapman gerekir.</p></div>' + closeBtn + '</div>' +
         '<p class="tip">Çıkış yap, sonra yeniden giriş yap. Girişten sonraki ' + PIN_RESET_MIN + ' dakika içinde Veli paneli düğmesine basınca yeni şifre belirleyebilirsin. İlerleme hesabında saklı olduğu için kaybolmaz.</p>' +
         '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button>' + outBtn('btn-sun', 'logout', 'Çıkış yap') + '</div>';
+    } else if (sheet.kind === 'badges' || sheet.kind === 'badges-new') {
+      const got = Store.data.badges || {}, fresh = sheet.kind === 'badges-new';
+      const list = fresh ? sheet.ids.map(Odul.badge).filter(Boolean) : Odul.BADGES.slice().sort((a, b) => (got[b.id] ? 1 : 0) - (got[a.id] ? 1 : 0));
+      const rk = Odul.rankFor(Store.totalStars());
+      body = (fresh ? CONFETTI : '') + '<div class="sheet-head"><div><h2>' + (fresh ? 'Yeni rozet' + (list.length > 1 ? 'ler' : '') + ' kazandın!' : 'Rozetlerin') + '</h2>' +
+        '<p>' + (fresh ? 'Çalıştıkça yeni rozetler açılır.' : Odul.BADGES.filter((b) => got[b.id]).length + ' / ' + Odul.BADGES.length + ' rozet · Unvanın: ' + rk.name) + '</p></div>' + closeBtn + '</div>' +
+        '<div class="rozetler">' + list.map((b) => rozetHtml(b, !!got[b.id])).join('') + '</div>' +
+        (fresh ? '<button type="button" class="btn btn-sun" data-act="badges">Bütün rozetlerim</button>' :
+          '<p class="note">Unvanlar: ' + Odul.RANKS.map((x, i) => (i === rk.i ? '<b>' + x.name + '</b>' : x.name) + ' (' + x.min + ')').join(' · ') + '</p>');
+      wide = true;
     } else if (sheet.kind === 'quit') {
       body = '<div class="sheet-head"><div><h2>Çıkmak istiyor musun?</h2><p>' +
         (view === 'span' ? 'Oyundan çıkarsan bu oyun biter. Ulaştığın rekor kaydedildi.' : ses.mode === 'exam' ? 'Çıkarsan bu deneme yarım kalır ve sonucu verilmez. ' + (examAnswered() ? 'Şimdiye kadar cevapladığın ' + examAnswered() + ' soru konu istatistiklerine yazılır.' : 'Henüz cevapladığın soru yok.') : 'Şimdiye kadar çözdüğün sorular kaydedildi. Yıldız kazanmak için alıştırmayı bitirmelisin.') +
@@ -897,7 +962,8 @@
 
   /* ---------- olaylar ---------- */
   const actions = {
-    home() { abandonExam(); stopTimers(); ses = null; span = null; sheet = null; view = 'home'; render(); window.scrollTo(0, 0); },
+    home() { abandonExam(); stopTimers(); ses = null; span = null; sheet = null; view = 'home'; homeBadges(); render(); window.scrollTo(0, 0); },
+    badges() { sheet = { kind: 'badges' }; render(); },
     'span-pick'() { sheet = { kind: 'span' }; render(); },
     'span-go'(el) { spanStart(el.dataset.mode); },
     'span-len'(el) {
@@ -1064,6 +1130,14 @@
     authMode = 'in'; authErr = ''; authInfo = ''; authBad = ''; authName = ''; authShown = ''; authLogin = '';
   }
   /* Ad değiştirilirken pencere kapanmaz: ilerlemenin kopyası alındıktan sonra oynanırsa yeni hesaba geçmezdi. */
+  /* Ana sayfaya dönerken (denemeden, sayı hafızasından ya da girişten sonra) yeni rozet varsa pencerede gösterilir. */
+  function homeBadges() {
+    const ids = Store.award();
+    if (!ids.length) return;
+    Store.save();
+    sheet = { kind: 'badges-new', ids: ids };
+    beep(SND.win);
+  }
   function locked() { return loggingOut || !!(sheet && sheet.kind === 'rename' && sheet.busy); }
   let loggingOut = false;
   /* Yeni ad aynı giriş adına çıkıyorsa (yalnızca büyük/küçük harf değişti) şifre gerekmez. */
@@ -1118,6 +1192,7 @@
     takeLoginTry();
     user = d.user; clearAuthForm();
     view = 'home'; sheet = null;
+    homeBadges();   // eski kayıtta hak edilmiş rozetler de ilk açılışta verilir
     render(); window.scrollTo(0, 0);
   });
   /* başka bir cihazdan gelen ilerleme birleşti: soru ya da oyun sürmüyorsa ekranı yenile */

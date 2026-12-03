@@ -12,7 +12,7 @@
 
   const spanBlank = () => ({ plays: 0, best: { 1: { both: 0, fwd: 0, bwd: 0 }, 2: { both: 0, fwd: 0, bwd: 0 }, 3: { both: 0, fwd: 0, bwd: 0 } } });
   function blank() {
-    return { v: 3, settings: { sound: true, len: 10, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { sound: true, len: 10, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -114,6 +114,7 @@
         out.sts = Number(out.sts) || 0;
         out.shash = typeof out.shash === 'string' ? out.shash : '';
         out.epoch = Number(out.epoch) || 0;
+        out.badges = out.badges && typeof out.badges === 'object' && !Array.isArray(out.badges) ? out.badges : {};
         return out;
       }
     } catch (e) { /* bozuk kayıt */ }
@@ -168,6 +169,12 @@
     Object.keys(out.span.best).forEach((l) => Object.keys(out.span.best[l]).forEach((m) => {
       out.span.best[l][m] = Math.max(out.span.best[l][m] || 0, (older.span.best[l] || {})[m] || 0);
     }));
+    // rozetler: iki cihazda kazanılanların birleşimi, kazanma günü erken olan
+    out.badges = Object.assign({}, out.badges || {});
+    Object.keys(older.badges || {}).forEach((k) => {
+      const o = older.badges[k], n = out.badges[k];
+      out.badges[k] = n && String(n) < String(o) ? n : o;
+    });
     out.ts = Math.max(a.ts || 0, b.ts || 0);
     return out;
   }
@@ -286,9 +293,11 @@
       d.n++;
       if (ok) d.ok++;
     },
+    /* En iyi yıldız saklanır; yeni kazanılan yıldız sayısını döndürür (rekor kırılmadıysa 0). */
     setStars(id, level, stars) {
-      const c = this.cat(id);
-      if (stars > c.stars[level - 1]) c.stars[level - 1] = stars;
+      const c = this.cat(id), old = c.stars[level - 1] || 0;
+      if (stars > old) { c.stars[level - 1] = stars; return stars - old; }
+      return 0;
     },
     /* Konudaki seviye tahmini (Bilsem.Seviye.estimate); hiç çözülmemiş konuda null. */
     level(id) {
@@ -311,11 +320,15 @@
       Object.keys(this.data.days).forEach((k) => { n += this.data.days[k].stars || 0; });
       return n;
     },
+    /* Günün görevi: o günün en iyi yıldızı toplama eklenir; yeni kazanılan yıldız sayısını döndürür. */
     finishDaily(stars) {
-      const d = this.day();
+      const d = this.day(), old = d.stars || 0;
       d.daily = true;
-      d.stars = Math.max(d.stars || 0, stars);
+      d.stars = Math.max(old, stars);
+      return d.stars - old;
     },
+    /* Yeni kazanılan rozetleri kayda yazar ve kimliklerini döndürür (Bilsem.Odul). */
+    award() { return Bilsem.Odul ? Bilsem.Odul.award(this.data, dayKey()) : []; },
     streak() { return streak(this.data.days, dayKey()); },
     dailyDone() { const d = this.data.days[dayKey()]; return !!(d && d.daily); },
     addExam(sum) {
