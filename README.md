@@ -83,9 +83,9 @@ uzunluğu bu yüzden seçilebilir bırakıldı.
 
 | Alan | Türler |
 |---|---|
-| Şekil Bulmacaları | Şekil Örüntüsü, Şekil Tablosu, Şekil Benzetmesi, Farklı Olan, Desen Tamamlama, Şeffaf Kâğıt, Üst Üste Çizgiler, Simetri |
+| Şekil | Şekil Örüntüsü, Şekil Tablosu, Şekil Benzetmesi, Farklı Olan, Desen Tamamlama, Şeffaf Kâğıt, Üst Üste Çizgiler, Simetri |
 | Yön | Döndürme, Ayna Görüntüsü, Küp Sayma, Küpün Yüzünü Bul, Küp Görünümü, Küp Açılımı, Katlama |
-| Sayı Bulmacaları | Sayı Örüntüsü, Meyveli İşlem, Şifre Çözme, Sayı Makinesi, Eşitlik |
+| Sayı | Sayı Örüntüsü, Meyveli İşlem, Şifre Çözme, Sayı Makinesi, Eşitlik |
 | Dikkat ve Hafıza | Aynısını Bul, Şekil Sayma, Görsel Hafıza, Gölge Bulma |
 | Mantık Yürütme | Ok Yolu, Terazi, Mini Sudoku, Şekil Şifresi |
 
