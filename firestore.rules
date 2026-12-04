@@ -1,9 +1,16 @@
 rules_version = '2';
 
-// Her kullanıcı yalnızca kendi kaydını okuyabilir ve yazabilir.
+// Her kullanıcı yalnızca kendi ilerleme kaydını okuyabilir ve yazabilir.
+// Veli sayfası (yonetici.html) için "profiles" kayıtlarını yalnızca admins koleksiyonunda kimliği olan hesap okuyabilir.
 // Firebase konsolunda: Firestore → Kurallar bölümüne bu içeriği yapıştırıp "Yayınla" de.
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Veli hesabı: admins/{hesap kimliği} kaydı yalnızca konsoldan elle açılır; uygulama bu koleksiyona yazamaz.
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
     match /users/{uid} {
       // Okuma: yalnızca hesabın kendisi. (Okumada request.resource boştur; veri kontrolü yazmada yapılır.)
       allow read: if request.auth != null && request.auth.uid == uid;
@@ -13,6 +20,18 @@ service cloud.firestore {
         && request.resource.data.data is string
         && request.resource.data.data.size() < 900000;
     }
+
+    match /profiles/{uid} {
+      // Okuma (liste dahil): yalnızca veli hesabı. Çocuklar başkalarının adını bile göremez.
+      allow read: if isAdmin();
+      // Yazma: her hesap yalnızca kendi kaydını, yalnızca ad / giriş türü / son giriş / gizli işareti ile yazar.
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'provider', 'lastLogin', 'gone'])
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 40))
+        && (!('provider' in request.resource.data) || (request.resource.data.provider is string && request.resource.data.provider.size() <= 30))
+        && (!('gone' in request.resource.data) || request.resource.data.gone == true);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
