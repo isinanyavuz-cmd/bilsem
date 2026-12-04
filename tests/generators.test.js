@@ -330,7 +330,7 @@ test('döndürme: sağa ya da sola sayılı çeyrek turların sonucu bağımsız
 
 test('şekil şifresi: örnek tek yöne uyar, cevap kuralla üretilir', () => {
   forEach('cipher', (q, lv) => {
-    const m = q.meta, rev = lv >= 3;
+    const m = q.meta, rev = lv >= 4;
     assert.strictEqual(m.rev, rev);
     const enc = (seq) => { const o = seq.map((k) => m.f[k]); return rev ? o.reverse() : o; };
     assert.deepStrictEqual(enc(m.ex), m.exCode);
@@ -339,6 +339,26 @@ test('şekil şifresi: örnek tek yöne uyar, cevap kuralla üretilir', () => {
     assert.ok(m.target.every((k) => m.ex.includes(k)), 'hedefteki her şekil örnekte görülmüş olmalı');
     assert.ok(!/[A-ZÇĞİÖŞÜ]{2}/.test(q.stem.replace(/<[^>]*>/g, '')), 'soruda harf olmamalı');
   });
+});
+
+test('şekil şifresi: örnekten çıkarılan kuralla cevap şıklarda tek ve eşleme tutarlı', () => {
+  const sig = (o) => o.html.replace(/\s+/g, '');
+  const run = (lv, seed) => {
+    const q = gen('cipher', lv, seed), m = q.meta, w = 'kademe ' + lv + ' tohum ' + seed;
+    assert.strictEqual(new Set(m.all.map((a) => a.shape + a.color)).size, m.all.length, w);
+    const coded = m.rev ? m.exCode.slice().reverse() : m.exCode, map = {}, back = {};
+    m.ex.forEach((k, i) => { assert.ok(map[k] == null || map[k] === coded[i], w + ' tutarsız eşleme'); map[k] = coded[i]; back[coded[i]] = k; });
+    // görünen şekil olarak da tutarlı: aynı şekil hep aynı karşılığa, farklı şekiller farklı karşılığa
+    const vis = (k) => m.all[k].shape + m.all[k].color, seen = {}, seenBack = {};
+    m.ex.forEach((k, i) => { const a = vis(k), b = vis(coded[i]); assert.ok(seen[a] == null || seen[a] === b, w); seen[a] = b; assert.ok(seenBack[b] == null || seenBack[b] === a, w); seenBack[b] = a; });
+    const out = m.target.map((k) => map[k]);
+    assert.deepStrictEqual(m.rev ? out.reverse() : out, m.answer, w);
+    assert.strictEqual(q.options.filter((o) => o.key === q.options[q.answer].key).length, 1, w);
+    assert.strictEqual(new Set(q.options.map(sig)).size, q.options.length, w + ' aynı görünen şık');
+    if (m.rev) assert.ok(/sıra da değişmiş/.test(q.prompt), w);
+    else assert.ok(!/tersten/.test(q.prompt), w);
+  };
+  for (const lv of [1, 2, 3, 4]) for (let seed = 1; seed <= 1500; seed++) run(lv, seed);
 });
 
 test('sayısal türlerde sayılar küçük kalır (kâğıt kalem gerekmez)', () => {

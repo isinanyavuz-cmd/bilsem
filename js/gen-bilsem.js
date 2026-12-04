@@ -7,7 +7,7 @@
 
   /* ---------- Şekil Şifresi ----------
      Okuma gerektirmez: örnekte her şeklin yerine hangi şeklin yazıldığına bakılır, aynı şifre yeni diziye uygulanır.
-     Düzey 3-4'te şifreli satır ayrıca tersten yazılır. Örnekte tekrar eden bir şekil bulunur; böylece "tersten mi
+     Düzey 3'te şifre aynı şekiller arasında karışır; gizli ters yazma yalnızca (uygulamada kullanılmayan) düzey 4'te vardır, çünkü çocuğa tutarsız görünüyordu. Örnekte tekrar eden bir şekil bulunur; böylece "tersten mi
      yazılıyor" sorusunun tek cevabı olur (kural çıkarımı denetlenir). */
   const SHAPE_POOL = ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'hexagon', 'diamond'];
   /* örnek (ex) ile şifreli satır (coded) için hangi yönün (ters ya da düz) bir eşleme olarak tutarlı olduğu */
@@ -22,7 +22,7 @@
   }
 
   B.GEN.cipher = function (rng, level) {
-    const m = [0, 3, 4, 4, 5][level], rev = level >= 3, within = level === 4;   // within: şifre aynı şekiller arasında dönüşür
+    const m = [0, 3, 4, 5, 5][level], rev = level >= 4, within = level >= 3;   // within: şifre aynı şekiller arasında dönüşür
     const exLen = m + 1, tLen = m;
     // tüm şekiller: 0..m-1 giriş, (within ise aynıları) yoksa m..2m-1 çıkış
     const nSym = within ? m : 2 * m, shapes = rng.sample(SHAPE_POOL, nSym), colors = S.COLOR_IDS;
@@ -46,7 +46,7 @@
     const coded0 = ex.map((k) => f[k]), exCode = rev ? coded0.slice().reverse() : coded0;
     const enc = (seq, r) => { const o = seq.map((k) => f[k]); return r ? o.reverse() : o; };
     const answer = enc(target, rev);
-    const cs = level === 4 ? 40 : 46, g = 6, ink = (i) => all[i];
+    const cs = level >= 3 ? 40 : 46, g = 6, ink = (i) => all[i];
     const row = (seq, y, coded) => seq.map((k, i) => S.tile(8 + i * (cs + g), y, cs, coded ? { tone: 'purple' } : {}) + S.figAt(ink(k), 8 + i * (cs + g) + 4, y + 4, cs - 8)).join('');
     const W = Math.max(exLen, tLen) * (cs + g) + 16 - g;
     const pad = (n) => (W - (n * (cs + g) - g + 16)) / 2;       // satırı ortala
@@ -57,7 +57,7 @@
       S.label(W / 2, y2 + cs + 22, 'aynı şifre', 14) + place(tLen, row(target, y2 + cs + 32)) + arrow(y2 + cs + 32 + cs + 4) +
       place(tLen, target.map((_, i) => S.qtile(8 + i * (cs + g), y2 + 2 * cs + 32 + 28, cs)).join(''));
     const q = { stem: S.svg(W, y2 + 2 * cs + 32 + 28 + cs + 8, inner, { maxW: Math.min(W * 1.2, 360) }) };
-    q.prompt = 'Şifrede üstteki şekiller alttaki şekillere dönüşüyor. Aynı şifreyle alttaki şekiller nasıl yazılır?';
+    q.prompt = 'Şifrede üstteki şekiller alttaki şekillere dönüşüyor.' + (rev ? ' Dikkat: şifreli satırda sıra da değişmiş olabilir.' : '') + ' Aynı şifreyle alttaki şekiller nasıl yazılır?';
     q.speech = 'Şifreyi bul. Üstteki şekiller alttaki şekillere dönüşüyor. Aynı şifreyle, alttaki şekiller nasıl yazılır?';
     q.meta = { rev: rev, f: f, ex: ex, exCode: exCode, target: target, answer: answer, all: all };
     const pairs = [], seen = new Set();
