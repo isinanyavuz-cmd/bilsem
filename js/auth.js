@@ -304,6 +304,7 @@ async function renameLogin(old, n, shown, pw) {
       oldGone = true;
     } catch (err) {
       uid = old.uid;
+      try { await setDoc(doc(db, 'profiles', old.uid), { gone: false }, { merge: true }); } catch (e2) { /* sonraki girişte düzelir */ }
       throw fail(err, true);
     }
     const ready = new Promise((done) => { waitUser = { uid: made.uid, done: done }; });
@@ -330,10 +331,11 @@ async function renameLogin(old, n, shown, pw) {
 let lastProfile = '';
 function saveProfile(u, label, provider) {
   if (!db || renaming) return;
+  if (!u.displayName && u.email && label === u.email) label = 'Adsız';   // e-posta adresi veli sayfasına yazılmaz
   const key = u.uid + '|' + label + '|' + provider;
   if (key === lastProfile) return;
   lastProfile = key;
-  setDoc(doc(db, 'profiles', u.uid), { name: String(label).slice(0, 40), provider: provider, lastLogin: serverTimestamp() }, { merge: true })
+  setDoc(doc(db, 'profiles', u.uid), { name: String(label).slice(0, 40), provider: provider, lastLogin: serverTimestamp(), gone: false }, { merge: true })
     .catch(() => { lastProfile = ''; });
 }
 
@@ -355,6 +357,7 @@ if (auth) {
   onAuthStateChanged(auth, async (u) => {
     if (!u) {
       uid = null;
+      lastProfile = '';
       if (renaming) return;          // ad değiştirilirken eski hesap silindi; yeni hesapla hemen giriş yapılıyor
       emit({ configured: true, user: null });
       return;

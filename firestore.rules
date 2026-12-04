@@ -29,7 +29,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'provider', 'lastLogin', 'gone'])
         && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 40))
         && (!('provider' in request.resource.data) || (request.resource.data.provider is string && request.resource.data.provider.size() <= 30))
-        && (!('gone' in request.resource.data) || request.resource.data.gone == true);
+        && (!('gone' in request.resource.data) || request.resource.data.gone is bool);
     }
 
     match /{document=**} {
