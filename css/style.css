@@ -913,3 +913,63 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
   .burst, .konfeti { display: none; }
   .chip.bump, .combo, .kazanc, .rozet.on .rozet-art { animation: none; }
 }
+
+/* sonuç ekranı: tek ekrana sığar (geniş ekranda iki sütun, dar ekranda sıkı tek sütun) */
+.result { gap: 12px; padding-block: 12px 20px; }
+.res-main, .res-side { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.res-side { gap: 10px; }
+.result-art .enes { height: clamp(96px, 17vh, 220px); }
+.result-art .kupa { height: clamp(64px, 11vh, 120px); width: auto; }
+.result h1 { font-size: clamp(26px, 5vw, 38px); }
+.big-stars svg { width: clamp(44px, 8vh, 68px); height: clamp(44px, 8vh, 68px); }
+.score { font-size: clamp(38px, 7vh, 56px); }
+.score small { font-size: clamp(20px, 3vh, 26px); }
+.result-sub { font-size: 16px; }
+.kazanc { min-height: 38px; padding: 4px 14px; font-size: 17px; }
+.res-side .card { padding: 12px 14px; }
+.res-side .card h2 { font-size: 18px; margin-bottom: 6px; }
+.rozet-yeni .rozetler { gap: 8px; }
+.rozet-yeni .rozet {
+  flex: 1 1 150px; max-width: 220px; grid-template-columns: auto 1fr; justify-items: start; text-align: left;
+  column-gap: 10px; align-items: center; padding: 8px 12px;
+}
+.rozet-yeni .rozet .rozet-art { grid-row: 1 / 3; width: 48px; height: 48px; }
+.rozet-yeni .rozet small { font-size: 12px; }
+.review-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 8px; }
+.review-head h2 { margin: 0 !important; }
+.review-head .qchip-key { margin: 0; }
+.card-review .qchips .qchip { width: 42px; height: 42px; }
+.result-actions { gap: 8px; }
+.result-actions .btn { flex: 1 1 120px; }
+@media (min-width: 880px) {
+  .result-2col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); max-width: 1080px; align-items: center; column-gap: 40px; min-height: calc(100vh - 40px); }
+  .result-art .enes { height: clamp(150px, 34vh, 300px); }
+  .result-art .kupa { height: clamp(80px, 16vh, 150px); }
+  .big-stars svg { width: clamp(56px, 10vh, 84px); height: clamp(56px, 10vh, 84px); }
+  .score { font-size: clamp(44px, 8vh, 64px); }
+  .result-actions .btn { max-width: none; }
+  .res-side { gap: 14px; }
+  .res-side .card { padding: 16px 18px; }
+  .res-side .card h2 { font-size: 22px; }
+  .kazanc { min-height: 46px; font-size: 21px; }
+  .rozet-yeni .rozet { padding: 12px 16px; }
+  .rozet-yeni .rozet .rozet-art { width: 64px; height: 64px; }
+  .rozet-yeni .rozet b { font-size: 18px; }
+  .rozet-yeni .rozet small { font-size: 14px; }
+  .review-head .qchip-key { font-size: 15px; }
+  .card-review .qchips .qchip { width: 48px; height: 48px; font-size: 18px; }
+  .result-actions .btn { min-height: 58px; font-size: 19px; }
+}
+@media (max-width: 879px) {
+  .res-main { gap: 4px; }
+  .result { gap: 8px; padding-block: 6px 12px; }
+  .big-stars svg { width: clamp(40px, 6.5vh, 68px); height: clamp(40px, 6.5vh, 68px); }
+  .score { font-size: clamp(34px, 5.8vh, 56px); }
+  .result-sub { font-size: 15px; }
+  .res-side { gap: 8px; }
+  .res-side .card { padding: 10px 12px; }
+  .rozet-yeni .rozet .rozet-art { width: 40px; height: 40px; }
+  .rozet-yeni .rozet { padding: 6px 10px; }
+  .result-actions .btn { min-height: 48px; }
+  .result-actions .btn:first-child:nth-last-child(3) { flex-basis: 100%; max-width: none; }
+}
