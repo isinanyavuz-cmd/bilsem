@@ -297,11 +297,14 @@ async function renameLogin(old, n, shown, pw) {
 
     // Eski hesap siliniyor: bu andan sonra eski hesaba eşitleme yapılmasın.
     clearTimeout(timer); timer = null; dirty = false; uid = null;
+    // Eski hesabın veli sayfasındaki kaydı gizlenir (silinemez; yeni hesap girişte kendi kaydını açar).
+    try { await setDoc(doc(db, 'profiles', old.uid), { gone: true }, { merge: true }); } catch (err) { /* önemli değil */ }
     try {
       await deleteUser(old);
       oldGone = true;
     } catch (err) {
       uid = old.uid;
+      try { await setDoc(doc(db, 'profiles', old.uid), { gone: false }, { merge: true }); } catch (e2) { /* sonraki girişte düzelir */ }
       throw fail(err, true);
     }
     const ready = new Promise((done) => { waitUser = { uid: made.uid, done: done }; });
@@ -322,12 +325,27 @@ async function renameLogin(old, n, shown, pw) {
   }
 }
 
+/* Veli sayfası (yonetici.html) için herkese kapalı bir "profiles" kaydı: yalnızca ad, giriş türü ve son giriş zamanı.
+ * E-posta ve ilerleme yazılmaz. Kurallar (firestore.rules) okumayı yalnızca admins koleksiyonundaki hesaplara açar.
+ * Başarısız olursa sessizce geçilir; giriş bundan etkilenmez. */
+let lastProfile = '';
+function saveProfile(u, label, provider) {
+  if (!db || renaming) return;
+  if (!u.displayName && u.email && label === u.email) label = 'Adsız';   // e-posta adresi veli sayfasına yazılmaz
+  const key = u.uid + '|' + label + '|' + provider;
+  if (key === lastProfile) return;
+  lastProfile = key;
+  setDoc(doc(db, 'profiles', u.uid), { name: String(label).slice(0, 40), provider: provider, lastLogin: serverTimestamp(), gone: false }, { merge: true })
+    .catch(() => { lastProfile = ''; });
+}
+
 let lastCloud = null, lastOffline = false;
 function emitUser(u) {
   if (!u || u.uid !== uid) return;
   const login = L.nameOf(u.email, cfg);           // kullanıcı adı hesabıysa adı
   const label = u.displayName || (login ? L.shownName(login) : u.email) || 'Hesap';
   const provider = login ? 'username' : (u.providerData && u.providerData[0] && u.providerData[0].providerId) || 'password';
+  saveProfile(u, label, provider);
   emit({ configured: true, user: { uid: u.uid, name: label, email: login ? '' : u.email || '', login: login || '', provider: provider }, cloud: lastCloud, offline: lastOffline });
   if (waitUser && waitUser.uid === u.uid) { waitUser.done(); waitUser = null; }
 }
@@ -339,6 +357,7 @@ if (auth) {
   onAuthStateChanged(auth, async (u) => {
     if (!u) {
       uid = null;
+      lastProfile = '';
       if (renaming) return;          // ad değiştirilirken eski hesap silindi; yeni hesapla hemen giriş yapılıyor
       emit({ configured: true, user: null });
       return;

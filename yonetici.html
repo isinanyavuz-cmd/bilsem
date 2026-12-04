@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light dark">
+  <title>Veli sayfası · Giriş yapanlar</title>
+  <style>
+    :root { --bg:#f5e7d3; --card:#fffaf2; --ink:#3a2f45; --mute:#7b6d84; --line:#e6d5bd; --acc:#6c4fd1; --ok:#2e8b57; --bad:#c0392b; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#251f30; --card:#322a40; --ink:#f3ecfa; --mute:#b3a7c2; --line:#463c58; --acc:#a58cff; --ok:#6fd49b; --bad:#ff8c7e; } }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width:720px; margin:0 auto; padding:24px 16px 48px; }
+    h1 { font-size:1.4rem; margin:0 0 4px; }
+    .sub { color:var(--mute); margin:0 0 20px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:16px; }
+    .tools { display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+    .tools input { flex:1 1 180px; min-width:0; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); font:inherit; }
+    .count { font-weight:700; }
+    button, a.btn { font:inherit; padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); cursor:pointer; text-decoration:none; display:inline-block; }
+    table { width:100%; border-collapse:collapse; }
+    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); }
+    th { color:var(--mute); font-size:.85rem; font-weight:600; }
+    tr:last-child td { border-bottom:0; }
+    td.n { font-weight:700; word-break:break-word; }
+    .muted { color:var(--mute); }
+    code { background:var(--bg); padding:2px 6px; border-radius:6px; word-break:break-all; }
+    ol { padding-left:20px; margin:8px 0; }
+    .err { color:var(--bad); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Giriş yapanlar</h1>
+    <p class="sub">Yalnızca veli hesabı görebilir. E-posta ve şifre burada gösterilmez.</p>
+    <div id="out" class="card">Yükleniyor…</div>
+  </main>
+  <script src="js/firebase-config.js"></script>
+  <script type="module" src="js/yonetici.js"></script>
+</body>
+</html>
