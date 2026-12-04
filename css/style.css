@@ -942,7 +942,7 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .result-actions { gap: 8px; }
 .result-actions .btn { flex: 1 1 120px; }
 @media (min-width: 880px) {
-  .result { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); max-width: 1080px; align-items: center; column-gap: 40px; min-height: calc(100vh - 40px); }
+  .result-2col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); max-width: 1080px; align-items: center; column-gap: 40px; min-height: calc(100vh - 40px); }
   .result-art .enes { height: clamp(150px, 34vh, 300px); }
   .result-art .kupa { height: clamp(80px, 16vh, 150px); }
   .big-stars svg { width: clamp(56px, 10vh, 84px); height: clamp(56px, 10vh, 84px); }
