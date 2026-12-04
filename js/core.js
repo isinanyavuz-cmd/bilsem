@@ -26,9 +26,9 @@
   Bilsem.RNG = RNG;
 
   Bilsem.AREAS = [
-    { id: 'gorsel', name: 'Şekil Bulmacaları', formal: 'Görsel akıl yürütme' },
+    { id: 'gorsel', name: 'Şekil', formal: 'Görsel akıl yürütme' },
     { id: 'uzamsal', name: 'Yön', formal: 'Uzamsal düşünme' },
-    { id: 'sayisal', name: 'Sayı Bulmacaları', formal: 'Sayısal akıl yürütme' },
+    { id: 'sayisal', name: 'Sayı', formal: 'Sayısal akıl yürütme' },
     { id: 'dikkat', name: 'Dikkat ve Hafıza', formal: 'Dikkat ve görsel hafıza' },
     { id: 'sozel', name: 'Mantık Yürütme', formal: 'Mantıksal çıkarım' },
   ];
