@@ -1,6 +1,7 @@
 rules_version = '2';
 
 // Her kullanıcı yalnızca kendi ilerleme kaydını okuyabilir ve yazabilir.
+// Soru denetim kararlarını (denetim.html, "denetim" koleksiyonu) da yalnızca veli hesabı okur ve yazar.
 // Veli sayfası (yonetici.html) için "profiles" kayıtlarını yalnızca admins koleksiyonunda kimliği olan hesap okuyabilir.
 // Firebase konsolunda: Firestore → Kurallar bölümüne bu içeriği yapıştırıp "Yayınla" de.
 service cloud.firestore {
@@ -30,6 +31,16 @@ service cloud.firestore {
         && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 40))
         && (!('provider' in request.resource.data) || (request.resource.data.provider is string && request.resource.data.provider.size() <= 30))
         && (!('gone' in request.resource.data) || request.resource.data.gone is bool);
+    }
+
+    match /denetim/{id} {
+      // Soru denetim paneli (denetim.html): kararları yalnızca veli hesabı okur ve yazar.
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['tur', 'kademe', 'no', 'tohum', 'iz', 'soru', 'karar', 'not', 'at'])
+        && request.resource.data.karar in ['', 'uygun', 'kaldir', 'duzelt']
+        && request.resource.data.not is string && request.resource.data.not.size() <= 2000
+        && request.resource.data.soru is string && request.resource.data.soru.size() <= 300;
     }
 
     match /{document=**} {
