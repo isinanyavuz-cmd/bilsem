@@ -89,7 +89,7 @@ function yoneticiKapisi({ kutu, baslik, acilinca, kapaninca }) {
       '<h1>' + esc(ac ? 'Yönetici hesabını aç' : (baslik || 'Yönetici girişi')) + '</h1>' +
       '<p class="yg-sub">' + (ac
         ? 'Bu yalnızca bir kez yapılır. Kullanıcı adı sabittir; en az ' + L.ADMIN_MIN_PW + ' karakterli bir şifre seç ve bir yere not et.'
-        : 'Soru denetimi ve veli sayfası aynı hesapla açılır.') + '</p>' +
+        : 'Bütün yönetici sayfaları bu hesapla açılır.') + '</p>' +
       '<label>Kullanıcı adı<input name="u" autocomplete="username" autocapitalize="none" spellcheck="false" value="' + L.ADMIN + '"' + (ac ? ' readonly' : '') + '></label>' +
       '<label>Şifre<input name="p" type="password" autocomplete="' + (ac ? 'new-password' : 'current-password') + '"></label>' +
       (ac ? '<label>Şifre (tekrar)<input name="p2" type="password" autocomplete="new-password"></label>' : '') +

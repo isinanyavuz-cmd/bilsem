@@ -57,6 +57,10 @@ function show(list) {
 }
 
 const sayfa = document.getElementById('sayfa');
+/* Merkez: öbür yönetici sayfalarının kartları (liste js/kullanici.js PAGES) ve uygulamaya dönüş */
+document.getElementById('sayfalar').innerHTML = window.BilsemLogin.PAGES.filter((p) => !/yonetici\.html$/.test(p.href))
+  .concat([{ href: 'index.html', name: 'Uygulama', desc: 'Çocuğun gördüğü ana sayfaya dön' }])
+  .map((p) => '<a href="' + p.href + '"><b>' + esc(p.name) + '</b><span>' + esc(p.desc) + '</span></a>').join('');
 let kapi = null, user = null;
 async function run(u) {
   user = u;
@@ -80,7 +84,7 @@ if (!cfg) {
 } else {
   kapi = window.YoneticiKapisi({
     kutu: document.getElementById('giris'),
-    baslik: 'Veli sayfası',
+    baslik: 'Yönetici girişi',
     acilinca: run,
     kapaninca: () => { user = null; sayfa.hidden = true; },
   });

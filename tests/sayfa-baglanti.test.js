@@ -12,12 +12,20 @@ test('yönetici sayfaları listesindeki her dosya depoda var', () => {
   L.PAGES.forEach((p) => assert.ok(fs.existsSync(path.join(root, p.href)), p.href + ' yok'));
 });
 
-test('veli paneli yönetici sayfalarını listeler, çocuğun ana ekranı listelemez', () => {
+test('çocuğun uygulamasında (ana ekran, veli paneli) yönetici sayfalarına bağlantı yok', () => {
   const app = oku('js/app.js');
-  assert.match(app, /Yönetici sayfaları/);
-  const home = app.slice(app.indexOf('function homeView'), app.indexOf('function parentView'));
-  L.PAGES.forEach((p) => assert.ok(home.indexOf(p.href) < 0, 'ana ekranda ' + p.href + ' bağlantısı olmamalı'));
-  assert.ok(home.indexOf('PAGES') < 0);
+  L.PAGES.forEach((p) => assert.ok(app.indexOf(p.href) < 0, 'uygulamada ' + p.href + ' bağlantısı olmamalı'));
+  assert.ok(app.indexOf('PAGES') < 0);
+});
+
+test('giriş ekranında yönetici adıyla giriş yönetici sayfasını açar, uygulamanın oturumunu açmaz', () => {
+  const a = oku('js/auth.js');
+  const i = a.indexOf('u.name === L.ADMIN');
+  assert.ok(i > 0);
+  const blok = a.slice(i, a.indexOf('\n    }', i));
+  assert.match(blok, /initializeApp\(cfg, 'yonetici'\)/);
+  assert.match(blok, /location\.assign\('yonetici\.html'\)/);
+  assert.equal(L.PAGES[0].href, 'yonetici.html');
 });
 
 test('yönetici sayfalarında uygulamaya dönüş ve öbür sayfalar var', () => {

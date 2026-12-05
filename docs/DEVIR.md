@@ -110,10 +110,13 @@ Node içinde soru üretmek: `const B = require('./tests/load.js'); B.generate('m
 
 ### Sayfalar arası geçiş
 
-- Çocuğun ana ekranında yönetici sayfalarına bağlantı yoktur. Yol: ana ekran → **Veli paneli** (veli şifresi) →
-  en alttaki **Yönetici sayfaları** kartı (Soru denetimi, Giriş yapanlar, Görsel galeri). Grafik analizi de veli panelinin içindedir.
-- Giriş ekranının altında küçük bir **Yönetici girişi** bağlantısı vardır (uygulamaya girmeden `yonetici.html`'e gider).
-- Yönetici sayfalarının üst çubuğunda "Uygulamaya dön" ve öbür sayfalar bulunur.
+- Çocuğun uygulamasında (ana ekran, veli paneli) yönetici sayfalarına bağlantı yoktur.
+- Yol: uygulamanın **giriş ekranına** yönetici kullanıcı adı ve şifresi yazılır → uygulama yerine **yönetici sayfası**
+  (`yonetici.html`) açılır. Giriş, yönetici sayfalarının ayrı Firebase örneğinde yapılır (`js/auth.js` → `signIn`);
+  çocuğun oturumu etkilenmez. Çocuk girişliyken adres çubuğuna `.../yonetici.html` yazmak da olur.
+- Yönetici sayfası merkezdir: Soru denetimi, Görsel galeri ve Uygulama kartları + giriş yapanlar listesi.
+  Bütün yönetici sayfalarının üst çubuğunda "Uygulamaya dön" ve öbür sayfalar bulunur.
+- Grafik analizi veli panelinin içindedir (veli şifresi; çocuğun kendi verisi).
 - Sayfa listesi tek yerde: `js/kullanici.js` içindeki `PAGES`. Yeni sayfa eklenince oraya (ve `tools/galeri.html` üstündeki çubuğa) yaz;
   `tests/sayfa-baglanti.test.js` denetler.
 
