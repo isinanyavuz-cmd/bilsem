@@ -317,15 +317,20 @@
     const sec = Math.round((Date.now() - ses.startedAt) / 1000);
     const rank0 = Odul.rankFor(Store.totalStars()).i;
     let gained = 0, badges = [];
-    const nx = ses.mode === 'practice' ? B.nextCat(ses.cat) : null, wasOpen = nx ? catOpen(nx.id) : true;
-    if (ses.mode === 'practice') gained = Store.setStars(ses.cat, ses.level, stars);
+    /* Bölümün adımları (Kolay, Orta, Zor): adım geçilince sıradaki adım, üçü de geçilince sıradaki bölüm açılır. */
+    const prac = ses.mode === 'practice', cats = Store.data.cats;
+    const nx = prac ? B.nextCat(ses.cat) : null, wasOpen = nx ? catOpen(nx.id) : true;
+    const wasPassed = prac && B.catPassed(cats, ses.cat), upLv = prac && ses.level < B.TOP ? ses.level + 1 : 0, upWasOpen = upLv ? B.stepOpen(cats, ses.cat, upLv) : true;
+    if (prac) gained = Store.setStars(ses.cat, ses.level, stars);
     const unlocked = nx && !wasOpen && catOpen(nx.id) ? nx.id : '';
+    const stepUp = upLv && !upWasOpen && B.stepOpen(cats, ses.cat, upLv) ? upLv : 0;
+    const catDone = prac && !wasPassed && B.catPassed(cats, ses.cat);
     if (ses.mode === 'daily') gained = Store.finishDaily(stars);
     if (ses.mode === 'exam') Store.addExam({ date: U.dayKey(), at: Date.now(), n: total, ok: ok, blank: blank, sec: sec });
     else badges = Store.award();   // denemenin sonucu sade kalır; denemeden gelen rozet ana sayfada açılır
     Store.save();
     const rank1 = Odul.rankFor(Store.totalStars());
-    ses.result = { ok: ok, total: total, blank: blank, stars: stars, sec: sec, gained: gained, badges: badges, unlocked: unlocked, rankUp: rank1.i > rank0 ? rank1.name : '' };
+    ses.result = { ok: ok, total: total, blank: blank, stars: stars, sec: sec, gained: gained, badges: badges, unlocked: unlocked, stepUp: stepUp, catDone: catDone, rankUp: rank1.i > rank0 ? rank1.name : '' };
     sheet = null;
     view = 'result';
     render();
@@ -353,14 +358,22 @@
   /* ---------- ana sayfa ---------- */
   const STAR_MAX = B.LEVELS.length * 3;
   const starSum = (st) => st.stars.reduce((a, b) => a + b, 0);
-  /* Aşamalı bölümler: kart bölüm numarasını taşır; kilitliyse simge soluk, üstünde kilit, yıldız yerine "Kilitli" yazar. */
+  /* Aşamalı bölümler: kart bölüm numarasını taşır; kilitliyse simge soluk, üstünde kilit, yıldız yerine "Kilitli" yazar.
+     Açık kartta üç adımın (Kolay, Orta, Zor) hangilerinin geçildiği üç noktayla görünür; alanda oynanacak ilk
+     bitmemiş bölüm "Sıradaki" diye vurgulanır. */
   const catOpen = (id) => B.catOpen(Store.data.cats, id);
+  const stepsDone = (id) => B.LEVELS.filter((lv) => B.stepDone(Store.data.cats, id, lv)).length;
+  function nextInArea(area) { return B.areaCats(area).find((c) => catOpen(c.id) && !B.catPassed(Store.data.cats, c.id)) || null; }
+  function stepDots(id) {
+    return '<span class="adimlar" role="img" aria-label="' + B.LEVELS.length + ' adımın ' + stepsDone(id) + ' tanesi geçildi">' +
+      B.LEVELS.map((lv) => '<i class="' + (B.stepDone(Store.data.cats, id, lv) ? 'on' : '') + '" title="' + B.LEVEL_NAMES[lv] + '"></i>').join('') + '</span>';
+  }
   function catCard(c, i) {
-    const total = starSum(Store.cat(c.id)), open = catOpen(c.id);
-    return '<button type="button" class="cat' + (open ? '' : ' kilitli') + '" data-act="cat" data-id="' + c.id + '"' + (open ? '' : ' aria-label="' + c.name + ', kilitli bölüm"') + '>' +
-      '<span class="bolum-no">' + (i + 1) + '. bölüm</span>' +
+    const total = starSum(Store.cat(c.id)), open = catOpen(c.id), nxt = nextInArea(c.area), sira = !!nxt && nxt.id === c.id, bitti = B.catPassed(Store.data.cats, c.id);
+    return '<button type="button" class="cat' + (open ? '' : ' kilitli') + (sira ? ' siradaki' : '') + (bitti ? ' bitti' : '') + '" data-act="cat" data-id="' + c.id + '"' + (open ? '' : ' aria-label="' + c.name + ', kilitli bölüm"') + '>' +
+      '<span class="bolum-no">' + (i + 1) + '. bölüm</span>' + (sira ? '<span class="sira-etiket">Sıradaki</span>' : '') +
       '<span class="cat-ico">' + icon(c.id) + (open ? '' : '<span class="kilit-ico">' + I.lock + '</span>') + '</span><span class="cat-name">' + c.name + '</span><span class="cat-desc">' + c.desc + '</span>' +
-      (open ? '<span class="cat-stars" title="' + STAR_MAX + ' yıldızın ' + total + ' tanesi kazanıldı">' + star(total > 0) + total + '<i>yıldız</i></span>'
+      (open ? '<span class="cat-alt">' + stepDots(c.id) + '<span class="cat-stars" title="' + STAR_MAX + ' yıldızın ' + total + ' tanesi kazanıldı">' + star(total > 0) + total + '<i>yıldız</i></span></span>'
         : '<span class="cat-stars kilit-not">Kilitli</span>') + '</button>';
   }
   const fmtSec = (v) => String(v).replace('.', ',');
@@ -618,6 +631,8 @@
   function rewardCard(r) {
     const parts = [];
     if (r.unlocked) parts.push('<span class="kazanc kazanc-bolum">' + I.unlock + 'Yeni bölüm açıldı: <b>' + B.catById(r.unlocked).name + '</b></span>');
+    else if (r.catDone) parts.push('<span class="kazanc kazanc-bolum">' + I.unlock + 'Bölümün üç adımını da geçtin!</span>');
+    else if (r.stepUp) parts.push('<span class="kazanc kazanc-bolum">' + I.unlock + 'Yeni adım açıldı: <b>' + B.LEVEL_NAMES[r.stepUp] + '</b></span>');
     if (r.gained) parts.push('<span class="kazanc">' + star(true) + '+' + r.gained + ' yeni yıldız</span>');
     if (r.rankUp) parts.push('<span class="kazanc kazanc-unvan">Yeni unvan: <b>' + r.rankUp + '</b></span>');
     const bs = (r.badges || []).map(Odul.badge).filter(Boolean);
@@ -638,8 +653,8 @@
     let sub;
     if (ses.mode === 'practice') {
       const best = Store.cat(ses.cat).stars[ses.level - 1];
-      sub = B.catById(ses.cat).name + ' · ' + B.LEVEL_NAMES[ses.level] + (r.stars ? '' : ' · Yıldız için ' + r.total + ' sorudan en az ' + passNeed(r.total) + ' tanesini doğru yapmalısın' +
-        (B.nextCat(ses.cat) && !catOpen(B.nextCat(ses.cat).id) ? '; o zaman sıradaki bölüm de açılır' : '')) +
+      sub = B.catById(ses.cat).name + ' · ' + B.LEVEL_NAMES[ses.level] + (r.stars ? '' : ' · Bu adımı geçmek için ' + r.total + ' sorudan en az ' + passNeed(r.total) + ' tanesini doğru yapmalısın') +
+        (r.stars && !r.unlocked && !r.catDone && B.nextCat(ses.cat) && !catOpen(B.nextCat(ses.cat).id) ? ' · ' + stepsLeftText(ses.cat) : '') +
         (r.stars && !r.gained && best ? ' · Bu seviyedeki en iyin ' + best + ' yıldız' + (best < 3 ? '; geçersen yeni yıldız kazanırsın' : '') : '');
     } else if (ses.mode === 'daily') {
       sub = 'Günün görevi' + (ses.fixed ? ' (' + B.LEVEL_NAMES[ses.fixed] + ')' : '') + ' tamamlandı. ' + Store.streak() + ' gündür üst üste çalışıyorsun.';
@@ -659,8 +674,9 @@
     html += '<div class="result-actions">';
     if (ses.mode === 'practice' && r.unlocked) {
       html += '<button type="button" class="btn btn-sun" data-act="cat" data-id="' + r.unlocked + '">Yeni bölüm</button><button type="button" class="btn btn-ghost" data-act="again">Tekrar oyna</button>';
-    } else if (ses.mode === 'practice' && r.stars >= 2 && ses.level < B.LEVELS.length) {
-      html += '<button type="button" class="btn btn-sun" data-act="level-up">Sonraki seviye</button><button type="button" class="btn btn-ghost" data-act="again">Tekrar oyna</button>';
+    } else if (ses.mode === 'practice' && r.stars >= 1 && B.nextStep(Store.data.cats, ses.cat)) {
+      const ns = B.nextStep(Store.data.cats, ses.cat);
+      html += '<button type="button" class="btn btn-sun" data-act="step" data-level="' + ns + '">Sıradaki adım: ' + B.LEVEL_NAMES[ns] + '</button><button type="button" class="btn btn-ghost" data-act="again">Tekrar oyna</button>';
     } else {
       html += '<button type="button" class="btn btn-sun" data-act="again">' + (exam ? 'Yeni deneme' : 'Tekrar oyna') + '</button>';
     }
@@ -777,10 +793,16 @@
   /* n soruluk turda 1 yıldız (ve sıradaki bölüm) için gereken en az doğru sayısı */
   function passNeed(n) { return starNeed(n, 1); }
   function starNeed(n, s) { for (let k = 0; k <= n; k++) if (U.starsFor(k, n) >= s) return k; return n; }
+  /* Bölümde sıradaki bölümün açılması için kalan adımlar: "Sıradaki bölüm için kalan adım: Orta, Zor" */
+  function stepsLeftText(id) {
+    const left = B.LEVELS.filter((lv) => !B.stepDone(Store.data.cats, id, lv)).map((lv) => B.LEVEL_NAMES[lv]);
+    return left.length ? 'Sıradaki bölüm için kalan adım: ' + left.join(', ') : '';
+  }
   function dilimNote(id) {
     const n = Store.data.settings.qn, nx = B.nextCat(id), a = passNeed(n), b = starNeed(n, 2);
-    return '<p class="note dilim">' + n + ' soruluk alıştırma. <b>' + a + ' doğru</b>: 1 yıldız' + (nx ? ' ve sıradaki bölüm (' + nx.name + ') açılır' : '') +
-      (b > a ? ', <b>' + b + ' doğru</b>: 2 yıldız' : '') + ', <b>hepsi doğru</b>: 3 yıldız.</p>';
+    return '<p class="note dilim">Her adım ' + n + ' soru. <b>' + a + ' doğru</b>: 1 yıldız ve adım geçilir' +
+      (b > a ? ', <b>' + b + ' doğru</b>: 2 yıldız' : '') + ', <b>hepsi doğru</b>: 3 yıldız. ' +
+      (nx ? 'Üç adımı da geçince sıradaki bölüm (<b>' + nx.name + '</b>) açılır.' : 'Bu, alanın son bölümü.') + '</p>';
   }
 
   /* ---------- pencereler ---------- */
@@ -788,16 +810,21 @@
     if (!sheet) return '';
     let body = '', wide = false;
     if (sheet.kind === 'cat') {
-      const c = B.catById(sheet.id), st = Store.cat(c.id), rec = Store.workLevel(c.id);
+      const c = B.catById(sheet.id), st = Store.cat(c.id), cats = Store.data.cats, rec = B.nextStep(cats, c.id);
       body = '<div class="sheet-head"><span class="cat-ico">' + icon(c.id) + '</span><div><h2>' + c.name + '</h2><p>' + c.desc + '</p></div>' + closeBtn + '</div>' +
         '<p class="tip"><b>İpucu:</b> ' + c.tip + '</p><div class="levels">' +
-        B.LEVELS.map((lv) => '<button type="button" class="level' + (lv === rec ? ' rec' : '') + '" data-act="start" data-id="' + c.id + '" data-level="' + lv + '"><span>' +
-          B.LEVEL_NAMES[lv] + (lv === rec ? '<small>Sana uygun seviye</small>' : '') + '</span>' + starsRow(st.stars[lv - 1]) + '</button>').join('') +
+        B.LEVELS.map((lv) => {
+          const acik = B.stepOpen(cats, c.id, lv), gecti = B.stepDone(cats, c.id, lv);
+          if (!acik) return '<button type="button" class="level adim-kilit" disabled><span><em class="adim-no">' + lv + '. adım</em>' + B.LEVEL_NAMES[lv] + '<small>Önce ' + B.LEVEL_NAMES[lv - 1] + ' adımını geç</small></span><span class="adim-kilit-ico">' + I.lock + '</span></button>';
+          return '<button type="button" class="level' + (lv === rec ? ' rec' : '') + (gecti ? ' gecti' : '') + '" data-act="start" data-id="' + c.id + '" data-level="' + lv + '"><span><em class="adim-no">' + lv + '. adım</em>' +
+            B.LEVEL_NAMES[lv] + '<small>' + (lv === rec ? 'Sıradaki adım' : 'Geçildi, tekrar oynayabilirsin') + '</small></span>' + starsRow(st.stars[lv - 1]) + '</button>';
+        }).join('') +
         '</div>' + dilimNote(c.id);
     } else if (sheet.kind === 'kilit') {
       const c = B.catById(sheet.id), p = B.prevCat(c.id), n = Store.data.settings.qn;
       body = '<div class="sheet-head"><span class="cat-ico kilitli-ico">' + icon(c.id) + '<span class="kilit-ico">' + I.lock + '</span></span><div><h2>' + c.name + '</h2><p>Bu bölüm henüz kilitli.</p></div>' + closeBtn + '</div>' +
-        '<p class="tip">Açmak için önce <b>' + p.name + '</b> bölümünde ' + n + ' sorudan en az <b>' + passNeed(n) + '</b> tanesini doğru yap. Hangi kademede oynadığın fark etmez.</p>' +
+        '<p class="tip">Açmak için önce <b>' + p.name + '</b> bölümünün üç adımını da geç: Kolay, Orta ve Zor adımlarının her birinde ' + n + ' sorudan en az <b>' + passNeed(n) + '</b> doğru.' +
+        (catOpen(p.id) && stepsDone(p.id) ? ' Kalan adım: <b>' + B.LEVELS.filter((lv) => !B.stepDone(Store.data.cats, p.id, lv)).map((lv) => B.LEVEL_NAMES[lv]).join(', ') + '</b>.' : '') + '</p>' +
         '<div class="levels"><button type="button" class="level rec" data-act="prev-cat" data-id="' + c.id + '"><span>' + p.name + '<small>Önceki bölüme git</small></span></button></div>';
     } else if (sheet.kind === 'daily') {
       body = '<div class="sheet-head"><span class="cat-ico">' + I.rocket + '</span><div><h2>Günün Görevi</h2><p>Her konudan karışık ' + Store.data.settings.qn + ' soru. Hangi kademede olsun?</p></div>' + closeBtn + '</div><div class="levels">' +
@@ -1022,7 +1049,7 @@
     'exam-level'(el) { sheet.level = Number(el.dataset.level); render(); },
     'daily-go'(el) { startDaily(Number(el.dataset.level)); },
     close() { if (locked()) return; sheet = null; render(); },
-    start(el) { startPractice(el.dataset.id, Number(el.dataset.level)); },
+    start(el) { const lv = Number(el.dataset.level); if (catOpen(el.dataset.id) && B.stepOpen(Store.data.cats, el.dataset.id, lv)) startPractice(el.dataset.id, lv); },
     daily() { if (Store.dailyDone()) { sheet = { kind: 'daily' }; render(); } else startDaily(0); },   // ilk oyun tek dokunuş; tekrarında kademe sorulur
     exam(el) { startExam(Number(el.dataset.i), sheet.level || 0); },
     pick(el) { pick(Number(el.dataset.i)); },
@@ -1038,7 +1065,7 @@
       sheet = ses.mode === 'practice' ? { kind: 'cat', id: ses.cat } : ses.mode === 'daily' ? { kind: 'daily' } : { kind: 'exam', level: ses.fixed || 0 };
       render();
     },
-    'level-up'() { startPractice(ses.cat, ses.level + 1); },
+    step(el) { const lv = Number(el.dataset.level); if (ses && ses.cat && B.stepOpen(Store.data.cats, ses.cat, lv)) startPractice(ses.cat, lv); },
     speak() { const q = cur().q; speak(q.speech || q.prompt); },
     set(el) {
       const v = el.dataset.val;

@@ -138,7 +138,9 @@ test('kaldırılmış kategorilerin kayıtları yüklenirken atılır ve toplaml
     liar: { stars: [3, 3, 3, 3], seen: 99, ok: 99, ms: 1, recent: [1], skill: 4 },
   }, days: {}, exams: [] });
   assert.strictEqual(S.hydrate(raw), true);
-  assert.deepStrictEqual(Object.keys(S.data.cats), ['cubes']);
+  assert.ok(S.data.cats.cubes && !('liar' in S.data.cats));
+  /* eski kayıtta yıldızlı bölümün ardındaki bölüm (ilk kuralla açılmıştı) açık kalsın diye boş bir kayıt alır */
+  assert.deepStrictEqual(Object.keys(S.data.cats).filter((k) => S.data.cats[k].seen), ['cubes']);
   assert.strictEqual(S.totalStars(), 1);
 });
 
