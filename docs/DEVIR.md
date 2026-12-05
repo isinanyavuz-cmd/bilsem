@@ -36,7 +36,7 @@ Son güncelleme: 2026-12-05 (main `a67e30f`, sürüm kodu `f8846b7`).
 ### Girişsiz deneme (tarayıcı konsolu ya da Playwright)
 
 ```js
-document.dispatchEvent(new CustomEvent('bilsem:auth', { detail: {
+window.dispatchEvent(new CustomEvent('bilsem:auth', { detail: {
   configured: true, user: { uid: 'test', displayName: 'Deneme', email: 'deneme@ornek.com' }, cloud: null } }));
 // Sonra:
 BilsemApp.startPractice('pattern', 1);   // tür, kademe (PR #46 birleşince yalnız tür)
