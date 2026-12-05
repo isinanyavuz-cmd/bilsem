@@ -752,6 +752,7 @@
       '<div class="tile"><b>' + (seen ? '%' + pct(ok, seen) : '—') + '</b><span>doğru cevap oranı</span></div>' +
       '<div class="tile"><b>' + Math.round(ms / 60000) + ' dk</b><span>soru başında geçen süre</span></div>' +
       '<div class="tile"><b>' + Store.streak() + '</b><span>gün üst üste çalışma</span></div></div>' +
+      '<button type="button" class="card an-open" data-act="analiz"><span><b>Grafik analizi ve ' + esc(user && user.name ? user.name : 'çocuğun') + ' haritası</b><small>Soru türlerine göre doğruluk ve süre, güçlü ve zayıf türler, sıradaki çalışma önerisi</small></span>' + I.back + '</button>' +
       levelCard(rows) +
       '<div class="card"><h2>Son 7 gün: çözülen soru sayısı</h2>' + week + '</div>' +
       '<div class="card"><h2>Öneriler</h2>' + advice + '</div>' +
@@ -777,6 +778,13 @@
       '<p class="note">BİLSEM genel zihinsel yetenek ön değerlendirmesi tablet üzerinde yapılır. Soru sayısı ve süre her yıl MEB kılavuzunda duyurulur; deneme uzunluğunu o yılın kılavuzuna göre seçin.</p>' +
       '<p class="note">Buradaki sorular çıkmış sınav sorusu değildir. Aynı beceri alanlarında her seferinde yeniden üretilen alıştırmalardır; bu yüzden ezberlenemez.</p>' +
       '<p class="note">İlerleme hesabında saklanır; hangi cihazla girersen aynı ilerlemeyi görürsün.</p></div></div>';
+  }
+
+  /* Analiz ekranı (js/analiz.js): veli panelinin içinden açılır, şifre arkasındadır */
+  function analizView() {
+    return '<div class="page parent analiz">' +
+      '<header class="parent-top"><button type="button" class="icon-btn" data-act="parent-back" aria-label="Veli paneline dön">' + I.back + '</button><h1>Grafik analizi</h1></header>' +
+      B.Analiz.html(Store.data.cats, { name: user && user.name ? user.name : 'Çocuğun', est: (id) => Store.level(id) }) + '</div>';
   }
 
   /* n soruluk turda 1 yıldız (ve sıradaki bölüm) için gereken en az doğru sayısı */
@@ -987,7 +995,7 @@
     if (user === null) { app.innerHTML = S.defs() + loginView(); return; }
     /* deneme sırasında süssüz sınav görünümü (css: html.exam-on); sonuç ekranı normal temada */
     document.documentElement.classList.toggle('exam-on', view === 'quiz' && !!ses && ses.mode === 'exam');
-    const html = view === 'quiz' ? quizView() : view === 'result' ? resultView() : view === 'parent' ? parentView() : view === 'span' ? spanView() : homeView();
+    const html = view === 'quiz' ? quizView() : view === 'result' ? resultView() : view === 'parent' ? parentView() : view === 'analiz' ? analizView() : view === 'span' ? spanView() : homeView();
     app.innerHTML = S.defs() + html + sheetView();
     /* Pencere açıkken odak pencerede durur (ekran okuyucu ve klavye için); kapanınca açan düğmeye döner. */
     const box = app.querySelector('.sheet');
@@ -1020,6 +1028,8 @@
       render();
       const inp = app.querySelector('#pin'); if (inp) inp.focus();
     },
+    analiz() { if (view !== 'parent') return; view = 'analiz'; render(); window.scrollTo(0, 0); },
+    'parent-back'() { if (view !== 'analiz') return; view = 'parent'; render(); window.scrollTo(0, 0); },
     'pin-forgot'() { sheet = pinResetOpen() ? { kind: 'pinset' } : { kind: 'pinforgot' }; render(); },
     'pin-change'() {
       if (view !== 'parent') return;
