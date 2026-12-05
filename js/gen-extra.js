@@ -125,7 +125,7 @@
   }
 
   B.GEN.shadow = function (rng, level) {
-    const n = level === 1 ? 3 : level === 2 ? rng.pick([3, 4]) : rng.pick([4, 5]), lay = rng.pick(LAYOUTS[n]);
+    const n = level === 1 ? 3 : level === 2 ? 4 : 5, lay = rng.pick(LAYOUTS[n]);
     const turn = level === 4 ? rng.pick([90, 180, 270]) : 0;
     const q = { prompt: turn ? 'Bu resmin gölgesi döndürülmüş. Hangisi bu resmin gölgesi?' : 'Bu resmin gölgesi hangisi?' };
     const shapes = rng.sample(SH, n), colors = rng.shuffle(COL.concat(COL)).slice(0, n);

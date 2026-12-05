@@ -29,14 +29,15 @@
 
   function buildPattern(rng, level) {
     // 1. kademede yalnız 2x2 kalıp vardı: iki renkle 7 farklı desen, turda tekrar kaçınılmazdı
-    const kinds = level === 1 ? ['tile', 'tile', 'tile3'] : level === 2 ? ['tile', 'tile', 'tile3'] : level === 3 ? ['diag', 'mirror'] : ['rot', 'mirror8', 'rot8'];
+    // Kolay: 2 renkli küçük kalıp. Orta: 3 renkli 3x3 kalıp ya da çapraz. Zor: aynalı ve döner desen (eskiden Kolay ile Orta aynı kalıplardı).
+    const kinds = level === 1 ? ['tile', 'tile', 'tile3'] : level === 2 ? ['tile3', 'diag'] : level === 3 ? ['mirror', 'rot'] : ['rot', 'mirror8', 'rot8'];
     const kind = rng.pick(kinds), k = level === 1 ? 2 : 3, pal = rng.sample(PAL, k);
     let N = 6, g, hole = 2, p = 0, dir = 1, free = true, quad = 0;
     if (kind === 'tile' || kind === 'tile3') {
       p = kind === 'tile' ? 2 : 3;
-      const kk = level === 2 && kind === 'tile3' ? 2 : k;
+      const kk = k;
       let m;
-      do { m = randGrid(rng, p, kk); } while (colorsUsed(m) < Math.min(kk, 2) || (kk === 3 && colorsUsed(m) < 3 && rng.chance(0.7)));
+      do { m = randGrid(rng, p, kk); } while (colorsUsed(m) < Math.min(kk, 2) || (kk === 3 && colorsUsed(m) < 3 && (p === 3 || rng.chance(0.7))));
       g = Array.from({ length: N }, (_, r) => Array.from({ length: N }, (__, c) => m[r % p][c % p]));
     } else if (kind === 'diag') {
       p = rng.pick([3, 4]);
@@ -113,14 +114,14 @@
   const ORD3 = ['birinci', 'ikinci', 'üçüncü'];
 
   B.GEN.overlay = function (rng, level) {
-    const n = level === 2 || level === 4 ? 4 : 3, ns = level === 4 ? rng.int(2, 3) : 2, p = n === 3 ? 0.3 : 0.24;
+    // Zorluk çevirmeden değil kalabalıktan gelir (Sinan 2026-12-05): Kolay 3x3 iki kâğıt, Orta 4x4 iki kâğıt, Zor 4x4 üç kâğıt.
+    const n = level === 1 ? 3 : 4, ns = level === 3 ? 3 : level === 4 ? rng.int(2, 3) : 2, p = n === 3 ? 0.3 : ns === 3 ? 0.2 : 0.24;
     let sheets, rots, result, plain;
     for (let t = 0; ; t++) {
       if (t > 400) throw new Error('kâğıtlar üretilemedi');
       sheets = Array.from({ length: ns }, () => Array.from({ length: n }, () => Array.from({ length: n }, () => (rng.chance(p) ? 1 : 0))));
       if (sheets.some((m) => countOf(m) < 2)) continue;
       rots = sheets.map(() => 0);
-      if (level === 3) rots[rng.int(0, ns - 1)] = rng.pick([1, 3]);
       if (level === 4) {
         rots = sheets.map(() => rng.pick([0, 0, 1, 2, 3]));
         if (rots.every((v) => !v)) rots[rng.int(0, ns - 1)] = rng.pick([1, 3]);
@@ -156,7 +157,7 @@
       m[r][c] = 1 - m[r][c];
       toggles.push(m);
     }
-    const first = rots.some(Boolean) ? [plain, wrongDir, xor, inter] : [xor, inter];
+    const first = (rots.some(Boolean) ? [plain, wrongDir, xor, inter] : [xor, inter]).filter((m) => countOf(m) >= 2);   // boş ya da tek kareli şık kendini ele verir
     const flip = (m) => { const x = m.map((row) => row.slice()), r = rng.int(0, n - 1), c = rng.int(0, n - 1); x[r][c] = 1 - x[r][c]; return x; };
     const spread = Q.spread(rng, result, flip, G.key, { pool: first });
     return Q.finish(rng, q, blackOpt(result), spread.concat(rng.shuffle(first), rng.shuffle(toggles)).map(blackOpt));
@@ -248,7 +249,8 @@
   }
 
   B.GEN.view = function (rng, level) {
-    const dims = [null, rng.pick([[2, 2], [3, 2], [2, 3]]), rng.pick([[3, 2], [2, 3]]), [3, 3], rng.pick([[4, 3], [3, 4]])][level], maxH = [0, 3, 3, 3, 4][level];
+    // Kademeler ayrışsın (2026-12-05): Kolay küçük taban, Orta 3x3, Zor 4x3 ve 4 kat. Eskiden Orta, Kolay'ın alt kümesiydi.
+    const dims = [null, rng.pick([[2, 2], [3, 2], [2, 3]]), [3, 3], rng.pick([[4, 3], [3, 4]]), rng.pick([[4, 3], [3, 4]])][level], maxH = [0, 3, 3, 4, 4][level];
     // 1. kademede de iki yön ve üç kat: 2 kat ve hep soldan bakınca doğru cevap her soruda aynı çıkıyordu
     const side = rng.pick(['L', 'R']), tone = rng.pick(S.CUBE_TONES);
     let h, vL, vR;
@@ -400,6 +402,10 @@
       Q.finish(rng, q, netOpt(good), cand.map(netOpt));
       const byKey = new Map(cand.map((c) => [netOpt(c).key, c]));
       q.meta.bad = q.options.filter((_, i) => i !== q.answer).map((o) => byKey.get(o.key));
+      // dört şıkta kareler aynı boyda çizilir (Sinan 2026-12-05): en geniş açılıma göre ortak kare boyu
+      const shown = q.options.map((o, i) => (i === q.answer ? good : byKey.get(o.key)));
+      const span = Math.max.apply(null, shown.map((cells) => Math.max.apply(null, cells.map((c) => Math.max(c[0], c[1]))) + 1));
+      q.options.forEach((o, i) => { o.html = S.svg(100, 100, '<g transform="translate(6 6)">' + netDraw(shown[i], 88, { max: Math.min(30, 88 / span) }) + '</g>', { cls: 'opt-svg' }); });
       q.key = q.options.map((o) => o.key).sort().join();   // gövde hep aynı küp: soruyu şıklar belirler
       return q;
     }

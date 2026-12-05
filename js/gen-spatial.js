@@ -42,7 +42,7 @@
 
     if (level < 4) {
       // sağa ya da sola; bir, iki ya da üç kez çeyrek tur. İki çeyrek tur bazen "yarım tur" diye sorulur.
-      const right = rng.chance(0.5), k = rng.pick(level === 1 ? [1, 1, 2] : [1, 2, 2, 3, 3]), half = k === 2 && rng.chance(0.3);
+      const right = rng.chance(0.5), k = level < 3 ? 1 : rng.pick([1, 2, 2])   /* Sinan 2026-12-05: Kolay ve Orta'da en çok 1, Zor'da en çok 2 çeyrek tur */, half = k === 2 && rng.chance(0.3);
       const turn = (right ? 90 * k : 360 - 90 * k) % 360, yon = right ? 'sağa' : 'sola', KEZ = ['', 'bir', 'iki', 'üç'];
       q.prompt = half ? 'Şekil yarım tur dönerse (baş aşağı) hangisi olur?' : 'Şekil ' + yon + ' doğru ' + KEZ[k] + ' kez çeyrek tur dönerse hangisi olur?';
       const cx = s + 100, label = half ? 'yarım tur' : k === 1 ? 'çeyrek tur ' + yon : yon + ' ' + k + ' kez çeyrek tur';
@@ -80,7 +80,7 @@
 
   /* ---------- Ayna Görüntüsü ---------- */
   B.GEN.mirror = function (rng, level) {
-    const o = gridObj(rng, level === 1 ? 3 : level === 2 ? 4 : rng.pick([4, 5, 5]));
+    const o = gridObj(rng, level === 1 ? 3 : level === 2 ? 4 : 5);
     const s = 130, g = 22, q = {};
     const tile = (x, y) => S.objTile(o, tf(0), x, y, s);
     const mirrorLine = S.mirrorLine, waterLine = (x0, x1, y) => S.waterLine(x0, x1, y, 4);
@@ -150,9 +150,9 @@
 
   B.GEN.cubes = function (rng, level) {
     const tone = rng.pick(S.CUBE_TONES), q = {};
-    if (level === 4 && rng.chance(0.5)) {
+    if (level >= 2 && rng.chance(level === 4 ? 0.5 : 0.3)) {
       // eksik küpler: 3x3x3'lük büyük küpe tamamlama
-      const st = heights(rng, 3, 3, 3, [9, 21]), need = 27 - st.total, c = S.cubes(st.h, 44, tone, [3, 3, 3], true);
+      const st = heights(rng, 3, 3, 3, level === 2 ? [17, 24] : [9, 16])   /* Orta'da az küp eksik, Zor'da çok */, need = 27 - st.total, c = S.cubes(st.h, 44, tone, [3, 3, 3], true);
       q.prompt = 'Bu yapıyı kesik çizgiyle gösterilen büyük küpe tamamlamak için kaç küp daha gerekir?';
       q.stem = S.svg(c.w, c.h, c.inner, { maxW: Math.min(330, c.w * 1.2) });
       q.meta = { heights: st.h, answer: need };
@@ -160,7 +160,7 @@
       return Q.finishNum(rng, q, need, { min: 1, prefer: [st.total, need + 9, need - 9] });
     }
     const dims = rng.pick([null, [[3, 2], [2, 3], [3, 3]], [[3, 3]], [[4, 3], [3, 4], [4, 4]], [[4, 4], [4, 4], [5, 4]]][level]);
-    const maxH = level < 3 ? 3 : 4, range = [null, [6, 10], [10, 17], [16, 26], [26, 40]][level];
+    const maxH = level < 3 ? 3 : 4, range = [null, [5, 9], [11, 17], [18, 26], [26, 40]][level];
     const st = heights(rng, dims[0], dims[1], maxH, range), c = S.cubes(st.h, level < 3 ? 44 : 36, tone, null, true), lt = layerText(st.h, maxH);
     q.prompt = 'Bu yapıda toplam kaç küp var?';
     q.stem = S.svg(c.w, c.h, c.inner, { maxW: Math.min(360, c.w * 1.25) });
@@ -253,7 +253,7 @@
   });
 
   B.GEN.stack = function (rng, level) {
-    const n = [0, 4, 5, 5, 6][level];
+    const n = [0, 4, 5, 6, 6][level];   // Zor: eğri çizgi + bir çizgi fazla (Sinan 2026-12-05)
     const styles = level < 3 ? ['straight'] : level === 3 ? [rng.pick(['wave', 'zigzag', 'arc'])] : ['straight', 'wave', 'zigzag', 'arc'];
     const cols = rng.sample(COL, n);
     // çizim sırası = alttan üste; yerleşimle ilgisi yok

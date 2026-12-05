@@ -108,7 +108,7 @@
   function ringPattern(rng, two) {
     const len = 6, pal = rng.sample(COL, 4);
     const steps = rng.sample([1, -1, 2, -2, 3, -3], 2);
-    const centre = two ? rng.shuffle([0, 3, 4]) : rng.pick([[0, 0], [3, 0], [0, 3]]);
+    const centre = two ? rng.shuffle([0, 3, 4]) : rng.pick([[3, 0], [0, 3]]);   // tek karede orta kare de değişir: iki özellik
     let a0, b0, clash;
     do {
       a0 = rng.int(0, 7); b0 = rng.int(0, 7); clash = false;
@@ -139,7 +139,9 @@
 
   B.GEN.pattern = function (rng, level) {
     const q = { prompt: 'Soru işaretinin yerine hangisi gelmeli?' };
-    const kind = rng.pick([null, ['unit', 'rot', 'count', 'two1'], ['two', 'two', 'rotcol'], ['three', 'ring1', 'rot45'], ['ring2', 'ring2', 'rot45x']][level]);
+    // Kademe = aynı anda izlenen özellik sayısı (Sinan, 2026-12-05): Kolay tek özellik, Orta iki, Zor üç.
+    // Tek özellikli 45° dönme (rot45) ve ortası sabit halka Zor'dan çıkarıldı; iki kareli halka ve rot45x Zor'a alındı.
+    const kind = rng.pick([null, ['unit', 'rot', 'count'], ['two', 'two', 'rotcol', 'ring1'], ['three', 'ring2', 'rot45x'], ['ring2', 'ring2', 'rot45x']][level]);
 
     if (kind === 'ring1' || kind === 'ring2') {
       const r = ringPattern(rng, kind === 'ring2');
@@ -189,7 +191,7 @@
       // dönen şekil: rot 90°; rotcol 90° + renk; three 90° + renk + boyut; rot45 45°; rot45x 45°/135° + renk + boyut
       const plain = kind === 'rot' || kind === 'rot45';
       const fine = kind === 'rot45' || kind === 'rot45x';
-      const shape = rng.pick(fine ? ['arrow', 'drop', 'heart', 'triangle'] : ROTS);
+      const shape = rng.pick(fine ? ['arrow', 'drop', 'heart', 'pac'] : ROTS);   // 45°'lik adımda yönü belirsiz kalan üçgen kullanılmaz
       const step = fine ? (kind === 'rot45x' ? rng.pick([45, 315, 135, 225]) : rng.pick([45, 315])) : rng.pick([90, 270]);
       const start = rng.pick([0, 90, 180, 270]);
       const cols = plain ? [rng.pick(COL)] : rng.sample(COL, kind === 'rotcol' ? rng.pick([2, 3]) : 3);
@@ -365,7 +367,7 @@
 
   B.GEN.analogy = function (rng, level) {
     const q = { prompt: 'Soldaki değişime bak. Aynı kurala göre soru işaretinin yerine hangisi gelir?' };
-    const kind = level === 1 ? 'figs1' : level === 2 ? 'figs2' : rng.pick(level === 3 ? ['figs3', 'figs3', 'gridrot'] : ['gridtf', 'gridtf', 'inout', 'figs3x']);
+    const kind = level === 1 ? 'figs1' : level === 2 ? 'figs2' : rng.pick(level === 3 ? ['figs3', 'figs3', 'gridtf'] : ['gridtf', 'gridtf', 'inout', 'figs3x']);
 
     if (kind === 'gridrot' || kind === 'gridtf') {
       const g = gridAnalogy(rng, kind === 'gridtf');
@@ -384,7 +386,7 @@
       return Q.finish(rng, q, opt(ans), rng.shuffle([make(sh[3], co[2], sh[2], co[3]), make(sh[2], co[3], sh[3], co[2]), C]).concat([Bf]).map(opt));
     }
 
-    const ids = kind === 'figs1' ? rng.pick([['rot'], ['inner'], ['count'], ['fill'], ['color', 'size']]) : kind === 'figs2'
+    const ids = kind === 'figs1' ? rng.pick([['rot'], ['inner'], ['count'], ['fill'], ['color'], ['size']]) : kind === 'figs2'
       ? rng.pick([['rot', 'fill'], ['rot', 'color'], ['count', 'color'], ['size', 'inner'], ['size', 'fill'], ['rot', 'size'], ['count', 'fill'], ['color', 'inner']])
       : kind === 'figs3'
         ? rng.pick([['rot', 'color', 'size'], ['rot', 'fill', 'color'], ['count', 'color', 'fill'], ['size', 'fill', 'color'], ['rot', 'size', 'fill']])

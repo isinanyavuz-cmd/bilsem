@@ -19,8 +19,8 @@
 
   B.GEN.numseq = function (rng, level) {
     const q = { prompt: 'Soru işaretinin yerine hangi sayı gelmeli?' };
-    const kind = rng.pick([null, ['add', 'add', 'sub', 'alt'], ['grow', 'double', 'inter', 'updown'],
-      ['fib', 'mul2add', 'triple', 'growdown', 'inter2', 'grow2'], ['trib', 'altmul', 'diffdbl', 'mul2sub', 'square']][level]);
+    const kind = rng.pick([null, ['add', 'add', 'sub', 'alt'], ['grow', 'double', 'triple', 'inter', 'updown'],
+      ['fib', 'mul2add', 'altmul', 'growdown', 'inter2', 'grow2'], ['trib', 'altmul', 'diffdbl', 'mul2sub', 'square']][level]);
     const seq = [];
     let why, minHole = 3;
 
@@ -74,6 +74,7 @@
       const a = rng.pick([1, 2]);
       for (let i = 0; i < 5; i++) seq.push(a * Math.pow(3, i));
       why = 'Her sayı bir öncekinin 3 katı.';
+      minHole = 2;
     } else if (kind === 'growdown') {
       const k = rng.pick([1, 2]);
       let v = 15 * k + rng.int(20, 40);
@@ -147,7 +148,7 @@
     const vmax = [0, 5, 6, 6, 7][level], v = rng.sample(Array.from({ length: vmax }, (_, i) => i + 1), 4);   // kâğıt kalem gerekmesin
     let a = v[0], b = v[1], c = v[2], d = v[3];
     let lines, ans, why, prefer;
-    const kind = rng.pick([null, ['chain', 'sum', 'triple'], ['all', 'sumdiff', 'elim'], ['swap', 'sub', 'four'], ['tri', 'ratio', 'mix']][level]);
+    const kind = rng.pick([null, ['chain', 'sum', 'triple'], ['all', 'sub', 'elim'], ['swap', 'sumdiff', 'four'], ['tri', 'ratio', 'mix']][level]);
     const A = fr.A, Bq = fr.B, C = fr.C, D = fr.D;
 
     if (kind === 'chain') {
