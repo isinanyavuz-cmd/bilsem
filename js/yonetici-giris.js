@@ -6,7 +6,8 @@
  * bile bu sayfalardaki giriş/çıkış onun oturumunu etkilemez.
  *
  * Yetki istemcide değil kurallarda: firestore.rules yalnızca yönetici e-postasına (ve eski admins/{uid}
- * kayıtlarına) izin verir. Sayfa, sunucu 401/403 dönünce yetkisiz() ile girişe geri döner.
+ * kayıtlarına) izin verir; yönetici kimliği kurallara sabitlenir. Sunucu 401/403 dönünce sayfa yetkisiz() çağırır:
+ * yönetici hesabıysa kimliği yerleştirilmiş kurallar "yapıştır ve yayınla" için gösterilir, değilse çıkış yapılır.
  *
  * Sayfada damgalı bir modül olarak yüklenir ve window.YoneticiKapisi olur (modüller sırayla çalışır):
  *   const kapi = window.YoneticiKapisi({ kutu, acilinca(user), kapaninca() });
@@ -18,6 +19,7 @@ import {
 } from './vendor/firebase.js';
 
 const L = window.BilsemLogin, cfg = window.BILSEM_FIREBASE;
+const UID_YERI = 'YONETICI_UID';   // firestore.rules içindeki yer tutucu
 
 const CSS = `
 .yg { max-width: 460px; margin: 24px auto; padding: 20px; border-radius: 20px; background: var(--surface, var(--card, #fff)); color: var(--ink, #222);
@@ -33,6 +35,9 @@ const CSS = `
   background: var(--sun, var(--acc, #6c4fd1)); color: var(--sun-ink, #fff); box-shadow: 0 4px 0 var(--sun-dark, rgba(0,0,0,.25)); }
 .yg-btn[disabled] { opacity: .6; cursor: default; }
 .yg-link { background: none; border: 0; padding: 4px 0; font: inherit; font-weight: 700; color: var(--ink-soft, var(--mute, #666)); text-decoration: underline; cursor: pointer; align-self: flex-start; }
+.yg textarea { font: 12px/1.4 ui-monospace, monospace; padding: 10px; border-radius: 12px; border: 2px solid var(--line-strong, var(--line, #bbb)); background: var(--bg, #fff); color: inherit; resize: vertical; }
+.yg-adim { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-weight: 600; }
+.yg-kur { max-width: 640px; }
 .yg-err { color: var(--bad-ink, var(--bad, #c0392b)); font-weight: 700; min-height: 1.2em; }
 .yg-bar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; max-width: 900px; margin: 0 auto; padding: 10px 14px 0;
   font: 700 14px/1.2 var(--font-body, system-ui, sans-serif); color: var(--ink-soft, var(--mute, #666)); }
@@ -120,6 +125,39 @@ function yoneticiKapisi({ kutu, baslik, acilinca, kapaninca }) {
     kutu.querySelector('[data-cik]').onclick = () => signOut(auth);
   }
 
+  /* Son kurulum adımı: depodaki firestore.rules'taki yer tutucuya bu hesabın kimliği yazılır. */
+  async function kurulum(u) {
+    acik = false;
+    if (kapaninca) kapaninca();
+    kutu.innerHTML = '<div class="yg"><p class="yg-sub">Kurallar hazırlanıyor…</p></div>';
+    let metin = '';
+    try {
+      const res = await fetch('firestore.rules', { cache: 'no-store' });
+      metin = res.ok ? (await res.text()).replace("'" + UID_YERI + "'", "'" + u.uid + "'") : '';
+    } catch (e) { /* aşağıda söylenir */ }
+    const konsol = 'https://console.firebase.google.com/project/' + encodeURIComponent(cfg.projectId) + '/firestore/rules';
+    kutu.innerHTML = '<div class="yg yg-kur"><h1>Son adım: kuralları yayınla</h1>' +
+      '<p class="yg-sub">Yönetici hesabın hazır. Sunucunun bu hesabı tanıması için aşağıdaki kuralları Firebase\'de yayınla. ' +
+      'Kurallar senin hesap kimliğine sabitlendi; "yonetici" adını başka biri açsa bile yetki alamaz.</p>' +
+      (metin && metin.indexOf(u.uid) >= 0
+        ? '<ol class="yg-adim"><li>"Kuralları kopyala"ya bas.</li><li>Firebase konsolunda Firestore → Kurallar sayfasında her şeyi silip yapıştır, "Yayınla" de.</li><li>Buraya dönüp "Yayınladım" de.</li></ol>' +
+          '<textarea readonly rows="6" aria-label="Kurallar">' + esc(metin) + '</textarea>' +
+          '<button class="yg-btn" type="button" data-kopya>Kuralları kopyala</button>' +
+          '<a class="yg-link" href="' + konsol + '" target="_blank" rel="noopener">Firebase konsolunda Kurallar sayfasını aç</a>'
+        : '<p class="yg-err">Kurallar dosyası okunamadı. Hesap kimliğin: <code>' + esc(u.uid) + '</code></p>') +
+      '<button class="yg-btn" type="button" data-tamam>Yayınladım, devam et</button>' +
+      '<button class="yg-link" type="button" data-cik>Çıkış yap</button></div>';
+    const k = kutu.querySelector('[data-kopya]');
+    if (k) k.onclick = () => {
+      const ta = kutu.querySelector('textarea');
+      (navigator.clipboard ? navigator.clipboard.writeText(metin) : Promise.reject()).then(
+        () => { k.textContent = 'Kopyalandı'; },
+        () => { ta.select(); try { document.execCommand('copy'); k.textContent = 'Kopyalandı'; } catch (e) { /* elle */ } });
+    };
+    kutu.querySelector('[data-tamam]').onclick = () => { bar(u); acik = true; acilinca(u); };
+    kutu.querySelector('[data-cik]').onclick = () => signOut(auth);
+  }
+
   kutu.innerHTML = '<div class="yg"><p class="yg-sub">Giriş denetleniyor…</p></div>';
   onAuthStateChanged(auth, (user) => {
     if (!user) return form();
@@ -130,13 +168,13 @@ function yoneticiKapisi({ kutu, baslik, acilinca, kapaninca }) {
 
   return {
     auth,
-    /* Sunucu bu hesabı reddetti: çıkış yap, girişte nedenini söyle. */
+    /* Sunucu bu hesabı reddetti. Yönetici hesabıysa kurallar henüz bu hesaba sabitlenmemiştir: son kurulum
+       adımını (kimliği yerleştirilmiş kuralları yapıştır ve yayınla) göster. Değilse çıkış yap. */
     yetkisiz() {
       if (!acik) return;
       const u = auth.currentUser;
-      sonHata = u && u.email === L.adminEmail(cfg)
-        ? 'Sunucu yönetici hesabını tanımadı: firestore.rules Firebase konsolunda henüz yayınlanmamış olabilir.'
-        : 'Bu hesabın yönetici izni yok. "' + L.ADMIN + '" kullanıcı adıyla gir.';
+      if (u && u.email === L.adminEmail(cfg)) return kurulum(u);
+      sonHata = 'Bu hesabın yönetici izni yok. "' + L.ADMIN + '" kullanıcı adıyla gir.';
       mod = 'giris';
       signOut(auth);
     },

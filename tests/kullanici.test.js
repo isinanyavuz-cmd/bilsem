@@ -76,6 +76,7 @@ test('yönetici hesabı kurallardakiyle aynı e-postaya çevrilir', () => {
   const rules = require('fs').readFileSync(require('path').join(__dirname, '..', 'firestore.rules'), 'utf8');
   const fb = { authDomain: 'bilsemehenya.firebaseapp.com' };
   assert.equal(L.emailFor(L.username('Yonetici'), fb), L.adminEmail(fb));
-  assert.ok(rules.includes("request.auth.token.email == '" + L.adminEmail(fb) + "'"), 'firestore.rules yönetici e-postası js/kullanici.js ile aynı değil');
+  assert.ok(rules.includes("request.auth.token.email == '" + L.adminEmail(fb) + "' && request.auth.uid == 'YONETICI_UID'"), 'firestore.rules yönetici e-postası js/kullanici.js ile aynı değil ya da kimliğe sabitli değil');
+  assert.equal(rules.split("'YONETICI_UID'").length, 2, 'yer tutucu tek yerde olmalı (sayfa onu kimlikle değiştirir)');
   assert.ok(L.ADMIN_MIN_PW >= 8);
 });

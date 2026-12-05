@@ -59,12 +59,16 @@ async function flush() {
   if (!user || gonderiyor || !bekleyen.size) return durum();
   gonderiyor = true;
   try {
-    const byId = {};
-    D.all().forEach((r) => { byId[r.id] = r; });
-    for (const id of [...bekleyen]) {
-      if (byId[id]) await push(byId[id]);
-      bekleyen.delete(id);
-      saveQ();
+    // Gönderim sürerken aynı soru yeniden değişirse kimlik kuyrukta kalır ve döngü yeni sürümü de gönderir.
+    for (let tur = 0; tur < 5 && bekleyen.size; tur++) {
+      const byId = {};
+      D.all().forEach((r) => { byId[r.id] = r; });
+      for (const id of [...bekleyen]) {
+        const rec = byId[id];
+        if (rec) await push(rec);
+        const simdi = D.all().find((r) => r.id === id);
+        if (!rec || !simdi || simdi.at === rec.at) { bekleyen.delete(id); saveQ(); }
+      }
     }
   } catch (e) {
     if (e instanceof Yetkisiz) return kapi.yetkisiz();
