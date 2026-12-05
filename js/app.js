@@ -34,6 +34,8 @@
   const starsRow = (n) => '<span class="stars-row">' + [0, 1, 2].map((i) => star(i < n)).join('') + '</span>';
   const I = {
     flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.4 2.2c.5 3.4 5 5.6 5 10.9a5.4 5.4 0 0 1-10.8 0c0-2.1.8-3.6 1.9-4.8.2 1.6.9 2.6 1.9 3.1-.5-3.6.4-6.9 2-9.2z" fill="#ff7a2e" stroke="#c94f10" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="11" rx="3" fill="#ffc84a" stroke="#b07a10" stroke-width="1.8"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="#b07a10" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="15.4" r="1.7" fill="#b07a10"/><path d="M12 16.5v2" stroke="#b07a10" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    unlock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10.5V7.5a4 4 0 0 1 7.7-1.5" fill="none" stroke="#b07a10" stroke-width="2.4" stroke-linecap="round"/><rect x="4.5" y="10.5" width="15" height="11" rx="3" fill="#ffc84a" stroke="#b07a10" stroke-width="1.8"/><circle cx="12" cy="15.4" r="1.7" fill="#b07a10"/><path d="M12 16.5v2" stroke="#b07a10" stroke-width="1.8" stroke-linecap="round"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5l-7 7 7 7"/></svg>',
@@ -315,13 +317,15 @@
     const sec = Math.round((Date.now() - ses.startedAt) / 1000);
     const rank0 = Odul.rankFor(Store.totalStars()).i;
     let gained = 0, badges = [];
+    const nx = ses.mode === 'practice' ? B.nextCat(ses.cat) : null, wasOpen = nx ? catOpen(nx.id) : true;
     if (ses.mode === 'practice') gained = Store.setStars(ses.cat, ses.level, stars);
+    const unlocked = nx && !wasOpen && catOpen(nx.id) ? nx.id : '';
     if (ses.mode === 'daily') gained = Store.finishDaily(stars);
     if (ses.mode === 'exam') Store.addExam({ date: U.dayKey(), at: Date.now(), n: total, ok: ok, blank: blank, sec: sec });
     else badges = Store.award();   // denemenin sonucu sade kalır; denemeden gelen rozet ana sayfada açılır
     Store.save();
     const rank1 = Odul.rankFor(Store.totalStars());
-    ses.result = { ok: ok, total: total, blank: blank, stars: stars, sec: sec, gained: gained, badges: badges, rankUp: rank1.i > rank0 ? rank1.name : '' };
+    ses.result = { ok: ok, total: total, blank: blank, stars: stars, sec: sec, gained: gained, badges: badges, unlocked: unlocked, rankUp: rank1.i > rank0 ? rank1.name : '' };
     sheet = null;
     view = 'result';
     render();
@@ -349,11 +353,15 @@
   /* ---------- ana sayfa ---------- */
   const STAR_MAX = B.LEVELS.length * 3;
   const starSum = (st) => st.stars.reduce((a, b) => a + b, 0);
-  function catCard(c) {
-    const total = starSum(Store.cat(c.id));
-    return '<button type="button" class="cat" data-act="cat" data-id="' + c.id + '">' +
-      '<span class="cat-ico">' + icon(c.id) + '</span><span class="cat-name">' + c.name + '</span><span class="cat-desc">' + c.desc + '</span>' +
-      '<span class="cat-stars" title="' + STAR_MAX + ' yıldızın ' + total + ' tanesi kazanıldı">' + star(total > 0) + total + '<i>yıldız</i></span></button>';
+  /* Aşamalı bölümler: kart bölüm numarasını taşır; kilitliyse simge soluk, üstünde kilit, yıldız yerine "Kilitli" yazar. */
+  const catOpen = (id) => B.catOpen(Store.data.cats, id);
+  function catCard(c, i) {
+    const total = starSum(Store.cat(c.id)), open = catOpen(c.id);
+    return '<button type="button" class="cat' + (open ? '' : ' kilitli') + '" data-act="cat" data-id="' + c.id + '"' + (open ? '' : ' aria-label="' + c.name + ', kilitli bölüm"') + '>' +
+      '<span class="bolum-no">' + (i + 1) + '. bölüm</span>' +
+      '<span class="cat-ico">' + icon(c.id) + (open ? '' : '<span class="kilit-ico">' + I.lock + '</span>') + '</span><span class="cat-name">' + c.name + '</span><span class="cat-desc">' + c.desc + '</span>' +
+      (open ? '<span class="cat-stars" title="' + STAR_MAX + ' yıldızın ' + total + ' tanesi kazanıldı">' + star(total > 0) + total + '<i>yıldız</i></span>'
+        : '<span class="cat-stars kilit-not">Kilitli</span>') + '</button>';
   }
   const fmtSec = (v) => String(v).replace('.', ',');
   function spanRecords() {
@@ -402,7 +410,7 @@
       '<button type="button" class="hero-card hero-memory" data-act="span-pick">' + I.span +
       '<span class="hc"><span class="hc-title">Sayı Hafızası</span><span class="hc-text">' + spanRecords() + '</span></span>' + I.back + '</button></section>' +
       B.AREAS.map((a) => '<section class="area" style="--area: var(--a-' + a.id + ')"><h2><img class="alan-ico" src="' + ALAN[a.id] + '" alt="">' + a.name + '</h2><div class="cat-grid">' +
-        B.CATS.filter((c) => c.area === a.id).map(catCard).join('') + '</div></section>').join('') +
+        B.areaCats(a.id).map(catCard).join('') + '</div></section>').join('') +
       '<p class="foot">Her gün kısa bir çalışma, arada bir uzun çalışmadan daha çok işe yarar.' +
       (app.dataset.surum ? '<span class="surum">Sürüm ' + app.dataset.surum + '</span>' : '') + '</p></div>';
   }
@@ -609,6 +617,7 @@
   /* sonuç ekranındaki ödüller: yeni yıldız, yeni unvan, yeni rozetler (deneme sınavında gösterilmez) */
   function rewardCard(r) {
     const parts = [];
+    if (r.unlocked) parts.push('<span class="kazanc kazanc-bolum">' + I.unlock + 'Yeni bölüm açıldı: <b>' + B.catById(r.unlocked).name + '</b></span>');
     if (r.gained) parts.push('<span class="kazanc">' + star(true) + '+' + r.gained + ' yeni yıldız</span>');
     if (r.rankUp) parts.push('<span class="kazanc kazanc-unvan">Yeni unvan: <b>' + r.rankUp + '</b></span>');
     const bs = (r.badges || []).map(Odul.badge).filter(Boolean);
@@ -629,7 +638,8 @@
     let sub;
     if (ses.mode === 'practice') {
       const best = Store.cat(ses.cat).stars[ses.level - 1];
-      sub = B.catById(ses.cat).name + ' · ' + B.LEVEL_NAMES[ses.level] + (r.stars ? '' : ' · Yıldız için soruların en az yarısını doğru yapmalısın') +
+      sub = B.catById(ses.cat).name + ' · ' + B.LEVEL_NAMES[ses.level] + (r.stars ? '' : ' · Yıldız için ' + r.total + ' sorudan en az ' + passNeed(r.total) + ' tanesini doğru yapmalısın' +
+        (B.nextCat(ses.cat) && !catOpen(B.nextCat(ses.cat).id) ? '; o zaman sıradaki bölüm de açılır' : '')) +
         (r.stars && !r.gained && best ? ' · Bu seviyedeki en iyin ' + best + ' yıldız' + (best < 3 ? '; geçersen yeni yıldız kazanırsın' : '') : '');
     } else if (ses.mode === 'daily') {
       sub = 'Günün görevi' + (ses.fixed ? ' (' + B.LEVEL_NAMES[ses.fixed] + ')' : '') + ' tamamlandı. ' + Store.streak() + ' gündür üst üste çalışıyorsun.';
@@ -638,7 +648,7 @@
     }
     let html = '<div class="page result result-2col"><div class="res-main"><div class="result-art">' + enes(p >= 0.7 ? 'sevinc' : p >= 0.5 ? 'selam' : 'dusun') + (p >= 0.9 ? KUPA : '') + '</div><h1>' + title + '</h1>';
     if (!exam) html += '<div class="big-stars">' + [0, 1, 2].map((i) => star(i < r.stars)).join('') + '</div>';
-    if (!exam && (r.gained || (r.badges && r.badges.length) || r.rankUp)) html = CONFETTI + html;
+    if (!exam && (r.gained || (r.badges && r.badges.length) || r.rankUp || r.unlocked)) html = CONFETTI + html;
     html += '<div class="score">' + r.ok + '<small> / ' + r.total + ' doğru</small></div><p class="result-sub">' + sub + '</p></div><div class="res-side">';
     if (!exam) html += rewardCard(r);
     if (ses.mode !== 'practice') html += '<div class="card"><h2>Konulara göre</h2>' + areaBars(ses.items) + '</div>';
@@ -647,7 +657,9 @@
       return '<button type="button" class="qchip ' + cls + '" data-act="review" data-i="' + i + '" aria-label="Soru ' + (i + 1) + '">' + (i + 1) + '</button>';
     }).join('') + '</div></div>';
     html += '<div class="result-actions">';
-    if (ses.mode === 'practice' && r.stars >= 2 && ses.level < B.LEVELS.length) {
+    if (ses.mode === 'practice' && r.unlocked) {
+      html += '<button type="button" class="btn btn-sun" data-act="cat" data-id="' + r.unlocked + '">Yeni bölüm</button><button type="button" class="btn btn-ghost" data-act="again">Tekrar oyna</button>';
+    } else if (ses.mode === 'practice' && r.stars >= 2 && ses.level < B.LEVELS.length) {
       html += '<button type="button" class="btn btn-sun" data-act="level-up">Sonraki seviye</button><button type="button" class="btn btn-ghost" data-act="again">Tekrar oyna</button>';
     } else {
       html += '<button type="button" class="btn btn-sun" data-act="again">' + (exam ? 'Yeni deneme' : 'Tekrar oyna') + '</button>';
@@ -762,6 +774,15 @@
       '<p class="note">İlerleme hesabında saklanır; hangi cihazla girersen aynı ilerlemeyi görürsün.</p></div></div>';
   }
 
+  /* n soruluk turda 1 yıldız (ve sıradaki bölüm) için gereken en az doğru sayısı */
+  function passNeed(n) { return starNeed(n, 1); }
+  function starNeed(n, s) { for (let k = 0; k <= n; k++) if (U.starsFor(k, n) >= s) return k; return n; }
+  function dilimNote(id) {
+    const n = Store.data.settings.qn, nx = B.nextCat(id), a = passNeed(n), b = starNeed(n, 2);
+    return '<p class="note dilim">' + n + ' soruluk alıştırma. <b>' + a + ' doğru</b>: 1 yıldız' + (nx ? ' ve sıradaki bölüm (' + nx.name + ') açılır' : '') +
+      (b > a ? ', <b>' + b + ' doğru</b>: 2 yıldız' : '') + ', <b>hepsi doğru</b>: 3 yıldız.</p>';
+  }
+
   /* ---------- pencereler ---------- */
   function sheetView() {
     if (!sheet) return '';
@@ -772,7 +793,12 @@
         '<p class="tip"><b>İpucu:</b> ' + c.tip + '</p><div class="levels">' +
         B.LEVELS.map((lv) => '<button type="button" class="level' + (lv === rec ? ' rec' : '') + '" data-act="start" data-id="' + c.id + '" data-level="' + lv + '"><span>' +
           B.LEVEL_NAMES[lv] + (lv === rec ? '<small>Sana uygun seviye</small>' : '') + '</span>' + starsRow(st.stars[lv - 1]) + '</button>').join('') +
-        '</div><p class="note">' + Store.data.settings.qn + ' soruluk alıştırma. Soruların çoğunu doğru yaparsan yıldız kazanırsın.</p>';
+        '</div>' + dilimNote(c.id);
+    } else if (sheet.kind === 'kilit') {
+      const c = B.catById(sheet.id), p = B.prevCat(c.id), n = Store.data.settings.qn;
+      body = '<div class="sheet-head"><span class="cat-ico kilitli-ico">' + icon(c.id) + '<span class="kilit-ico">' + I.lock + '</span></span><div><h2>' + c.name + '</h2><p>Bu bölüm henüz kilitli.</p></div>' + closeBtn + '</div>' +
+        '<p class="tip">Açmak için önce <b>' + p.name + '</b> bölümünde ' + n + ' sorudan en az <b>' + passNeed(n) + '</b> tanesini doğru yap. Hangi kademede oynadığın fark etmez.</p>' +
+        '<div class="levels"><button type="button" class="level rec" data-act="prev-cat" data-id="' + c.id + '"><span>' + p.name + '<small>Önceki bölüme git</small></span></button></div>';
     } else if (sheet.kind === 'daily') {
       body = '<div class="sheet-head"><span class="cat-ico">' + I.rocket + '</span><div><h2>Günün Görevi</h2><p>Her konudan karışık ' + Store.data.settings.qn + ' soru. Hangi kademede olsun?</p></div>' + closeBtn + '</div><div class="levels">' +
         '<button type="button" class="level rec" data-act="daily-go" data-level="0"><span>Bana uygun<small>Her konuda kendi kademen</small></span></button>' +
@@ -990,7 +1016,8 @@
       sheet = { kind: 'pinset' }; render();
       const inp = app.querySelector('#pin'); if (inp) inp.focus();
     },
-    cat(el) { sheet = { kind: 'cat', id: el.dataset.id }; render(); },
+    cat(el) { sheet = { kind: catOpen(el.dataset.id) ? 'cat' : 'kilit', id: el.dataset.id }; render(); },
+    'prev-cat'(el) { const p = B.prevCat(el.dataset.id); if (p) { sheet = { kind: catOpen(p.id) ? 'cat' : 'kilit', id: p.id }; render(); } },
     'exam-pick'() { sheet = { kind: 'exam', level: 0 }; render(); },
     'exam-level'(el) { sheet.level = Number(el.dataset.level); render(); },
     'daily-go'(el) { startDaily(Number(el.dataset.level)); },

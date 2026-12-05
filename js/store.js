@@ -66,11 +66,12 @@
     return dayKey(new Date(p[0], p[1] - 1, p[2] + n));
   }
 
-  /* 10 soruda 9+ doğru: 3 yıldız, 7+: 2 yıldız, 5+: 1 yıldız */
+  /* Yeterlilik dilimleri (Sinan, 2026-12-05): hepsi doğru 3 yıldız, %70+ 2 yıldız, %60+ (Bilsem.PASS) 1 yıldız.
+     5 soruda: 5 doğru 3, 4 doğru 2, 3 doğru 1 yıldız (ve sıradaki bölüm açılır), 2 ve altı yıldız yok. */
   function starsFor(correct, total) {
     if (!total) return 0;
     const r = correct / total;
-    return r >= 0.9 ? 3 : r >= 0.7 ? 2 : r >= 0.5 ? 1 : 0;
+    return correct >= total ? 3 : r >= 0.7 ? 2 : r >= (Bilsem.PASS || 0.6) - 1e-9 ? 1 : 0;
   }
 
   /* Eski beceri güncellemesi (geçmiş tutulmadan önceki kayıtlar bununla oluştu). Artık beceri Bilsem.Seviye ile
