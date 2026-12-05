@@ -96,10 +96,10 @@ test('save: her değişiklik yerel kayda yazılır ve buluta gönderilir', () =>
   withEnv((ls, pushes) => {
     Store.attach('uid-a', progressWith(0));
     pushes.length = 0;
-    Store.setStars('cubes', 1, 3);
+    Store.setStar('cubes', 3);
     Store.save();
     assert.equal(pushes.length, 1);
-    assert.equal(JSON.parse(ls.getItem('bilsem.v3')).cats.cubes.stars[0], 3);
+    assert.equal(JSON.parse(ls.getItem('bilsem.v3')).cats.cubes.yz, 3);
   });
 });
 

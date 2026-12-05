@@ -8,8 +8,8 @@ const O = B.Odul, U = B.StoreUtil;
 
 test('unvan toplam yıldızla yükselir, sonraki unvana kalan doğru', () => {
   assert.strictEqual(O.rankFor(0).i, 0);
-  assert.strictEqual(O.rankFor(9).need, 1);
-  assert.strictEqual(O.rankFor(10).name, 'Meraklı Kâşif');
+  assert.strictEqual(O.rankFor(5).need, 1);
+  assert.strictEqual(O.rankFor(6).name, 'Meraklı Kâşif');
   const top = O.rankFor(9999);
   assert.strictEqual(top.next, null);
   assert.strictEqual(top.p, 1);
@@ -18,7 +18,7 @@ test('unvan toplam yıldızla yükselir, sonraki unvana kalan doğru', () => {
 
 test('rozetler bir kez verilir ve seri bozulsa da kalır', () => {
   const d = U.blank();
-  d.cats.pattern = { stars: [3, 1, 0, 0], seen: 12, ok: 10, ms: 0, recent: [], skill: 1 };
+  d.cats.pattern = { stars: [0, 0, 0], yz: 3, seen: 12, ok: 10, ms: 0, recent: [], skill: 1 };
   d.days = { '2026-12-01': { n: 5, ok: 4, daily: true }, '2026-12-02': { n: 3, ok: 3 }, '2026-12-03': { n: 2, ok: 2 } };
   const first = O.award(d, '2026-12-03');
   for (const id of ['ilk', 'gorev1', 'seri3', 'tam']) assert.ok(first.includes(id), id);
@@ -30,18 +30,18 @@ test('rozetler bir kez verilir ve seri bozulsa da kalır', () => {
 
 test('alan rozeti: alandaki her konudan yıldız gerekir', () => {
   const d = U.blank(), list = B.CATS.filter((c) => c.area === 'sozel');
-  list.slice(1).forEach((c) => { d.cats[c.id] = { stars: [1, 0, 0, 0], seen: 10, ok: 6, ms: 0, recent: [] }; });
+  list.slice(1).forEach((c) => { d.cats[c.id] = { stars: [0, 0, 0], yz: 1, seen: 10, ok: 6, ms: 0, recent: [] }; });
   assert.ok(!O.award(d, '2026-12-03').includes('alan-sozel'));
-  d.cats[list[0].id] = { stars: [0, 2, 0, 0], seen: 10, ok: 8, ms: 0, recent: [] };
+  d.cats[list[0].id] = { stars: [0, 0, 0], yz: 2, seen: 10, ok: 8, ms: 0, recent: [] };
   assert.ok(O.award(d, '2026-12-03').includes('alan-sozel'));
 });
 
 test('yıldız kaydı yalnızca yeni kazanılan yıldızı döndürür', () => {
   const S = B.Store;
   S.data = U.blank();
-  assert.strictEqual(S.setStars('pattern', 1, 2), 2);
-  assert.strictEqual(S.setStars('pattern', 1, 1), 0);
-  assert.strictEqual(S.setStars('pattern', 1, 3), 1);
+  assert.strictEqual(S.setStar('pattern', 2), 2);
+  assert.strictEqual(S.setStar('pattern', 1), 0);
+  assert.strictEqual(S.setStar('pattern', 3), 1);
   assert.strictEqual(S.finishDaily(2), 2);
   assert.strictEqual(S.finishDaily(2), 0);
   assert.strictEqual(S.totalStars(), 5);
@@ -79,13 +79,21 @@ test('her rozetin görseli var ve tek dosya sürümüne gömülebilir', () => {
   assert.ok(O.BADGES.length >= 15);
 });
 
-test('Zirve rozeti: En Zor kalktı, Zor seviyede 3 yıldızla verilir', () => {
-  const d = U.blank();
-  d.cats.pattern = { stars: [0, 0, 2], seen: 10, ok: 8, ms: 0, recent: [], skill: 3 };
+test('Zorlu Tırmanış: bir turda zor soruların hepsi doğru; Zirve: 5 bölümde 3 yıldız', () => {
+  const S = B.Store;
+  S.data = U.blank();
+  const d = S.data, ids = B.CATS.slice(0, 5).map((c) => c.id);
+  ids.slice(0, 4).forEach((id) => S.setStar(id, 3));
+  S.setStar(ids[4], 2);
   let got = O.award(d, '2026-12-03');
+  assert.ok(!got.includes('zor') && !got.includes('enzor'));
+  S.hardClear();
+  got = O.award(d, '2026-12-03');
   assert.ok(got.includes('zor') && !got.includes('enzor'));
-  d.cats.pattern.stars = [0, 0, 3];
+  S.setStar(ids[4], 3);
   got = O.award(d, '2026-12-03');
   assert.ok(got.includes('enzor'));
-  assert.ok(!O.BADGES.some((b) => /En Zor/.test(b.how)));
+  assert.ok(!O.BADGES.some((b) => /En Zor|seviyede/.test(b.how)));
+  /* tur sayacı bulut birleşiminde korunur */
+  assert.strictEqual(U.merge(U.blank(), U.parse(JSON.stringify(d))).zorTam, 1);
 });

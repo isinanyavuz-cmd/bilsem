@@ -5,16 +5,17 @@
   'use strict';
   const Bilsem = root.Bilsem = root.Bilsem || {};
 
-  /* Unvanlar: toplam yıldıza göre. Her unvan avatar çerçevesinin rengini de değiştirir (css: .rank-N). */
+  /* Unvanlar: toplam yıldıza göre. Bölüm başına en çok yıldız 9'dan 3'e inince eşikler küçültüldü (2026-12-05).
+     Her unvan avatar çerçevesinin rengini de değiştirir (css: .rank-N). */
   const RANKS = [
     { min: 0, name: 'Çaylak Kâşif' },
-    { min: 10, name: 'Meraklı Kâşif' },
-    { min: 25, name: 'Yıldız Avcısı' },
-    { min: 50, name: 'Gezegen Gezgini' },
-    { min: 90, name: 'Uzay Pilotu' },
-    { min: 140, name: 'Galaksi Kâşifi' },
-    { min: 200, name: 'Yıldız Ustası' },
-    { min: 280, name: 'Evren Bilgesi' },
+    { min: 6, name: 'Meraklı Kâşif' },
+    { min: 15, name: 'Yıldız Avcısı' },
+    { min: 30, name: 'Gezegen Gezgini' },
+    { min: 50, name: 'Uzay Pilotu' },
+    { min: 80, name: 'Galaksi Kâşifi' },
+    { min: 120, name: 'Yıldız Ustası' },
+    { min: 170, name: 'Evren Bilgesi' },
   ];
   /* { i, name, min, next: sonraki unvan ya da null, need: sonraki unvana kalan yıldız, p: 0-1 ilerleme } */
   function rankFor(stars) {
@@ -33,9 +34,9 @@
     { id: 'seri7', name: 'Bir Hafta Ateş', how: '7 gün üst üste çalış', art: 'flame', ok: (c) => c.streak >= 7 },
     { id: 'seri14', name: 'İki Hafta Ateş', how: '14 gün üst üste çalış', art: 'flame', ok: (c) => c.streak >= 14 },
     { id: 'tam', name: 'Üç Yıldız', how: 'Bir alıştırmada 3 yıldız al', art: 'yildiz', ok: (c) => c.maxStars >= 3 },
-    { id: 'zor', name: 'Zorlu Tırmanış', how: 'Zor seviyede yıldız kazan', art: 'kup-kirmizi', ok: (c) => c.topLevel >= 3 },
-    // En Zor kademesi kaldırılınca 'enzor' rozeti Zor'da 3 yıldıza bağlandı (kimlik aynı kaldı, kazanılmışsa durur)
-    { id: 'enzor', name: 'Zirve', how: 'Zor seviyede 3 yıldız al', art: 'kupa', ok: (c) => c.topFull >= 3 },
+    // Kademe seçimi kalkınca (2026-12-05) iki rozetin tarifi değişti; kimlikler aynı, kazanılmışsa durur
+    { id: 'zor', name: 'Zorlu Tırmanış', how: 'Bir turda zor soruların hepsini doğru yap', art: 'kup-kirmizi', ok: (c) => c.hardClears >= 1 },
+    { id: 'enzor', name: 'Zirve', how: '5 bölümde 3 yıldız al', art: 'kupa', ok: (c) => c.full3 >= 5 },
     { id: 'dogru50', name: '50 Doğru', how: 'Toplam 50 soruyu doğru yap', art: 'kup-sari', ok: (c) => c.ok >= 50 },
     { id: 'dogru200', name: '200 Doğru', how: 'Toplam 200 soruyu doğru yap', art: 'kup-mavi', ok: (c) => c.ok >= 200 },
     { id: 'dogru500', name: '500 Doğru', how: 'Toplam 500 soruyu doğru yap', art: 'kupa', ok: (c) => c.ok >= 500 },
@@ -48,16 +49,18 @@
 
   /* Kayıttan rozetlerin baktığı özet. today: 'YYYY-AA-GG' (seri için). */
   function summary(d, today) {
-    const U = Bilsem.StoreUtil, c = { seen: 0, ok: 0, maxStars: 0, topLevel: 0, topFull: 0, areaDone: {}, dailies: 0, streak: 0, spanBest: 0, exams: (d.exams || []).length };
+    const U = Bilsem.StoreUtil, c = { seen: 0, ok: 0, maxStars: 0, full3: 0, hardClears: d.zorTam || 0, areaDone: {}, dailies: 0, streak: 0, spanBest: 0, exams: (d.exams || []).length };
     const cats = d.cats || {};
     Object.keys(cats).forEach((k) => {
       const s = cats[k];
       c.seen += s.seen || 0; c.ok += s.ok || 0;
-      (s.stars || []).forEach((v, i) => { if (v > c.maxStars) c.maxStars = v; if (v > 0 && i + 1 > c.topLevel) c.topLevel = i + 1; if (v >= 3 && i + 1 > c.topFull) c.topFull = i + 1; });
+      const yz = s.yz || 0;
+      if (yz > c.maxStars) c.maxStars = yz;
+      if (yz >= 3) c.full3++;
     });
     (Bilsem.AREAS || []).forEach((a) => {
       const list = (Bilsem.CATS || []).filter((x) => x.area === a.id);
-      c.areaDone[a.id] = list.length > 0 && list.every((x) => cats[x.id] && (cats[x.id].stars || []).some((v) => v > 0));
+      c.areaDone[a.id] = list.length > 0 && list.every((x) => cats[x.id] && cats[x.id].yz > 0);
     });
     Object.keys(d.days || {}).forEach((k) => { if (d.days[k].daily) c.dailies++; });
     if (U && today) c.streak = U.streak(d.days || {}, today);
