@@ -64,7 +64,15 @@
   const ADMIN = 'yonetici';
   function adminEmail(cfg) { return emailFor(ADMIN, cfg); }
 
-  const api = { ADMIN, ADMIN_MIN_PW: 8, adminEmail, username, validName, nameError, capital, emailFor, passwordFor, nameOf, shownName, checkSignIn, checkSignUp, MIN_PW: 4 };
+  /* Yönetici sayfaları: tek liste. İlki merkezdir (yönetici girişinden sonra açılan sayfa); merkezdeki kartlar ve
+     yönetici sayfalarının üst çubuğu (js/yonetici-giris.js) buradan çizilir; yeni sayfa eklenince yalnız buraya yazılır.
+     Çocuğun uygulamasında bu sayfalara bağlantı yoktur: giriş ekranına yönetici adı ve şifresi yazılınca merkez açılır. */
+  const PAGES = [
+    { href: 'yonetici.html', name: 'Yönetici sayfası', desc: 'Bütün yönetici sayfaları ve giriş yapan hesapların listesi' },
+    { href: 'denetim.html', name: 'Soru denetimi', desc: 'Soruları tek tek gör; uygun, kaldır ya da düzelt diye işaretle' },
+    { href: 'tools/galeri.html', name: 'Görsel galeri', desc: 'Bütün soru türlerinin örnek görselleri' },
+  ];
+  const api = { PAGES, ADMIN, ADMIN_MIN_PW: 8, adminEmail, username, validName, nameError, capital, emailFor, passwordFor, nameOf, shownName, checkSignIn, checkSignUp, MIN_PW: 4 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BilsemLogin = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -159,6 +159,15 @@ window.BilsemAuth = {
       try { await signInWithEmailAndPassword(auth, e, password); } catch (err) { throw fail(err); }
       return;
     }
+    /* Yönetici: giriş ekranına yönetici kullanıcı adı ve şifresi yazılınca çocuğun uygulaması değil yönetici sayfası açılır.
+       Oturum yönetici sayfalarının kullandığı ayrı Firebase örneğinde ("yonetici", js/yonetici-giris.js) açılır;
+       uygulamanın kendi oturumuna dokunulmaz. Ana ekranda yönetici sayfalarına başka bağlantı yoktur. */
+    if (u.name === L.ADMIN) {
+      try { await signInWithEmailAndPassword(getAuth(initializeApp(cfg, 'yonetici')), u.email, L.passwordFor(password)); }
+      catch (err) { throw fail(err, true); }   // aynı adla yeniden initializeApp var olan örneği verir
+      location.assign('yonetici.html');
+      return;
+    }
     try { await signInWithEmailAndPassword(auth, u.email, L.passwordFor(password)); } catch (err) { throw fail(err, true); }
   },
   /* Hesap aç: kullanıcı adı zorunlu ve ekranda görünen ad olur. E-posta boşsa kullanıcı adıyla giriş yapılan
