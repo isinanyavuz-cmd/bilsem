@@ -82,24 +82,36 @@ test('şeffaf kâğıt: cevap, çevrilmiş kâğıtların birleşimidir', () => 
   });
 });
 
-test('küp yönü: üç boyutlu döndürmeyle aynı cevap', () => {
-  const NORMAL = { T: '0,0,1', B: '0,0,-1', E: '1,0,0', W: '-1,0,0', S: '0,1,0', N: '0,-1,0' };
-  const spin = { E: (v) => [v[2], v[1], -v[0]], S: (v) => [v[0], v[2], -v[1]] };   // sağa: üst -> +x; sola: üst -> +y
+test('küpün karşı yüzü: görünümler gerçek bir küpten, cevap tek', () => {
+  const NORMAL = { T: [0, 0, 1], B: [0, 0, -1], E: [1, 0, 0], W: [-1, 0, 0], S: [0, 1, 0], N: [0, -1, 0] };
+  const det = (a, b, c) => a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
   forEach('roll', (q, lv) => {
-    const m = q.meta;
-    let at = {};                                      // normal -> renk
-    for (const f of Object.keys(NORMAL)) at[NORMAL[f]] = m.start[f];
-    for (const d of m.dirs) {
-      const n = {};
-      for (const k of Object.keys(at)) n[spin[d](k.split(',').map(Number)).join(',')] = at[k];
-      at = n;
-    }
-    assert.strictEqual(m.answer, at[NORMAL[m.target]]);
+    const m = q.meta, cols = Object.values(m.faces), at = {}, opp = {};
+    assert.strictEqual(new Set(cols).size, 6);
+    for (const f of Object.keys(NORMAL)) at[m.faces[f]] = NORMAL[f];
+    [['T', 'B'], ['E', 'W'], ['S', 'N']].forEach((p) => { opp[m.faces[p[0]]] = m.faces[p[1]]; opp[m.faces[p[1]]] = m.faces[p[0]]; });
+    assert.strictEqual(m.answer, opp[m.target]);
     assert.strictEqual(correctKey(q), 'c' + m.answer);
-    assert.strictEqual(new Set(Object.values(m.start)).size, 6);
-    if (lv > 2) assert.strictEqual(m.dirs.length, lv - 1);
-    else if (lv === 2) assert.ok(m.dirs.length === 1 || (m.dirs.length === 2 && m.target === 'T'));   // 2. kademe: tek devrilme ya da iki devrilmede üst yüz
-    else assert.ok(m.dirs.length <= 1);
+    assert.strictEqual(m.views.length, lv === 1 ? 2 : 3);
+    const adj = new Set(), nb = new Set();
+    for (const v of m.views) {
+      const c = [v.T, v.E, v.S];
+      assert.strictEqual(det(at[v.T], at[v.E], at[v.S]), det(NORMAL.T, NORMAL.E, NORMAL.S), 'görünüm küpün gerçek bir köşesi (yön dahil)');
+      for (const a of c) for (const b of c) if (a !== b) { adj.add(a + b); if (a === m.target) nb.add(b); }
+    }
+    // üreticiden bağımsız: görünümlerle çelişmeyen bütün eşleştirmelerde karşı yüz aynı çıkmalı
+    const cand = new Set();
+    const rec = (left, pairs) => {
+      if (!left.length) { for (const p of pairs) { if (p[0] === m.target) cand.add(p[1]); if (p[1] === m.target) cand.add(p[0]); } return; }
+      for (let i = 1; i < left.length; i++) if (!adj.has(left[0] + left[i])) rec(left.filter((x, k) => k && k !== i), pairs.concat([[left[0], left[i]]]));
+    };
+    rec(cols, []);
+    assert.deepStrictEqual(Array.from(cand), [m.answer], 'tek çözüm');
+    const shown = new Set([].concat(...m.views.map((v) => [v.T, v.E, v.S])));
+    if (lv === 1) { assert.ok(m.views.every((v) => v.T === m.target)); assert.strictEqual(nb.size, 4); assert.ok(!shown.has(m.answer)); }
+    else if (lv === 2) { assert.strictEqual(nb.size, 4); assert.ok(shown.has(m.answer)); }
+    else assert.ok(nb.size >= 2 && nb.size <= 3, 'Zor: komşuların hepsi görünmez');
+    assert.ok(!q.options.some((o) => o.key === 'c' + m.target), 'sorulan renk şıklarda olmaz');
   });
 });
 

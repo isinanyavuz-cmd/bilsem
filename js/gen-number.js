@@ -19,7 +19,7 @@
 
   B.GEN.numseq = function (rng, level) {
     const q = { prompt: 'Soru işaretinin yerine hangi sayı gelmeli?' };
-    const kind = rng.pick([null, ['add', 'add', 'sub', 'alt'], ['grow', 'double', 'triple', 'inter', 'updown'],
+    const kind = rng.pick([null, ['add', 'add', 'sub', 'alt'], ['grow', 'grow', 'double', 'triple', 'inter', 'inter', 'updown', 'updown'],
       ['fib', 'mul2add', 'altmul', 'growdown', 'inter2', 'grow2'], ['trib', 'altmul', 'diffdbl', 'mul2sub', 'square']][level]);
     const seq = [];
     let why, minHole = 3;
@@ -41,12 +41,12 @@
       why = 'Sayılar sırayla ' + st[0] + ' ve ' + st[1] + ' artıyor: +' + st[0] + ', +' + st[1] + ', +' + st[0] + ', +' + st[1] + '…';
       minHole = 4;
     } else if (kind === 'grow') {
-      const k = rng.pick([1, 1, 2]);
-      let v = rng.int(1, 6);
+      const k = rng.pick([1, 2, 3]);
+      let v = rng.int(1, 12);
       for (let i = 0; i < 6; i++) { seq.push(v); v += k * (i + 1); }
       why = 'Artış her adımda büyüyor: +' + k + ', +' + 2 * k + ', +' + 3 * k + ', +' + 4 * k + '…';
     } else if (kind === 'double') {
-      const a = rng.int(1, 5);
+      const a = rng.int(1, 6);
       for (let i = 0; i < 6; i++) seq.push(a * Math.pow(2, i));
       why = 'Her sayı bir öncekinin 2 katı.';
     } else if (kind === 'inter') {

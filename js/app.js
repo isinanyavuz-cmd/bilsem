@@ -127,7 +127,7 @@
     fillgap: () => S.Grid.draw([[1, 2, 1], [2, 1, 2], [1, 2, 0]], ['blue', 'yellow'], 10, 9, 80, { hole: { r: 2, c: 2, h: 1 } }),
     overlay: () => S.board(8, 12, 52, 52, { glass: true, rx: 8 }) + S.block(16, 20, 17, 17, 'black', { flat: true }) + '<g opacity=".86">' + S.board(40, 32, 52, 52, { glass: true, rx: 8 }) + '</g>' +
       S.block(42, 46, 17, 17, 'black', { flat: true }) + S.block(64, 56, 17, 17, 'black', { flat: true }),
-    roll: () => { const c = S.isoCube({ T: 'yellow', S: 'blue', E: 'red' }, 34); return at(6, (100 - c.h) / 2 + 4, c.inner) + S.turn(64, 46, 24, -80, 6, { w: 6 }); },
+    roll: () => { const c = S.isoCube({ T: 'yellow', S: 'blue', E: 'red' }, 34); return at(2, (100 - c.h) / 2 + 4, c.inner) + S.mark(82, 50, '?', 40); },
     view: () => { const c = S.cubes([[2, 1], [1, 0]], 20, S.CUBE_TONES[1]); return at(4 + (60 - c.w) / 2, (100 - c.h) / 2, c.inner) + S.eye(80, 28, 34, -1) + S.arrow(76, 42, 66, 52, { color: S.STIL.accent, w: 4.5 }); },
     net: () => [[1, 0], [0, 1], [1, 1], [2, 1], [3, 1], [1, 2]].map((p) => S.board(p[0] * 23 + 4, p[1] * 23 + 14, 23, 23, { paper: true, rx: 3 })).join(''),
     sym: () => S.Grid.draw([[1, 0, 0, 0], [1, 1, 0, 0], [0, 1, 0, 0], [1, 0, 0, 0]], ['blue'], 10, 9, 80, { zone: (r, c) => c > 1 }) + S.dash('M50 3V97', { w: 4, dash: '8 6' }),

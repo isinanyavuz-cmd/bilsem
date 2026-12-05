@@ -454,6 +454,8 @@ svg { display: block; }
 }
 .opt-svg { width: min(100%, 136px); height: auto; }
 .ex-svg { display: block; height: 64px; width: auto; max-width: 100%; margin: 6px 0; }
+/* Gölge Bulma: şık, sorudaki resmin karartılmış hâli (emoji de olsa dış çizgi birebir aynı kalır) */
+.opt-svg.golge { filter: brightness(0) opacity(.86); }
 .opt-svg-row { width: 100%; max-width: 330px; max-height: 60px; }
 .opt-num { font: 800 clamp(36px, 8vw, 54px)/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .opt-num-sm { font-size: clamp(27px, 6vw, 40px); letter-spacing: 2px; }
