@@ -774,6 +774,11 @@
       '<div class="set-row"><span>Veli şifresi</span><button type="button" class="btn btn-ghost btn-sm" data-act="pin-change">Değiştir</button></div>' +
       '<div class="set-row"><span>Bütün ilerlemeyi sil</span><button type="button" class="btn btn-ghost btn-sm" data-act="reset-ask">Sıfırla</button></div>' +
       '</div>' +
+      /* Yönetici sayfaları: çocuğun ekranında görünmez; yalnız veli şifresinin arkasındaki bu panelden ulaşılır.
+         Her sayfa ayrıca yönetici kullanıcı adı ve şifresini ister (js/yonetici-giris.js). */
+      '<div class="card admin-links"><h2>Yönetici sayfaları</h2>' +
+      ((window.BilsemLogin || {}).PAGES || []).map((p) => '<div class="set-row"><span><b>' + p.name + '</b><small>' + p.desc + '</small></span><a class="btn btn-ghost btn-sm" href="' + p.href + '">Aç</a></div>').join('') +
+      '<p class="note">Soru denetimi ve Giriş yapanlar, yönetici kullanıcı adı ve şifresiyle açılır. Her sayfanın üstünde buraya dönüş bağlantısı vardır.</p></div>' +
       '<div class="card"><h2>Sınav hakkında</h2>' +
       '<p class="note">BİLSEM genel zihinsel yetenek ön değerlendirmesi tablet üzerinde yapılır. Soru sayısı ve süre her yıl MEB kılavuzunda duyurulur; deneme uzunluğunu o yılın kılavuzuna göre seçin.</p>' +
       '<p class="note">Buradaki sorular çıkmış sınav sorusu değildir. Aynı beceri alanlarında her seferinde yeniden üretilen alıştırmalardır; bu yüzden ezberlenemez.</p>' +
@@ -986,7 +991,8 @@
     return '<div class="page login">' +
       '<header class="login-hero">' + enes('selam') +
       '<div><span class="brand-name">Enes BİLSEM\'e Hazırlanıyor</span><span class="brand-sub">' + (reset ? 'Şifreni mi unuttun? Sorun değil.' : authMode === 'up' ? 'Yeni hesap aç, hemen başla' : 'Devam etmek için giriş yap') + '</span></div></header>' +
-      '<section class="card login-card">' + form + '</section></div>';
+      '<section class="card login-card">' + form + '</section>' +
+      '<a class="login-admin" href="yonetici.html">Yönetici girişi</a></div>';
   }
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 

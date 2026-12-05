@@ -1080,3 +1080,10 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
   .an-rec li { grid-template-columns: 18px 1fr; }
   .an-rec li span { grid-column: 2; }
 }
+
+/* Yönetici sayfalarına geçiş: veli panelindeki kart ve giriş ekranının altındaki küçük bağlantı */
+a.btn { text-decoration: none; }
+.admin-links .set-row > span { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; }
+.admin-links .set-row small { font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.admin-links .set-row:last-of-type { border-bottom: 0; }
+.login-admin { align-self: center; margin-top: 4px; padding: 10px; font-size: 13px; font-weight: 700; color: var(--ink-soft); }

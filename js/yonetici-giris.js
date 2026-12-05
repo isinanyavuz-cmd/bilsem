@@ -39,9 +39,12 @@ const CSS = `
 .yg-adim { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-weight: 600; }
 .yg-kur { max-width: 640px; }
 .yg-err { color: var(--bad-ink, var(--bad, #c0392b)); font-weight: 700; min-height: 1.2em; }
-.yg-bar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; max-width: 900px; margin: 0 auto; padding: 10px 14px 0;
+.yg-bar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; max-width: 900px; margin: 0 auto; padding: 10px 14px 0;
   font: 700 14px/1.2 var(--font-body, system-ui, sans-serif); color: var(--ink-soft, var(--mute, #666)); }
-.yg-bar a { color: inherit; }
+.yg-bar a { color: inherit; padding: 6px 0; }
+.yg-bar b { color: var(--ink, #222); padding: 6px 0; border-bottom: 3px solid var(--sun, var(--acc, #6c4fd1)); }
+.yg-bar .yg-kim { margin-left: auto; }
+a.yg-link { color: var(--ink-soft, var(--mute, #666)); }
 .yg-bar button { font: inherit; padding: 6px 12px; border-radius: 10px; border: 2px solid var(--line-strong, var(--line, #bbb)); background: transparent; color: inherit; cursor: pointer; }
 `;
 
@@ -56,6 +59,13 @@ const MSG = {
   'auth/operation-not-allowed': 'E-posta/şifre girişi Firebase\'de açık değil.',
 };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* Sayfalar arası gezinti: uygulamaya dönüş + bütün yönetici sayfaları (liste js/kullanici.js PAGES). Bulunulan sayfa işaretlenir. */
+function gezinti() {
+  const burada = location.pathname.split('/').pop() || 'index.html';
+  return '<a class="yg-ev" href="index.html">← Uygulamaya dön</a>' + L.PAGES.map((p) =>
+    p.href.split('/').pop() === burada ? '<b aria-current="page">' + p.name + '</b>' : '<a href="' + p.href + '">' + p.name + '</a>').join('');
+}
 
 function yoneticiKapisi({ kutu, baslik, acilinca, kapaninca }) {
   if (!document.getElementById('yg-css')) {
@@ -86,7 +96,8 @@ function yoneticiKapisi({ kutu, baslik, acilinca, kapaninca }) {
       '<p class="yg-err" role="alert">' + esc(sonHata) + '</p>' +
       '<button class="yg-btn" type="submit">' + (ac ? 'Hesabı aç ve gir' : 'Giriş yap') + '</button>' +
       '<button class="yg-link" type="button" data-mod="' + (ac ? 'giris' : 'ac') + '">' +
-      (ac ? 'Hesap zaten açık: girişe dön' : 'Yönetici hesabı henüz yok mu? İlk kez aç') + '</button></form>';
+      (ac ? 'Hesap zaten açık: girişe dön' : 'Yönetici hesabı henüz yok mu? İlk kez aç') + '</button>' +
+      '<a class="yg-link" href="index.html">← Uygulamaya dön</a></form>';
     sonHata = '';
     const f = kutu.querySelector('form'), err = f.querySelector('.yg-err');
     f.querySelector('[data-mod]').onclick = () => { mod = ac ? 'giris' : 'ac'; form(); };
@@ -118,10 +129,9 @@ function yoneticiKapisi({ kutu, baslik, acilinca, kapaninca }) {
 
   function bar(user) {
     const ad = L.nameOf(user.email, cfg);
-    const diger = /yonetici\.html/.test(location.pathname) ? ['denetim.html', 'Soru denetimi'] : ['yonetici.html', 'Giriş yapanlar'];
-    kutu.innerHTML = '<div class="yg-bar"><span>' + esc(ad === L.ADMIN ? 'Yönetici' : ad ? L.shownName(ad) : (user.email || 'Hesap')) + ' olarak girdin</span>' +
-      '<a href="' + diger[0] + '">' + diger[1] + '</a>' +
-      '<button type="button" data-cik>Çıkış yap</button></div>';
+    kutu.innerHTML = '<nav class="yg-bar" aria-label="Yönetici sayfaları">' + gezinti() +
+      '<span class="yg-kim">' + esc(ad === L.ADMIN ? 'Yönetici' : ad ? L.shownName(ad) : (user.email || 'Hesap')) + ' olarak girdin</span>' +
+      '<button type="button" data-cik>Çıkış yap</button></nav>';
     kutu.querySelector('[data-cik]').onclick = () => signOut(auth);
   }
 

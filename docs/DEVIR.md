@@ -108,6 +108,15 @@ Node içinde soru üretmek: `const B = require('./tests/load.js'); B.generate('m
 | `tools/analiz-ornek.js` | Analiz ekranı için sahte örnek veri (gerçek veri değil). |
 | `tools/sync-kontrol.js` | Bilgisayarlar arası depo eşitliği denetimi. |
 
+### Sayfalar arası geçiş
+
+- Çocuğun ana ekranında yönetici sayfalarına bağlantı yoktur. Yol: ana ekran → **Veli paneli** (veli şifresi) →
+  en alttaki **Yönetici sayfaları** kartı (Soru denetimi, Giriş yapanlar, Görsel galeri). Grafik analizi de veli panelinin içindedir.
+- Giriş ekranının altında küçük bir **Yönetici girişi** bağlantısı vardır (uygulamaya girmeden `yonetici.html`'e gider).
+- Yönetici sayfalarının üst çubuğunda "Uygulamaya dön" ve öbür sayfalar bulunur.
+- Sayfa listesi tek yerde: `js/kullanici.js` içindeki `PAGES`. Yeni sayfa eklenince oraya (ve `tools/galeri.html` üstündeki çubuğa) yaz;
+  `tests/sayfa-baglanti.test.js` denetler.
+
 ### Üreteçlerin dağılımı
 
 | Dosya | Türler |
