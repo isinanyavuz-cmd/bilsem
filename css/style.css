@@ -279,6 +279,16 @@ svg { display: block; }
 .kilit-ico { position: absolute; inset: 0; display: grid; place-items: center; }
 .kilit-ico svg { width: 46%; height: 46%; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .18)); }
 .kilit-not { color: var(--ink-soft); font-size: 14px; }
+/* bölümün üç adımı (Kolay, Orta, Zor): kartta noktalar, pencerede adım düğmeleri */
+.cat-alt { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 10px; }
+.adimlar { display: inline-flex; gap: 4px; }
+.adimlar i { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--area) 55%, var(--line-strong)); }
+.adimlar i.on { background: var(--area); box-shadow: none; }
+.cat.siradaki { box-shadow: inset 0 0 0 3px var(--sun-dark), inset 0 -6px 0 color-mix(in srgb, var(--area) 28%, transparent), var(--shadow); }
+.sira-etiket { position: absolute; z-index: 1; top: -9px; right: 12px; padding: 4px 10px; box-shadow: 0 2px 0 var(--sun-dark); border-radius: 999px; background: var(--sun); color: var(--sun-ink); font: 800 11px/1.1 var(--font-body); }
+.adim-no { display: block; margin-bottom: 4px; font: 800 12px/1 var(--font-body); font-style: normal; letter-spacing: .02em; color: var(--ink-soft); }
+.level.adim-kilit { opacity: .6; box-shadow: inset 0 0 0 2px var(--line); cursor: default; }
+.adim-kilit-ico svg { width: 30px; height: 30px; display: block; }
 .note.dilim b { color: var(--ink); }
 .tbl-star { display: inline-flex; align-items: center; gap: 4px; }
 .tbl-star svg { width: 15px; height: 15px; }
