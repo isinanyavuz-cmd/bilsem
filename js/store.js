@@ -12,7 +12,7 @@
 
   const spanBlank = () => ({ plays: 0, best: { 1: { both: 0, fwd: 0, bwd: 0 }, 2: { both: 0, fwd: 0, bwd: 0 }, 3: { both: 0, fwd: 0, bwd: 0 } } });
   function blank() {
-    return { v: 3, settings: { sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, bk: 2, ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -32,7 +32,13 @@
      v1 (ilk sürüm: kolay, orta, zor): eski orta = 1. kademe, eski zor = 2. kademe; eski kolayın karşılığı yok.
      v2 (üç kademe): her kademe bir yukarı kayar; altına yeni 1. kademe eklenir.
      Hiç çözülmemiş konular 1. kademeden başlar. */
-  const catBlank = () => ({ stars: [0, 0, 0], seen: 0, ok: 0, ms: 0, recent: [], skill: 1 });
+  const catBlank = () => ({ stars: [0, 0, 0], yz: 0, seen: 0, ok: 0, ms: 0, recent: [], skill: 1 });
+  /* Bölümün toplam yıldıza katkısı: bölüm yıldızı (yz) + eski kademe yıldızlarından artan (toplam - en iyisi).
+     Eski kayıtta yz en iyi kademe yıldızıyla başladığı için bu, geçişte eski toplamın aynısıdır. */
+  function catTotal(c) {
+    const st = Array.isArray(c.stars) ? c.stars : [];
+    return (c.yz || 0) + st.reduce((a, b) => a + (b || 0), 0) - Math.max.apply(null, [0].concat(st.map((v) => v || 0)));
+  }
   function migrate(d) {
     if (!d || (d.v !== 1 && d.v !== 2)) return d;
     Object.keys(d.cats || {}).forEach((k) => {
@@ -128,16 +134,11 @@
         const cats = {};
         Object.keys(out.cats || {}).forEach((k) => { if (Bilsem.catById(k)) cats[k] = dropTop(out.cats[k]); });
         out.cats = cats;
-        /* Bölüm kuralı değişti (bk 2: sıradaki bölüm, üç kademe de geçilince açılır). Eski kuralla açılmış
-           bölümler kilitlenmesin diye bir kez `acik` işareti alır; kazanılmış hiçbir bölüm kapanmaz. */
-        if (!(d.bk >= 2)) {
-          Bilsem.CATS.forEach((c) => {
-            if (!Bilsem.prevCat(c.id) || !Bilsem.catOpenOld(cats, c.id)) return;
-            if (!cats[c.id]) cats[c.id] = catBlank();
-            cats[c.id].acik = 1;
-          });
-          out.bk = 2;
-        }
+        /* Bölümün tek yıldızı (yz, 0-3): kademe başına yıldız tutulan eski kayıtlarda en iyi kademedeki yıldızdır.
+           Eski kademe yıldızları (stars) artık yazılmaz ama kayıtta durur; toplam yıldız onlarla hesaplanır (catTotal),
+           böylece kimsenin toplamı, unvanı ya da açık bölümü eksilmez. Her okumada çalışır, yz yalnızca artar. */
+        Object.keys(cats).forEach((k) => { cats[k].yz = Math.max(0, Math.min(3, Math.max(Number(cats[k].yz) || 0, Math.max.apply(null, [0].concat(cats[k].stars))))); });
+        out.zorTam = Number(out.zorTam) || 0;
         out.ts = Number(out.ts) || 0;
         out.sts = Number(out.sts) || 0;
         out.shash = typeof out.shash === 'string' ? out.shash : '';
@@ -175,7 +176,7 @@
       if (!n) { out.cats[k] = JSON.parse(JSON.stringify(o)); return; }
       const base = (o.seen || 0) > (n.seen || 0) ? JSON.parse(JSON.stringify(o)) : n;
       base.stars = [0, 1, 2].map((i) => Math.max((o.stars || [])[i] || 0, (n.stars || [])[i] || 0));
-      if (o.acik || n.acik) base.acik = 1;
+      base.yz = Math.max(o.yz || 0, n.yz || 0);
       out.cats[k] = base;
     });
     // günler
@@ -204,6 +205,7 @@
       const o = older.badges[k], n = out.badges[k];
       out.badges[k] = n && String(n) < String(o) ? n : o;
     });
+    out.zorTam = Math.max(out.zorTam || 0, older.zorTam || 0);
     out.ts = Math.max(a.ts || 0, b.ts || 0);
     return out;
   }
@@ -323,9 +325,9 @@
       if (ok) d.ok++;
     },
     /* En iyi yıldız saklanır; yeni kazanılan yıldız sayısını döndürür (rekor kırılmadıysa 0). */
-    setStars(id, level, stars) {
-      const c = this.cat(id), old = c.stars[level - 1] || 0;
-      if (stars > old) { c.stars[level - 1] = stars; return stars - old; }
+    setStar(id, stars) {
+      const c = this.cat(id), old = c.yz || 0;
+      if (stars > old) { c.yz = stars; return stars - old; }
       return 0;
     },
     /* Konudaki seviye tahmini (Bilsem.Seviye.estimate); hiç çözülmemiş konuda null. */
@@ -342,10 +344,12 @@
       return { all: Bilsem.Seviye.combine(list), areas: areas };
     },
     workLevel(id) { return Math.max(1, Math.min(Bilsem.TOP || 3, Math.floor(this.cat(id).skill))); },
-    /* Toplam yıldız: kategori yıldızları + her günün görevinden kazanılan en iyi yıldız */
+    /* Bir tur zor sorularının hepsi doğru bitti ("Zorlu Tırmanış" rozeti buna bakar) */
+    hardClear() { this.data.zorTam = (this.data.zorTam || 0) + 1; },
+    /* Toplam yıldız: bölüm yıldızları + her günün görevinden kazanılan en iyi yıldız */
     totalStars() {
       let n = 0;
-      Object.keys(this.data.cats).forEach((k) => { this.data.cats[k].stars.forEach((s) => { n += s; }); });
+      Object.keys(this.data.cats).forEach((k) => { n += catTotal(this.data.cats[k]); });
       Object.keys(this.data.days).forEach((k) => { n += this.data.days[k].stars || 0; });
       return n;
     },
@@ -419,7 +423,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { dayKey: dayKey, addDays: addDays, starsFor: starsFor, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
+  Bilsem.StoreUtil = { dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);

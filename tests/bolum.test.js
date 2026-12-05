@@ -20,60 +20,43 @@ test('yalnız her alanın ilk bölümü açık başlar', () => {
   });
 });
 
-test('bölümün adımları: Kolay açık başlar, geçilen adım sıradakini açar', () => {
-  const S = B.Store;
-  S.data = U.blank();
-  const [first] = B.areaCats('sayisal'), cats = S.data.cats;
-  assert.deepStrictEqual([1, 2, 3].map((lv) => B.stepOpen(cats, first.id, lv)), [true, false, false]);
-  assert.strictEqual(B.nextStep(cats, first.id), 1);
-  S.setStars(first.id, 1, U.starsFor(2, 5));   // 2/5: adım geçilmez
-  assert.ok(!B.stepOpen(cats, first.id, 2));
-  S.setStars(first.id, 1, U.starsFor(3, 5));
-  assert.deepStrictEqual([1, 2, 3].map((lv) => B.stepOpen(cats, first.id, lv)), [true, true, false]);
-  assert.strictEqual(B.nextStep(cats, first.id), 2);
-  S.setStars(first.id, 2, U.starsFor(4, 5));
-  assert.ok(B.stepOpen(cats, first.id, 3));
-  assert.strictEqual(B.nextStep(cats, first.id), 3);
-  S.setStars(first.id, 3, U.starsFor(5, 5));
-  assert.strictEqual(B.nextStep(cats, first.id), 0);
-});
-
-test('sıradaki bölüm ancak Kolay, Orta ve Zor adımlarının üçü de geçilince (her biri 3/5) açılır; açılan kalıcı', () => {
+test('5 soruda 3 doğru (1 yıldız) sıradaki bölümü açar, 2 doğru açmaz; açılan kalıcı', () => {
   const S = B.Store;
   S.data = U.blank();
   const [first, second, third] = B.areaCats('sayisal'), cats = S.data.cats;
-  S.setStars(first.id, 1, U.starsFor(5, 5));
-  assert.ok(!B.catOpen(cats, second.id), 'yalnız Kolay yetmez');
-  S.setStars(first.id, 2, U.starsFor(3, 5));
-  assert.ok(!B.catOpen(cats, second.id), 'Kolay ve Orta yetmez');
-  S.setStars(first.id, 3, U.starsFor(2, 5));
-  assert.ok(!B.catOpen(cats, second.id), 'Zor 2/5 yetmez');
-  S.setStars(first.id, 3, U.starsFor(3, 5));
+  S.setStar(first.id, U.starsFor(2, 5));
+  assert.ok(!B.catOpen(cats, second.id));
+  S.setStar(first.id, U.starsFor(3, 5));
   assert.ok(B.catPassed(cats, first.id));
   assert.ok(B.catOpen(cats, second.id));
   assert.ok(!B.catOpen(cats, third.id));
-  S.setStars(first.id, 3, U.starsFor(1, 5));   // kötü tur yıldızı düşürmez
+  S.setStar(first.id, U.starsFor(1, 5));   // kötü tur yıldızı düşürmez
   assert.ok(B.catOpen(cats, second.id));
-  /* yeni kuralla tutulan kayıt okunup yazılınca kural gevşemez */
   const again = U.parse(JSON.stringify(S.data));
   assert.ok(B.catOpen(again.cats, second.id) && !B.catOpen(again.cats, third.id));
-  const fresh = U.parse(JSON.stringify(Object.assign(U.blank(), { cats: { [first.id]: { stars: [3, 0, 0], seen: 5, ok: 5, ms: 0, recent: [], skill: 1 } } })));
-  assert.ok(!B.catOpen(fresh.cats, second.id), 'yeni kayıtta tek kademe sıradaki bölümü açmaz');
 });
 
-test('eski kayıt (ilk kural): açılmış bölümler açık kalır; bulut birleşiminde korunur', () => {
+test('eski kayıt (kademe başına yıldız): bölüm yıldızı en iyi kademe, toplam ve açık bölümler eksilmez', () => {
   const list = B.areaCats('uzamsal');
-  const old = Object.assign(U.blank(), { cats: { [list[3].id]: { stars: [0, 2, 0], seen: 10, ok: 6, ms: 0, recent: [], skill: 2 } } });
-  delete old.bk;   // kural değişmeden önce yazılmış kayıt
+  const old = Object.assign(U.blank(), { cats: {
+    [list[0].id]: { stars: [3, 2, 1], seen: 30, ok: 24, ms: 0, recent: [], skill: 3 },
+    [list[3].id]: { stars: [0, 2, 0], seen: 10, ok: 6, ms: 0, recent: [], skill: 2 },
+  } });
+  old.cats[list[0].id].acik = 1; old.bk = 2;   // ara sürümlerin bıraktığı alanlar zararsızdır
   const a = U.parse(JSON.stringify(old));
-  assert.strictEqual(a.bk, 2);
-  assert.ok(B.catOpen(a.cats, list[3].id), 'yıldızlı bölüm açık');
-  assert.ok(B.catOpen(a.cats, list[4].id), 'eski kuralla açılmış bölüm açık kalır');
-  assert.ok(!B.catOpen(a.cats, list[2].id));
-  assert.ok(!B.catOpen(a.cats, list[5].id));
-  assert.ok(B.stepOpen(a.cats, list[3].id, 2) && B.stepOpen(a.cats, list[3].id, 3), 'yıldızlı kademe ve sonraki adım açık');
-  const m = U.merge(U.blank(), a);
+  assert.strictEqual(a.cats[list[0].id].yz, 3);
+  assert.strictEqual(a.cats[list[3].id].yz, 2);
+  const S = B.Store;
+  S.data = a;
+  assert.strictEqual(S.totalStars(), 8, 'eski toplam (3+2+1 ve 2) aynı kalır');
+  assert.ok(B.catOpen(a.cats, list[1].id), 'yıldızlı bölümün ardındaki bölüm açık');
+  assert.ok(B.catOpen(a.cats, list[3].id) && B.catOpen(a.cats, list[4].id));
+  assert.ok(!B.catOpen(a.cats, list[2].id) && !B.catOpen(a.cats, list[5].id));
+  /* yeni düzende kazanılan yıldız toplamı yalnız artırır */
+  assert.strictEqual(S.setStar(list[3].id, 3), 1);
+  assert.strictEqual(S.totalStars(), 9);
+  assert.strictEqual(S.setStar(list[0].id, 2), 0);
+  const m = U.merge(U.blank(), U.parse(JSON.stringify(S.data)));
+  assert.strictEqual(m.cats[list[3].id].yz, 3);
   assert.ok(B.catOpen(m.cats, list[4].id));
-  const again = U.parse(JSON.stringify(m));
-  assert.ok(B.catOpen(again.cats, list[4].id) && !B.catOpen(again.cats, list[5].id));
 });
