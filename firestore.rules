@@ -2,10 +2,9 @@ rules_version = '2';
 
 // Her kullanıcı yalnızca kendi ilerleme kaydını okuyabilir ve yazabilir.
 // Veli sayfaları (denetim.html: soru denetim kararları, yonetici.html: giriş yapanlar) yalnızca yönetici hesabına açıktır.
-// Yönetici hesabı: "yonetici" kullanıcı adı (yonetici@bilsemehenya.firebaseapp.com), hesap kimliğine sabitlenir.
-// Kurulum: denetim.html'de "İlk kez aç" ile hesabı aç; sayfa bu kuralları senin hesap kimliğin yerleştirilmiş
-// olarak gösterir. Firebase konsolunda Firestore → Kurallar bölümüne o metni yapıştırıp "Yayınla" de.
-// (Bu dosyada YONETICI_UID yer tutucudur; olduğu gibi yayınlanırsa kimse yönetici olmaz.)
+// Yönetici hesabı: "yonetici" kullanıcı adı (yonetici@bilsemehenya.firebaseapp.com), aşağıda hesap kimliğine sabitli.
+// Hesap 2026-12-05'te açıldı. Bu dosyayı Firebase konsolunda Firestore → Kurallar bölümüne olduğu gibi yapıştırıp "Yayınla" de.
+// Hesap silinip yeniden açılırsa kimlik değişir: denetim.html "Son adım" ekranında yeni kimlikli kuralları gösterir.
 service cloud.firestore {
   match /databases/{database}/documents {
     // Yönetici: kullanıcı adı hesabının e-postası (js/kullanici.js ADMIN ile aynı olmalı; test denetler) VE
@@ -13,7 +12,7 @@ service cloud.firestore {
     // Eski yol da çalışır: konsoldan elle açılmış admins/{hesap kimliği} kaydı. Uygulama admins'e yazamaz.
     function isAdmin() {
       return request.auth != null
-        && ((request.auth.token.email == 'yonetici@bilsemehenya.firebaseapp.com' && request.auth.uid == 'YONETICI_UID')
+        && ((request.auth.token.email == 'yonetici@bilsemehenya.firebaseapp.com' && request.auth.uid == 'XPUru22qebUC4U50a99KJSPnM4r1')
           || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 

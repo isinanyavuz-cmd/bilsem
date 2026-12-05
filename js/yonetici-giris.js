@@ -19,7 +19,6 @@ import {
 } from './vendor/firebase.js';
 
 const L = window.BilsemLogin, cfg = window.BILSEM_FIREBASE;
-const UID_YERI = 'YONETICI_UID';   // firestore.rules içindeki yer tutucu
 
 const CSS = `
 .yg { max-width: 460px; margin: 24px auto; padding: 20px; border-radius: 20px; background: var(--surface, var(--card, #fff)); color: var(--ink, #222);
@@ -133,7 +132,8 @@ function yoneticiKapisi({ kutu, baslik, acilinca, kapaninca }) {
     let metin = '';
     try {
       const res = await fetch('firestore.rules', { cache: 'no-store' });
-      metin = res.ok ? (await res.text()).replace("'" + UID_YERI + "'", "'" + u.uid + "'") : '';
+      // yer tutucu ya da eski bir kimlik: isAdmin() içindeki uid bu hesabın kimliğiyle değiştirilir
+      metin = res.ok ? (await res.text()).replace(/(request\.auth\.uid == ')[A-Za-z0-9_]+(')/, '$1' + u.uid + '$2') : '';
     } catch (e) { /* aşağıda söylenir */ }
     const konsol = 'https://console.firebase.google.com/project/' + encodeURIComponent(cfg.projectId) + '/firestore/rules';
     kutu.innerHTML = '<div class="yg yg-kur"><h1>Son adım: kuralları yayınla</h1>' +
