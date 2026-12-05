@@ -3,13 +3,16 @@ const assert = require('node:assert');
 const B = require('./load.js');
 const U = B.StoreUtil;
 
-test('yıldızlar: 9+ doğru 3, 7+ doğru 2, 5+ doğru 1', () => {
+test('yıldız dilimleri: 5 soruda 3 doğru 1, 4 doğru 2, hepsi doğru 3 yıldız', () => {
+  assert.deepStrictEqual([0, 1, 2, 3, 4, 5].map((k) => U.starsFor(k, 5)), [0, 0, 0, 1, 2, 3]);
   assert.strictEqual(U.starsFor(10, 10), 3);
-  assert.strictEqual(U.starsFor(9, 10), 3);
-  assert.strictEqual(U.starsFor(8, 10), 2);
+  assert.strictEqual(U.starsFor(9, 10), 2);
   assert.strictEqual(U.starsFor(7, 10), 2);
-  assert.strictEqual(U.starsFor(5, 10), 1);
-  assert.strictEqual(U.starsFor(4, 10), 0);
+  assert.strictEqual(U.starsFor(6, 10), 1);
+  assert.strictEqual(U.starsFor(5, 10), 0);
+  assert.strictEqual(U.starsFor(7, 7), 3);
+  assert.strictEqual(U.starsFor(5, 7), 2);
+  assert.strictEqual(U.starsFor(4, 7), 0);
   assert.strictEqual(U.starsFor(0, 0), 0);
 });
 

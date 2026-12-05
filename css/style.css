@@ -269,6 +269,17 @@ svg { display: block; }
 .cat-stars { display: inline-flex; align-items: center; gap: 5px; font: 800 15px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .cat-stars svg { width: 18px; height: 18px; }
 .cat-stars i { font: 700 13px/1 var(--font-body); color: var(--ink-soft); }
+/* aşamalı bölümler */
+.cat { position: relative; }
+.bolum-no { position: absolute; top: 8px; left: 10px; font: 800 11px/1 var(--font-body); letter-spacing: .02em; color: var(--ink-soft); }
+.cat-ico, .sheet-head .cat-ico { position: relative; }
+.cat.kilitli { background: color-mix(in srgb, var(--surface) 80%, var(--paper)); box-shadow: inset 0 -6px 0 var(--line), var(--shadow); }
+.cat.kilitli .cat-ico > :not(.kilit-ico), .kilitli-ico > :not(.kilit-ico) { filter: grayscale(1); opacity: .35; }
+.cat.kilitli .cat-name, .cat.kilitli .cat-desc { opacity: .6; }
+.kilit-ico { position: absolute; inset: 0; display: grid; place-items: center; }
+.kilit-ico svg { width: 46%; height: 46%; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .18)); }
+.kilit-not { color: var(--ink-soft); font-size: 14px; }
+.note.dilim b { color: var(--ink); }
 .tbl-star { display: inline-flex; align-items: center; gap: 4px; }
 .tbl-star svg { width: 15px; height: 15px; }
 
@@ -876,6 +887,7 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
   font: 800 19px/1.1 var(--font-display); animation: starpop .5s .5s cubic-bezier(.2, 1.6, .4, 1) backwards;
 }
 .kazanc svg { width: 24px; height: 24px; }
+.kazanc-bolum { background: #dff5e4; box-shadow: inset 0 0 0 2px var(--good, #2f9e57); animation-delay: .6s; }
 .kazanc-unvan { background: #ece0ff; box-shadow: inset 0 0 0 2px var(--a-uzamsal); animation-delay: .7s; }
 .rozet-yeni { width: 100%; }
 .rozet-yeni .rozetler { display: flex; flex-wrap: wrap; justify-content: center; }
