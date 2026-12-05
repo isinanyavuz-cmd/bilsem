@@ -46,6 +46,9 @@
 .dn-dot.on { box-shadow: inset 0 0 0 3px var(--area); }
 .dn-id { font-size: 13px; color: var(--ink-soft); word-break: break-all; }
 .dn-id code { font-size: 12px; }
+.dn-prev { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); font-size: 14px; font-weight: 700; color: var(--ink-soft); }
+.dn-prev .dn-not { flex-basis: 100%; }
+#den[hidden] { display: none; }
 .dn-quiz { display: flex; flex-direction: column; gap: 14px; }
 .dn-quiz .opt { cursor: default; }
 .dn-quiz .opt.dim { opacity: 1; }

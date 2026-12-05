@@ -4,7 +4,7 @@
  * Ayrıca bütün damgalardan tek bir sürüm kodu üretip <div id="app" data-surum="..."> içine yazar;
  * uygulama bu kodu ana sayfanın altında gösterir.
  *
- *   node tools/surum.js        -> index.html ve denetim.html dosyalarını günceller (her değişiklikten sonra çalıştırılır)
+ *   node tools/surum.js        -> index.html ve denetim.html, yonetici.html dosyalarını günceller (her değişiklikten sonra çalıştırılır)
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,8 +29,8 @@ function stamp(html, read) {
 module.exports = { stamp: stamp };
 
 if (require.main === module) {
-  /* Uygulama (index.html) sürüm kodunu taşır; denetim paneli (denetim.html) yalnızca damgalanır. */
-  ['index.html', 'denetim.html'].forEach((name, i) => {
+  /* Uygulama (index.html) sürüm kodunu taşır; veli sayfaları (denetim.html, yonetici.html) yalnızca damgalanır. */
+  ['index.html', 'denetim.html', 'yonetici.html'].forEach((name, i) => {
     const file = path.join(root, name);
     if (!fs.existsSync(file)) return;
     const before = fs.readFileSync(file, 'utf8');

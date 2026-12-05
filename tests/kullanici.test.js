@@ -71,3 +71,11 @@ test('görünen ad büyük harfle başlar (TDK)', () => {
   assert.equal(L.capital('  ali can '), 'Ali can');
   assert.equal(L.capital(''), '');
 });
+
+test('yönetici hesabı kurallardakiyle aynı e-postaya çevrilir', () => {
+  const rules = require('fs').readFileSync(require('path').join(__dirname, '..', 'firestore.rules'), 'utf8');
+  const fb = { authDomain: 'bilsemehenya.firebaseapp.com' };
+  assert.equal(L.emailFor(L.username('Yonetici'), fb), L.adminEmail(fb));
+  assert.ok(rules.includes("request.auth.token.email == '" + L.adminEmail(fb) + "'"), 'firestore.rules yönetici e-postası js/kullanici.js ile aynı değil');
+  assert.ok(L.ADMIN_MIN_PW >= 8);
+});

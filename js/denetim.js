@@ -4,8 +4,8 @@
  * her açılışta aynı sorudur (üreteç kodu değişmedikçe). Her soruda doğru şık yeşil görünür; veli
  * "Sorun yok", "Kaldır" ya da "Düzelt" (not) kararı verir.
  *
- * Kararlar önce bu tarayıcıya (localStorage) yazılır; veli hesabıyla girilmişse denetim-bulut.js aynı
- * kararları Firestore'daki "denetim" koleksiyonuna da yazar. "Dışa aktar" düğmesi kararları JSON verir.
+ * Panel yalnızca yönetici girişiyle açılır (denetim-bulut.js). Kararlar bu tarayıcıya (localStorage) ve hemen
+ * Firestore'daki "denetim" koleksiyonuna yazılır; önceki kararlar oradan yüklenir. "Dışa aktar" düğmesi kararları JSON verir.
  *
  * Her kararın "iz" alanı sorunun içerik kimliğidir: Bilsem.qKey(q) (çeldiriciler hariç) üzerinden kısa bir
  * özet. Kaldırılan soruları oyunda elemek için üreteç sonrası aynı izi hesaplayıp kara listede olanı
@@ -52,7 +52,9 @@
   const listeners = [];
   function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* dolu */ } }
   const plain = (html) => String(html || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+  let izin = false;   // karar yalnızca yönetici girişiyle verilir (denetim-bulut.js açar)
   function setKarar(cat, lv, n, karar, not) {
+    if (!izin) return null;
     const it = list(cat, lv)[n - 1], id = cat + '-' + lv + '-' + n;
     const old = store[id] || {};
     const rec = {
@@ -123,8 +125,8 @@
             '<span class="dn-meta">' + s.done + ' / ' + PER * B.LEVELS.length + badges(s) + '</span></a>';
         }).join('') + '</div></section>';
     });
-    html += '<section class="dn-card"><h2>Kararları gönder</h2>' +
-      '<p class="dn-sub">Bulut kaydı yoksa kararları kopyalayıp sohbete yapıştır ya da dosya olarak indir.</p>' +
+    html += '<section class="dn-card"><h2>Kararları dışa aktar</h2>' +
+      '<p class="dn-sub">Kararlar zaten bulutta. İstersen kopyalayıp sohbete yapıştır ya da dosya olarak indir.</p>' +
       '<div class="dn-row"><button type="button" class="btn btn-sun" data-act="copy">Kararları kopyala</button>' +
       '<button type="button" class="btn btn-ghost" data-act="download">Dosya indir (JSON)</button></div>' +
       (notes.length ? '<h3>Kaldır / düzelt listesi</h3><ul class="dn-list">' + notes.map((x) =>
@@ -151,7 +153,9 @@
       '<div class="dn-title"><b>' + esc(cat.name) + '</b><small>Soru ' + p.n + ' / ' + max + '</small></div></header>' +
       '<nav class="dn-tabs">' + lvTabs + '</nav><nav class="dn-dots">' + dots + '</nav>' +
       '<p class="dn-id">Kimlik: <code>' + id + '</code> · tohum <code>' + it.seed + '</code> · iz <code>' + it.iz + '</code>' +
-      (rec.karar ? ' <span class="dn-b dn-' + rec.karar + '">' + KARAR[rec.karar] + '</span>' : '') + '</p>' +
+'</p>' +
+      (rec.karar ? '<p class="dn-prev"><span class="dn-b dn-' + rec.karar + '">' + KARAR[rec.karar] + '</span> Önceki karar · ' + esc(tarih(rec.at)) +
+        (rec.not ? '<br><span class="dn-not">Not: ' + esc(rec.not) + '</span>' : '') + '</p>' : '') +
       '<section class="quiz dn-quiz' + (p.cat === 'cubes' ? ' quiz-cubes' : '') + '">' +
       '<div class="q-prompt"><h1>' + q.prompt + '</h1></div>' +
       (q.memo ? '<p class="dn-memo">Önce bu resim ' + q.memo.seconds + ' saniye gösterilir:</p><div class="paper stem">' + q.memo.html + '</div><p class="dn-memo">Sonra soru:</p>' : '') +
@@ -180,6 +184,10 @@
     shown = p ? p.cat + '-' + p.lv + '-' + p.n : null;   // question() n'yi listedeki son soruya kırpabilir
   }
 
+  function tarih(iso) {
+    const d = new Date(iso || '');
+    return isNaN(d) ? '' : d.toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  }
   function go(p, n) { location.hash = '#' + p.cat + '-' + p.lv + '-' + n; }
   function flash(t) { const s = document.getElementById('dn-saved'); if (s) s.textContent = t; }
 
@@ -239,6 +247,7 @@
     all: () => Object.keys(store).map((k) => store[k]),
     merge: merge,
     onChange: (f) => listeners.push(f),
+    izin: (v) => { izin = !!v; },
     status: (text, ok) => { cloud = { text: text, ok: !!ok }; if (!parse()) render(); },
     list: list,
     PER: PER,

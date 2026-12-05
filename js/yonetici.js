@@ -1,10 +1,8 @@
 /* Veli sayfası: uygulamaya giriş yapmış hesapların adlarını listeler (yonetici.html).
- * Uygulamayla aynı adreste açıldığı için aynı oturumu kullanır; önce uygulamadan giriş yapmak yeter.
- * Liste Firestore'daki "profiles" koleksiyonundan gelir; kurallar yalnızca "admins" koleksiyonunda kimliği
- * olan hesaba okuma izni verir (firestore.rules). Sayfa gizlenmiş olsa da koruma kurallardadır.
+ * Denetim paneliyle aynı yönetici girişiyle açılır (js/yonetici-giris.js, window.YoneticiKapisi).
+ * Liste Firestore'daki "profiles" koleksiyonundan gelir; kurallar yalnızca yönetici hesabına okuma izni verir
+ * (firestore.rules). Sayfa gizlenmiş olsa da koruma kurallardadır.
  * Kayıtlar, hesabın uygulamaya ilk girişinden itibaren oluşur; bu özellikten önce açılıp bir daha girmeyenler görünmez. */
-import { initializeApp, getAuth, onAuthStateChanged } from './vendor/firebase.js';
-
 const cfg = window.BILSEM_FIREBASE;
 const out = document.getElementById('out');
 const TYPES = { username: 'Kullanıcı adı', password: 'E-posta', 'google.com': 'Google', 'apple.com': 'Apple' };
@@ -16,20 +14,6 @@ function when(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
   return isNaN(d) ? '—' : d.toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
-
-function notSignedIn() {
-  out.innerHTML = '<p>Önce uygulamada veli hesabınla giriş yap, sonra bu sayfayı yenile.</p>' +
-    '<a class="btn" href="./">Uygulamayı aç</a>';
-}
-function notAdmin(uid) {
-  out.innerHTML = '<p class="err"><strong>Bu hesap veli olarak tanımlı değil.</strong></p>' +
-    '<p>İlk kurulumda Firebase konsolunda <code>admins</code> koleksiyonuna bu hesabın kimliğiyle bir kayıt eklemen gerekir. Hesap kimliğin:</p>' +
-    '<p><code id="uid">' + esc(uid) + '</code></p>' +
-    '<button type="button" id="copy">Kimliği kopyala</button>';
-  document.getElementById('copy').onclick = function () {
-    try { navigator.clipboard.writeText(uid); this.textContent = 'Kopyalandı'; } catch (e) { /* elle seçilir */ }
-  };
 }
 
 /* Firestore REST: profiles koleksiyonu, son girişe göre. Boş (alanı olmayan) kayıtlar atlanır. */
@@ -68,29 +52,36 @@ function show(list) {
     document.getElementById('none').hidden = list.length > 0;
   }
   document.getElementById('q').oninput = draw;
-  document.getElementById('again').onclick = () => run(auth.currentUser);
+  document.getElementById('again').onclick = () => run(user);
   draw();
 }
 
-let auth = null;
-async function run(user) {
-  if (!user) return notSignedIn();
+const sayfa = document.getElementById('sayfa');
+let kapi = null, user = null;
+async function run(u) {
+  user = u;
+  sayfa.hidden = false;
+  out.hidden = false;
   out.textContent = 'Yükleniyor…';
   try {
-    const list = await load(await user.getIdToken());
-    if (list === null) return notAdmin(user.uid);
+    const list = await load(await u.getIdToken());
+    if (list === null) { sayfa.hidden = true; return kapi.yetkisiz(); }
     show(list);
   } catch (e) {
     out.innerHTML = '<p class="err">' + esc(e && e.message || 'Bir sorun oldu.') + '</p><button type="button" id="retry">Tekrar dene</button>';
-    document.getElementById('retry').onclick = () => run(auth.currentUser);
+    document.getElementById('retry').onclick = () => run(user);
   }
 }
 
 if (!cfg) {
+  sayfa.hidden = false;
+  out.hidden = false;
   out.textContent = 'Firebase ayarlanmamış.';
 } else {
-  auth = getAuth(initializeApp(cfg));
-  let first = true;
-  onAuthStateChanged(auth, (u) => { first = false; run(u); });
-  setTimeout(() => { if (first) notSignedIn(); }, 8000);
+  kapi = window.YoneticiKapisi({
+    kutu: document.getElementById('giris'),
+    baslik: 'Veli sayfası',
+    acilinca: run,
+    kapaninca: () => { user = null; sayfa.hidden = true; },
+  });
 }
