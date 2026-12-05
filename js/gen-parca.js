@@ -135,8 +135,9 @@
   const PIECE_COLORS = ['red', 'yellow', 'green', 'orange'], WHOLE = 'purple';
 
   B.GEN.parts = function (rng, level) {
-    const P = [null, { N: 3, area: [5, 6], k: 2, turn: false }, { N: 4, area: [7, 8], k: 3, turn: false },
-      { N: 4, area: [8, 10], k: 3, turn: true }, { N: 5, area: [10, 12], k: 4, turn: true }][level];
+    // Sinan 2026-12-05: her kademede iki parça; Orta'da kare sayısı artar, Zor'da parçalar döndürülmüş verilir
+    const P = [null, { N: 3, area: [5, 6], k: 2, turn: false }, { N: 4, area: [7, 8], k: 2, turn: false },
+      { N: 4, area: [8, 10], k: 2, turn: true }, { N: 5, area: [10, 12], k: 4, turn: true }][level];
     const M = P.N + 1;   // şıkların tuvali: oynatılan kare bir sıra taşabilir
     // doğru şıktan büyük olmayan kutuya sığan ("derli toplu") çeldirici sayısı her soruda rastgele (0-3)
     const small = rng.int(0, 3);
@@ -291,8 +292,8 @@
       return Q.finishNum(rng, q, nDiff, { min: 0, max: 8, prefer: [nDiff + 1, nDiff - 1] });
     }
     const ch = changes[0];
-    q.prompt = 'İkinci resimde bir şekil değişti. Değişen şekil hangisi?';
-    q.explain = 'Resimleri kare kare karşılaştır: ' + say(ch) + '. Öbür şekillerin hepsi iki resimde aynı.';
+    q.prompt = 'İki resim arasında tek bir fark var. İkinci resimde farklı olan şekil hangisi?';
+    q.explain = 'Resimleri kare kare karşılaştır: ' + say(ch) + '. İkinci resimde farklı olan şekil ' + S.name(right[ch.i]) + '. Öbür şekillerin hepsi iki resimde aynı.';
     const opt = (f) => ({ html: S.figSvg(f), key: S.key(f) });
     const dist = rng.shuffle(right.filter((f, i) => f && i !== ch.i)).map(opt);
     return Q.finish(rng, q, opt(right[ch.i]), dist);

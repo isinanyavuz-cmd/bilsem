@@ -46,7 +46,7 @@
     { id: 'rotate', core: true, area: 'uzamsal', name: 'Döndürme', desc: 'Şekli kafanda çevir', tip: 'Şeklin bir köşesini seç ve dönünce nereye gideceğini düşün.' },
     { id: 'mirror', core: true, area: 'uzamsal', name: 'Ayna Görüntüsü', desc: 'Yansımayı bul', tip: 'Aynada sağ ile sol yer değiştirir. Aynaya yakın olan parça yine aynaya yakın kalır.' },
     { id: 'cubes', core: true, area: 'uzamsal', name: 'Küp Sayma', desc: 'Gizli küpleri unutma', tip: 'Kat kat say. Üstteki küplerin altında da küp olduğunu unutma.' },
-    { id: 'roll', core: true, area: 'uzamsal', name: 'Küpün Yüzünü Bul', desc: 'Küp yatınca hangi yüz üstte?', tip: 'Karşılıklı yüzleri not al. Küp yan yatınca üst yüz yana gider, karşısındaki yüz üste çıkar.' },
+    { id: 'roll', core: true, area: 'uzamsal', name: 'Küpün Yüzünü Bul', desc: 'Karşı yüz hangi renk?', tip: 'Yan yana görünen yüzler komşudur, karşılıklı olamaz. Sorulan yüzün komşularını ele; kalan renk karşı yüzdür.' },
     { id: 'view', core: true, area: 'uzamsal', name: 'Küp Görünümü', desc: 'Gözün gördüğünü bul', tip: 'Gözün baktığı yönde her sütunun en yüksek kulesine bak. Arkadaki alçak kuleler görünmez.' },
     { id: 'net', area: 'uzamsal', name: 'Küp Açılımı', desc: 'Katlayınca küp olur mu?', tip: 'Açılımı kafanda katla: hiçbir kare başka bir karenin üstüne binmemeli. Dörtlü sıranın iki yanına birer kare gelir.' },
     { id: 'fold', core: true, area: 'uzamsal', name: 'Katlama', desc: 'Açılınca delikler nerede?', tip: 'Katlama çizgisi bir ayna gibidir. Katlanmış kâğıttaki her delik, açılınca çizginin öbür yanında da çıkar.' },

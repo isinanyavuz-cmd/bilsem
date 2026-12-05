@@ -52,7 +52,7 @@ test('parça birleştirme: doğru şık parçalarla döşenir, çeldiriciler dö
     // aynı biçimde iki parça yok, her parça en az iki kare
     assert.strictEqual(new Set(q.meta.pieces.map((p) => variants(p).map(sig).sort()[0])).size, q.meta.pieces.length, where);
     q.meta.pieces.forEach((p) => assert.ok(p.length >= 2, where));
-    assert.strictEqual(q.meta.pieces.length, [0, 2, 3, 3, 4][lv]);
+    assert.strictEqual(q.meta.pieces.length, [0, 2, 2, 2, 4][lv]);
   }
 });
 

@@ -293,7 +293,7 @@ test('üst üste çizgiler: her iki çizgi kesişir, sıra tek biçimde belirlen
   };
   forEach('stack', (q, lv) => {
     const m = q.meta, n = m.n, L = m.lines;
-    assert.strictEqual(n, [0, 4, 5, 5, 6][lv]);
+    assert.strictEqual(n, [0, 4, 5, 6, 6][lv]);
     assert.strictEqual(new Set(m.order).size, n, 'her çizgi ayrı renkte');
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) assert.ok(cross(L[i], L[j]), 'kesişmeyen çizgi çifti');
     const styles = new Set(L.map((l) => l.style));
@@ -321,11 +321,11 @@ test('döndürme: sağa ya da sola sayılı çeyrek turların sonucu bağımsız
     for (let i = 0; i < (m.right ? m.k : 4 - m.k); i++) g = cw(g);      // sola k kez = sağa 4 - k kez
     assert.deepStrictEqual(m.result, g);
     assert.ok(q.options[q.answer].key.indexOf(g.map((r) => r.join('')).join('/')) === 1);
-    assert.ok(m.k >= 1 && m.k <= (lv === 1 ? 2 : 3));
+    assert.ok(m.k >= 1 && m.k <= (lv < 3 ? 1 : 2), 'Kolay ve Orta en çok 1, Zor en çok 2 çeyrek tur');
     if (!/yarım tur/.test(q.prompt)) assert.ok(q.prompt.indexOf((m.right ? 'sağa' : 'sola') + ' doğru ' + ['', 'bir', 'iki', 'üç'][m.k] + ' kez') > 0, q.prompt);
     seen.add((m.right ? 'sağa' : 'sola') + m.k);
   }
-  assert.strictEqual(seen.size, 6, 'iki yön ve bir, iki, üç kez dönüşlerin hepsi çıkıyor');
+  assert.strictEqual(seen.size, 4, 'iki yön ve bir, iki kez dönüşlerin hepsi çıkıyor');
 });
 
 test('şekil şifresi: örnek tek yöne uyar, cevap kuralla üretilir', () => {
@@ -364,4 +364,41 @@ test('şekil şifresi: örnekten çıkarılan kuralla cevap şıklarda tek ve e�
 test('sayısal türlerde sayılar küçük kalır (kâğıt kalem gerekmez)', () => {
   forEach('machine', (q) => q.meta.rows.forEach((r) => assert.ok(r.out <= 30 && r.ins.every((x) => x <= 20), 'makine: ' + JSON.stringify(r))));
   forEach('fruit', (q) => assert.ok(Math.max(...Object.values(q.meta.vals)) <= 7 && q.meta.ans <= 30, 'meyve: ' + q.meta.ans));
+});
+
+/* ---------- Kademe ayrışması (2026-12-05 denetimi) ---------- */
+test('kademeler ayrışır: komşu kademeler aynı soruyu üretmez', () => {
+  // eskiden Küp Görünümü'nde Orta soruların ~%90'ı Kolay'da, Küp Sayma'da ~%15'i birebir çıkıyordu
+  for (const type of ['view', 'cubes', 'count', 'fillgap', 'pattern']) {
+    const keys = [1, 2, 3].map((lv) => { const s = new Set(); for (let seed = 1; seed <= 400; seed++) s.add(B.qKey(gen(type, lv, seed))); return s; });
+    for (const pair of [[1, 0], [2, 1]]) {
+      let hit = 0;
+      keys[pair[0]].forEach((k) => { if (keys[pair[1]].has(k)) hit++; });
+      assert.ok(hit / keys[pair[0]].size < 0.02, type + ': kademe ' + (pair[0] + 1) + ' sorularının %' + Math.round(100 * hit / keys[pair[0]].size) + ' kadarı alt kademede de var');
+    }
+  }
+});
+
+test('şekil örüntüsü: Kolay tek, Orta iki, Zor üç özellik izletir', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    assert.ok(!/İkisi birlikte|Renkler sırayla|kare her adımda/.test(gen('pattern', 1, seed).explain), 'Kolayda tek özellik');
+    const e3 = gen('pattern', 3, seed).explain;
+    assert.ok(/Boyut|kare .* ilerliyor\. .* kare/.test(e3), 'Zorda üç özellik ya da iki kareli halka: ' + e3);
+    assert.ok(!/üçgen/.test(e3));
+  }
+});
+
+test('eşitlik: sorulan taraf verilen satırların hiçbiriyle aynı değil', () => {
+  for (const lv of [1, 2, 3]) for (let seed = 1; seed <= 300; seed++) {
+    const m = gen('equiv', lv, seed).meta, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    assert.ok(!m.rows.some((r) => same(r.left, m.ask) || same(r.right, m.ask)), 'kademe ' + lv + ' tohum ' + seed);
+  }
+});
+
+test('mini sudoku (Zor): kutu kuralı olmadan çözülmez', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const m = gen('sudoku', 3, seed).meta, p = m.puzzle, seen = new Set();
+    for (let i = 0; i < m.n; i++) { if (p[m.ask[0]][i]) seen.add(p[m.ask[0]][i]); if (p[i][m.ask[1]]) seen.add(p[i][m.ask[1]]); }
+    assert.ok(m.n - seen.size > 1, 'tohum ' + seed);
+  }
 });

@@ -66,7 +66,8 @@
     let total, why, inner, W, H, prefer, dims = {};
     if (kind === 'fan' || kind === 'fanline') {
       const lines = kind === 'fan' ? 0 : tier === 2 ? 1 : rng.pick([1, 2]);
-      const n = kind === 'fan' ? (tier === 1 ? rng.pick([2, 3, 3, 4]) : rng.pick([4, 5])) : (lines === 2 ? rng.pick([2, 3]) : tier === 2 ? rng.pick([2, 3]) : rng.pick([3, 4]));
+      // kademeler aynı çizimi paylaşmaz: Orta'da en çok 10 üçgen ya da 11 kare, Zor'da en az 12
+      const n = kind === 'fan' ? (tier === 1 ? rng.pick([2, 3, 4]) : rng.pick([5, 6])) : (lines === 2 ? rng.pick([2, 3]) : rng.pick([3, 4]));
       const base = n * (n + 1) / 2;
       total = base * (lines + 1);
       dims = { n: n, lines: lines };
@@ -87,7 +88,7 @@
         (lines ? ' Aynı üçgenler her yatay çizgide de biter. ' + base + ' × ' + (lines + 1) + ' = ' + total + ' üçgen.' : '');
       prefer = [n, base, n * (lines + 1), total - 1];
     } else if (kind === 'grid') {
-      const rc = rng.pick(tier === 1 ? [[2, 2], [2, 3], [3, 3]] : tier === 2 ? [[3, 3], [2, 4], [3, 4]] : [[4, 4], [3, 4], [3, 5]]);
+      const rc = rng.pick(tier === 1 ? [[2, 2], [2, 3], [3, 2], [2, 4]] : tier === 2 ? [[3, 3], [3, 4], [4, 3], [4, 4]] : [[4, 4], [3, 4], [3, 5]]);
       const rows = rc[0], cols = rc[1], c = 300 / Math.max(cols, 4.6), parts = [];
       dims = { rows: rows, cols: cols };
       total = 0;
