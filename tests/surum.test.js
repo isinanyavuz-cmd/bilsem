@@ -27,3 +27,10 @@ test('Windows ve Linux satır sonları aynı sürüm damgasını verir', () => {
   const source = '<script src="js/app.js"></script>';
   assert.strictEqual(stamp(source, () => 'a\r\nb\r\n').html, stamp(source, () => 'a\nb\n').html);
 });
+
+test('denetim.html içindeki damgalar da güncel (değilse: node tools/surum.js)', () => {
+  const page = read('denetim.html');
+  const res = stamp(page, read);
+  assert.strictEqual(res.html, page, 'denetim paneli eski bir dosyayı yükler');
+  assert.ok(res.files >= 14);
+});
