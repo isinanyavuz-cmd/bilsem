@@ -39,7 +39,7 @@ Son güncelleme: 2026-12-05 (main `a67e30f`, sürüm kodu `f8846b7`).
 window.dispatchEvent(new CustomEvent('bilsem:auth', { detail: {
   configured: true, user: { uid: 'test', displayName: 'Deneme', email: 'deneme@ornek.com' }, cloud: null } }));
 // Sonra:
-BilsemApp.startPractice('pattern', 1);   // tür, kademe (PR #46 birleşince yalnız tür)
+BilsemApp.startPractice('pattern');      // bölüm (tür) turu
 BilsemApp.startDaily();                   // Günün Görevi
 BilsemApp.startExam(0);                   // 0: 20 soruluk deneme
 BilsemApp.state();                        // anlık durum
@@ -164,11 +164,12 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
 
 - Alıştırma ve Günün Görevi turu varsayılan 5 soru (`B.ROUND_N`; veli panelinden 5/7/10).
 - Bir turda aynı soru (`B.qKey`) iki kez çıkmaz; benzer soru (`B.qSim`) mümkün olduğunca aralanır (`B.makeRound`).
-- Her alanın ilk bölümü açık, sonrakiler kilitli. Yıldız: 5 soruda 3/4/5 doğru = 1/2/3 yıldız (`B.PASS = 0.6`).
-- **Şu an `main`'de (PR #45):** her bölümün Kolay/Orta/Zor adımları var; üçü de 3/5 ile geçilince sıradaki bölüm açılır.
-- **Açık PR #46 birleşince (Sinan'ın kararı):** kademe seçimi kalkar, her bölüm tek tur. 5 soru = 1 Kolay + 2 Orta + 2 Zor
-  (7 soru 1-3-3, 10 soru 2-4-4). 5'te 3 doğru sıradaki bölümü açar. Bölümün tek yıldızı kayıtta `cats[id].yz`;
-  eski kademe yıldızları kayıtta durur, taşınır. Unvan eşikleri de küçülür (6/15/30/50/80/120/170).
+- Her alanın ilk bölümü açık, sonrakiler kilitli. Kademe seçimi yok: her bölüm tek tur ve zorluk tura dağıtılır
+  (`B.practiceSpecs`): 5 soru = 1 Kolay + 2 Orta + 2 Zor (7 soru 1-3-3, 10 soru 2-4-4).
+- Yıldız: 5 soruda 3/4/5 doğru = 1/2/3 yıldız (`B.PASS = 0.6`). 5'te 3 doğru sıradaki bölümü açar
+  (`B.catStar`, `B.catPassed`, `B.catOpen`); açılan bölüm bir daha kilitlenmez.
+- Kayıt: bölümün tek yıldızı `cats[id].yz` (0-3, `Store.setStar`). Eski sürümlerden kalan kademe yıldızları (`stars`)
+  ve `bk`, `acik` alanları kayıtta durur ama yazılmaz; okurken `yz` bunların en büyüğüyle tamamlanır.
 - Günün Görevi, deneme ve seviye tespiti kilitten etkilenmez.
 
 ## 8. Deneme sınavı
@@ -181,7 +182,7 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
 
 ## 9. Ödül sistemi (`js/odul.js`)
 
-- Unvanlar toplam yıldıza göre; avatar çerçevesinin rengi unvanla değişir (`.rank-N`).
+- Unvanlar toplam yıldıza göre (eşikler 0/6/15/30/50/80/120/170); avatar çerçevesinin rengi unvanla değişir (`.rank-N`).
 - 19 rozet; kayıtta `data.badges {id: gün}`, `Store.award()` verir. Rozet görselleri `app.js` içinde tam yolla yazılır
   (tek dosya gömmesi yolu düz metin olarak arar; yolu parçalayıp birleştirme).
 - Kurallar: ödül cezasızdır, kazanılan rozet geri alınmaz, yanlışta "üst üste doğru" sayacı sessizce sıfırlanır.
@@ -228,9 +229,8 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
 
 ## 14. Sıradaki işler
 
-1. PR #46 (bölüm tek tur, 1-2-2) birleşmesi.
-2. 1-2 haftalık gerçek kullanım verisine göre (veli panelindeki tür bazında doğruluk/süre) kademe ve seviye ayarı.
-3. Denetim panelinde "kaldır" denen soruların oyundan elenmesi.
-4. Emoji nesnelerin kil görsellere çevrilmesi.
-5. Görsel: gezegen haritası ana sayfa, yıldızla açılan ödüller, yeni maskot pozları.
-6. Reddedilen/eklenmeyecekler: Stroop, N-Back gibi bilişsel egzersiz oyunları (sınav formatına uymuyor).
+1. 1-2 haftalık gerçek kullanım verisine göre (veli panelindeki tür bazında doğruluk/süre) kademe ve seviye ayarı.
+2. Denetim panelinde "kaldır" denen soruların oyundan elenmesi.
+3. Emoji nesnelerin kil görsellere çevrilmesi.
+4. Görsel: gezegen haritası ana sayfa, yıldızla açılan ödüller, yeni maskot pozları.
+5. Reddedilen/eklenmeyecekler: Stroop, N-Back gibi bilişsel egzersiz oyunları (sınav formatına uymuyor).
