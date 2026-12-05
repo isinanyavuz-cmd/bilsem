@@ -2,7 +2,7 @@
 
 Bu belge, projeyi Sinan'la birlikte yürütecek kişinin (ve onun kullandığı yapay zekâ yardımcısının)
 kodu tanıması, doğru çalıştırması ve aynı kurallarla değişiklik yapması için yazıldı.
-Son güncelleme: 2026-12-05 (main `a67e30f`, sürüm kodu `f8846b7`).
+Son güncelleme: 2026-12-05 (sürüm kodu `848e0f5`).
 
 > Bu belgede şifre, anahtar, hesap kimliği ya da çocukla ilgili kişisel bilgi yoktur ve olmamalıdır.
 > Böyle bir bilgi gerekirse Sinan'dan doğrudan iste; depoya yazma.
