@@ -170,11 +170,14 @@
       '<p class="dn-saved" id="dn-saved" aria-live="polite"></p></section></main>';
   }
 
+  let shown = null;   // ekranda görünen sorunun kimliği (ana sayfada null)
   function render() {
-    const p = parse();
+    const p = parse(), id = p ? p.cat + '-' + p.lv + '-' + p.n : null;
     const ta = document.getElementById('dn-not');
-    if (ta && document.activeElement === ta) return;   // yazarken buluttan gelen güncelleme yazılanı silmesin
+    // yazarken buluttan gelen güncelleme yazılanı silmesin; başka soruya geçişte ise mutlaka yeniden çiz
+    if (ta && document.activeElement === ta && id === shown) return;
     if (p) question(p); else home();
+    shown = p ? p.cat + '-' + p.lv + '-' + p.n : null;   // question() n'yi listedeki son soruya kırpabilir
   }
 
   function go(p, n) { location.hash = '#' + p.cat + '-' + p.lv + '-' + n; }

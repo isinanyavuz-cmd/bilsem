@@ -55,7 +55,8 @@ async function start(u) {
     // Buluttaki eski ya da eksik kayıtları bu cihazdakilerle tamamla
     const remote = {};
     recs.forEach((r) => { remote[r.id] = r.at; });
-    const missing = D.all().filter((r) => (r.karar || r.not) && !(remote[r.id] && remote[r.id] >= r.at));
+    // karar ve notu boşaltılmış (geri alınmış) kayıtlar da gider ki buluttaki eski "kaldır" silinsin
+    const missing = D.all().filter((r) => r.at && !(remote[r.id] && remote[r.id] >= r.at));
     for (const r of missing) await push(r);
     D.status('Kararlar buluta da kaydediliyor (' + (recs.length + missing.length) + ' kayıt).', true);
   } catch (e) {
