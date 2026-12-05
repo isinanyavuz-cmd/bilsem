@@ -12,7 +12,7 @@
 
   const spanBlank = () => ({ plays: 0, best: { 1: { both: 0, fwd: 0, bwd: 0 }, 2: { both: 0, fwd: 0, bwd: 0 }, 3: { both: 0, fwd: 0, bwd: 0 } } });
   function blank() {
-    return { v: 3, settings: { sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, bk: 2, ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -32,6 +32,7 @@
      v1 (ilk sürüm: kolay, orta, zor): eski orta = 1. kademe, eski zor = 2. kademe; eski kolayın karşılığı yok.
      v2 (üç kademe): her kademe bir yukarı kayar; altına yeni 1. kademe eklenir.
      Hiç çözülmemiş konular 1. kademeden başlar. */
+  const catBlank = () => ({ stars: [0, 0, 0], seen: 0, ok: 0, ms: 0, recent: [], skill: 1 });
   function migrate(d) {
     if (!d || (d.v !== 1 && d.v !== 2)) return d;
     Object.keys(d.cats || {}).forEach((k) => {
@@ -127,6 +128,16 @@
         const cats = {};
         Object.keys(out.cats || {}).forEach((k) => { if (Bilsem.catById(k)) cats[k] = dropTop(out.cats[k]); });
         out.cats = cats;
+        /* Bölüm kuralı değişti (bk 2: sıradaki bölüm, üç kademe de geçilince açılır). Eski kuralla açılmış
+           bölümler kilitlenmesin diye bir kez `acik` işareti alır; kazanılmış hiçbir bölüm kapanmaz. */
+        if (!(d.bk >= 2)) {
+          Bilsem.CATS.forEach((c) => {
+            if (!Bilsem.prevCat(c.id) || !Bilsem.catOpenOld(cats, c.id)) return;
+            if (!cats[c.id]) cats[c.id] = catBlank();
+            cats[c.id].acik = 1;
+          });
+          out.bk = 2;
+        }
         out.ts = Number(out.ts) || 0;
         out.sts = Number(out.sts) || 0;
         out.shash = typeof out.shash === 'string' ? out.shash : '';
@@ -164,6 +175,7 @@
       if (!n) { out.cats[k] = JSON.parse(JSON.stringify(o)); return; }
       const base = (o.seen || 0) > (n.seen || 0) ? JSON.parse(JSON.stringify(o)) : n;
       base.stars = [0, 1, 2].map((i) => Math.max((o.stars || [])[i] || 0, (n.stars || [])[i] || 0));
+      if (o.acik || n.acik) base.acik = 1;
       out.cats[k] = base;
     });
     // günler
@@ -284,7 +296,7 @@
     },
     cat(id) {
       const c = this.data.cats;
-      if (!c[id]) c[id] = { stars: [0, 0, 0], seen: 0, ok: 0, ms: 0, recent: [], skill: 1 };
+      if (!c[id]) c[id] = catBlank();
       return c[id];
     },
     day(key) {
