@@ -42,7 +42,7 @@
 
     if (level < 4) {
       // sağa ya da sola; bir, iki ya da üç kez çeyrek tur. İki çeyrek tur bazen "yarım tur" diye sorulur.
-      const right = rng.chance(0.5), k = rng.pick(level === 1 ? [1, 1, 2] : [1, 2, 2, 3, 3]), half = k === 2 && rng.chance(0.3);
+      const right = rng.chance(0.5), k = level < 3 ? 1 : rng.pick([1, 2, 2])   /* Sinan 2026-12-05: Kolay ve Orta'da en çok 1, Zor'da en çok 2 çeyrek tur */, half = k === 2 && rng.chance(0.3);
       const turn = (right ? 90 * k : 360 - 90 * k) % 360, yon = right ? 'sağa' : 'sola', KEZ = ['', 'bir', 'iki', 'üç'];
       q.prompt = half ? 'Şekil yarım tur dönerse (baş aşağı) hangisi olur?' : 'Şekil ' + yon + ' doğru ' + KEZ[k] + ' kez çeyrek tur dönerse hangisi olur?';
       const cx = s + 100, label = half ? 'yarım tur' : k === 1 ? 'çeyrek tur ' + yon : yon + ' ' + k + ' kez çeyrek tur';
@@ -79,8 +79,108 @@
   };
 
   /* ---------- Ayna Görüntüsü ---------- */
+  /* Kareli şekil dışındaki resimler (2026-12-05, Sinan: "görüntüler hep kareli ızgara"): harf/rakam, şekillerden resim, saat.
+     Her resim iki dönüşümle çizilir: P parçaların yerini, O parçaların kendi yönünü belirler. Doğru cevapta ikisi aynıdır;
+     "yerler aynalı ama harfler düz" gibi yakın yanlışlarda ayrılır. */
+  const FULL = ['circle', 'square', 'plus'], UPRIGHT = ['triangle', 'star', 'heart', 'arrow', 'drop', 'semi'];
+  const LATTICE = [22, 50, 78];
+  function scenePic(items) {
+    const ori = (o, T) => (o.kind === 'glyph' || S.SHAPES[o.shape].chiral ? T.rot + (T.mirror ? 'm' : '') : FULL.indexOf(o.shape) >= 0 ? '' : T.rot);
+    const place = (it, T) => {
+      let dx = it.x - 50, dy = it.y - 50;
+      if (T.mirror) dx = -dx;
+      for (let k = 0; k < T.rot / 90; k++) { const t = dx; dx = -dy; dy = t; }
+      return [50 + dx, 50 + dy];
+    };
+    return {
+      items: items,
+      draw: (P, O, x, y, size) => items.map((it) => { const p = place(it, P), sz = it.s * size / 100; return S.objDraw(it.o, O, x + p[0] * size / 100 - sz / 2, y + p[1] * size / 100 - sz / 2, sz); }).join(''),
+      key: (P, O) => 's' + items.map((it) => (it.o.ch || it.o.shape) + it.o.color + '@' + place(it, P).join(',') + ':' + ori(it.o, O)).sort().join('|'),
+    };
+  }
+  function clockPic(hAng, mAng) {
+    const T_ = S.STIL, ang = (a, T) => ((((T.mirror ? -a : a) + T.rot) % 360) + 360) % 360;
+    return {
+      draw: (P, O, x, y, size) => {
+        const cx = x + size / 2, cy = y + size / 2, R = size * 0.46;
+        const pt = (a, r) => r1(cx + r * Math.sin(a * Math.PI / 180)) + ' ' + r1(cy - r * Math.cos(a * Math.PI / 180));
+        let o = '<circle class="bz-lip" cx="' + r1(cx) + '" cy="' + r1(cy + size * 0.035) + '" r="' + r1(R) + '" fill="' + T_.tileLip + '"/>' +
+          '<circle cx="' + r1(cx) + '" cy="' + r1(cy) + '" r="' + r1(R) + '" fill="' + T_.tile + '" stroke="' + T_.tileLine + '" stroke-width="' + r1(size * 0.035) + '"/>';
+        for (let k = 0; k < 12; k++) o += '<path d="M' + pt(k * 30, R * 0.8) + 'L' + pt(k * 30, R * 0.9) + '" stroke="' + T_.soft + '" stroke-width="' + r1(size * 0.022) + '" stroke-linecap="round"/>';
+        const top = ang(0, P);
+        o += '<circle cx="' + pt(top, R * 0.84).split(' ')[0] + '" cy="' + pt(top, R * 0.84).split(' ')[1] + '" r="' + r1(R * 0.11) + '" fill="' + T_.accent + '"/>';
+        o += '<path d="M' + r1(cx) + ' ' + r1(cy) + 'L' + pt(ang(mAng, P), R * 0.7) + '" stroke="' + S.INK + '" stroke-width="' + r1(size * 0.045) + '" stroke-linecap="round"/>' +
+          '<path d="M' + r1(cx) + ' ' + r1(cy) + 'L' + pt(ang(hAng, P), R * 0.44) + '" stroke="' + S.INK + '" stroke-width="' + r1(size * 0.075) + '" stroke-linecap="round"/>' +
+          '<circle cx="' + r1(cx) + '" cy="' + r1(cy) + '" r="' + r1(size * 0.045) + '" fill="' + T_.accent + '"/>';
+        return o;
+      },
+      key: (P) => 'k' + [0, hAng, mAng].map((a) => ang(a, P)).join(','),
+    };
+  }
+  const picOpt = (pic, P, O) => ({ html: S.svg(100, 100, pic.draw(P, O || P, 8, 6, 84), { cls: 'opt-svg' }), key: pic.key(P, O || P) });
+  const distinct8 = (pic) => new Set(S.TFS.map((t) => pic.key(t, t))).size === 8;
+
+  /* Kareli olmayan ayna sorusu. kind: 'word' harf/rakam, 'shapes' şekillerden resim, 'clock' saat. */
+  function mirrorPic(rng, level, kind) {
+    const n = level === 1 ? (kind === 'shapes' ? 3 : 1) : level === 2 ? (kind === 'shapes' ? 4 : 2) : (kind === 'shapes' ? 5 : 3);
+    let pic, near = [], hm;
+    const I = tf(0), water = rng.chance(0.4), ans = water ? tf(180, true) : tf(0, true), other = water ? tf(0, true) : tf(180, true);
+    for (let t = 0; ; t++) {
+      if (t > 300) throw new Error('ayna resmi üretilemedi');
+      if (kind === 'clock') {
+        const h = rng.int(1, 12), m = rng.pick([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]);
+        hm = [(h % 12) * 30 + m / 2, m * 6];
+        if (Math.abs(hm[0] - hm[1]) < 40 || Math.abs(hm[0] - hm[1]) > 320) continue;       // akrep ile yelkovan üst üste binmesin
+        pic = clockPic(hm[0], hm[1]);
+      } else if (kind === 'word') {
+        const xs = n === 1 ? [50] : n === 2 ? [27, 73] : [18, 50, 82], sz = n === 1 ? 84 : n === 2 ? 52 : 39, cols = rng.shuffle(COL);
+        pic = scenePic(rng.sample(S.GLYPHS, n).map((ch, i) => ({ o: { kind: 'glyph', ch: ch, color: cols[i] }, x: xs[i], y: 50, s: sz })));
+      } else {
+        const cells = rng.sample([0, 1, 2, 3, 4, 5, 6, 7, 8], n), shapes = rng.sample(UPRIGHT, n - 1).concat([rng.pick(FULL)]);
+        pic = scenePic(cells.map((c, i) => ({ o: { kind: 'shape', shape: shapes[i], color: rng.pick(COL) }, x: LATTICE[c % 3], y: LATTICE[(c - c % 3) / 3], s: 30 })));
+        if (new Set(S.TFS.map((t) => pic.key(t, I))).size < 8) continue;                     // yerleşim kendi başına simetrik olmasın
+      }
+      if (distinct8(pic)) break;
+    }
+    if (kind === 'clock') {
+      // yakın yanlış: doğru yansımada yelkovan ya da akrep bir sayı kaymış
+      near = rng.shuffle([[hm[0], hm[1] + 30], [hm[0], hm[1] - 30], [hm[0] + 30, hm[1]], [hm[0] - 30, hm[1]]]).map((a) => picOpt(clockPic(a[0], a[1]), ans));
+    } else {
+      // yakın yanlış: yerler doğru ama parçalar kendi içinde çevrilmemiş (ya da tersi); iki parçanın yeri değişmiş
+      near = [picOpt(pic, ans, I), picOpt(pic, I, ans)];
+      if (pic.items.length > 1) {
+        const it = pic.items.map((x) => Object.assign({}, x)), i = rng.int(0, it.length - 2), a = it[i].o;
+        it[i].o = it[i + 1].o; it[i + 1].o = a;
+        near.push(picOpt(scenePic(it), ans));
+      }
+      near = rng.shuffle(near);
+    }
+    return { pic: pic, water: water, ans: ans, other: other, near: near };
+  }
+
   B.GEN.mirror = function (rng, level) {
-    const o = gridObj(rng, level === 1 ? 3 : level === 2 ? 4 : rng.pick([4, 5, 5]));
+    const kind = level === 4 ? 'grid' : rng.pick([null, ['grid', 'grid', 'word', 'word', 'shapes'], ['grid', 'word', 'shapes', 'clock'], ['grid', 'word', 'shapes', 'clock']][level]);
+    if (kind !== 'grid') {
+      const M = mirrorPic(rng, level, kind), s = 130, g = 22, q = {}, I = tf(0);
+      const noun = kind === 'clock' ? 'Saatin' : kind === 'word' ? (M.pic.items.length > 1 ? 'Yazının' : 'Şeklin') : 'Resmin';
+      const tile = (x, y) => (kind === 'clock' ? '' : S.tile(x, y, s)) + M.pic.draw(I, I, x + s * 0.09, y + s * 0.09, s * 0.82);
+      q.prompt = noun + (M.water ? ' sudaki yansıması hangisi?' : ' aynadaki görüntüsü hangisi?');
+      if (!M.water) {
+        const W = s * 2 + g * 2 + 12, H = s + 12, mx = 6 + s + g;
+        q.stem = S.svg(W, H, tile(6, 6) + S.mirrorLine(mx, 2, H - 2) + S.qtile(mx + g, 6, s), { maxW: 310 });
+      } else {
+        const W = s + 12, my = 6 + s + g;
+        q.stem = S.svg(W, s * 2 + g * 2 + 12, tile(6, 6) + S.waterLine(2, W, my, 4) + S.qtile(6, my + g, s), { maxW: 150 });
+      }
+      q.explain = (M.water ? 'Suda üst ile alt yer değiştirir; sağ ve sol aynı kalır.' : 'Aynada sağ ile sol yer değiştirir; üst ve alt aynı kalır.') +
+        (kind === 'word' && M.pic.items.length > 1 ? ' Hem harflerin sırası hem de her harfin kendisi çevrilir.' : kind === 'clock' ? ' Turuncu nokta saatin tepesini gösterir.' : '');
+      q.meta = { kind: kind, water: M.water };
+      const plain = [M.other, tf(180), I].map((t) => picOpt(M.pic, t));
+      const turns = rng.shuffle([tf(90), tf(270), tf(90, true)]).map((t) => picOpt(M.pic, t));
+      const wrong = level < 3 ? rng.shuffle(plain).concat(turns) : M.near.slice(0, 1).concat(rng.shuffle(plain), M.near.slice(1), turns);
+      return Q.finish(rng, q, picOpt(M.pic, M.ans), wrong);
+    }
+    const o = gridObj(rng, level === 1 ? 3 : level === 2 ? 4 : 5);
     const s = 130, g = 22, q = {};
     const tile = (x, y) => S.objTile(o, tf(0), x, y, s);
     const mirrorLine = S.mirrorLine, waterLine = (x0, x1, y) => S.waterLine(x0, x1, y, 4);
@@ -150,9 +250,9 @@
 
   B.GEN.cubes = function (rng, level) {
     const tone = rng.pick(S.CUBE_TONES), q = {};
-    if (level === 4 && rng.chance(0.5)) {
+    if (level >= 2 && rng.chance(level === 4 ? 0.5 : 0.3)) {
       // eksik küpler: 3x3x3'lük büyük küpe tamamlama
-      const st = heights(rng, 3, 3, 3, [9, 21]), need = 27 - st.total, c = S.cubes(st.h, 44, tone, [3, 3, 3], true);
+      const st = heights(rng, 3, 3, 3, level === 2 ? [17, 24] : [9, 16])   /* Orta'da az küp eksik, Zor'da çok */, need = 27 - st.total, c = S.cubes(st.h, 44, tone, [3, 3, 3], true);
       q.prompt = 'Bu yapıyı kesik çizgiyle gösterilen büyük küpe tamamlamak için kaç küp daha gerekir?';
       q.stem = S.svg(c.w, c.h, c.inner, { maxW: Math.min(330, c.w * 1.2) });
       q.meta = { heights: st.h, answer: need };
@@ -160,7 +260,7 @@
       return Q.finishNum(rng, q, need, { min: 1, prefer: [st.total, need + 9, need - 9] });
     }
     const dims = rng.pick([null, [[3, 2], [2, 3], [3, 3]], [[3, 3]], [[4, 3], [3, 4], [4, 4]], [[4, 4], [4, 4], [5, 4]]][level]);
-    const maxH = level < 3 ? 3 : 4, range = [null, [6, 10], [10, 17], [16, 26], [26, 40]][level];
+    const maxH = level < 3 ? 3 : 4, range = [null, [5, 9], [11, 17], [18, 26], [26, 40]][level];
     const st = heights(rng, dims[0], dims[1], maxH, range), c = S.cubes(st.h, level < 3 ? 44 : 36, tone, null, true), lt = layerText(st.h, maxH);
     q.prompt = 'Bu yapıda toplam kaç küp var?';
     q.stem = S.svg(c.w, c.h, c.inner, { maxW: Math.min(360, c.w * 1.25) });
@@ -253,7 +353,7 @@
   });
 
   B.GEN.stack = function (rng, level) {
-    const n = [0, 4, 5, 5, 6][level];
+    const n = [0, 4, 5, 6, 6][level];   // Zor: eğri çizgi + bir çizgi fazla (Sinan 2026-12-05)
     const styles = level < 3 ? ['straight'] : level === 3 ? [rng.pick(['wave', 'zigzag', 'arc'])] : ['straight', 'wave', 'zigzag', 'arc'];
     const cols = rng.sample(COL, n);
     // çizim sırası = alttan üste; yerleşimle ilgisi yok

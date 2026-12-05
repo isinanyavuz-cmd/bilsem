@@ -224,7 +224,11 @@
     };
     const easy = blanks.filter((b) => cand(b[0], b[1]).length === 1);
     if (!easy.length && level < 4) throw new Error('kolay kare yok');
-    const ask = rng.pick(easy.length ? easy : blanks);
+    // Zor: kutu kuralı gerçekten gereksin (satır ve sütun tek başına yetmesin); yoksa Orta ile aynı güçlükte kalır
+    const lineCand = (r, c) => { const seen = new Set(); for (let i = 0; i < n; i++) { if (puzzle[r][i]) seen.add(puzzle[r][i]); if (puzzle[i][c]) seen.add(puzzle[i][c]); } return n - seen.size; };
+    const boxed = level === 3 ? easy.filter((b) => lineCand(b[0], b[1]) > 1) : [];
+    if (level === 3 && !boxed.length) throw new Error('kutu kuralı gerekmiyor');
+    const ask = rng.pick(boxed.length ? boxed : easy.length ? easy : blanks);
     const cs = n === 3 ? 84 : 66, W = n * cs + 20;
     let inner = '';
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
@@ -246,7 +250,9 @@
       : 'Boş kareleri tek tek eleyerek ilerleyince soru işaretinin yeri ' + nameOf(cols[sol[ask[0]][ask[1]] - 1]) + ' çıkar.';
     q.meta = { n: n, box: box, puzzle: puzzle, ask: ask, cols: cols, answer: sol[ask[0]][ask[1]] };
     const right = cols[sol[ask[0]][ask[1]] - 1];
-    return Q.finish(rng, q, colorOpt(right), rng.shuffle(cols.filter((c) => c !== right)).map(colorOpt), n);
+    // şıklar tablodaki gibi daire (kare renk kutusu değil)
+    const ballOpt = (c) => ({ html: S.figSvg({ shape: 'circle', color: c }), key: 'c' + c });
+    return Q.finish(rng, q, ballOpt(right), rng.shuffle(cols.filter((c) => c !== right)).map(ballOpt), n);
   };
 
   if (typeof module !== 'undefined') module.exports = B;

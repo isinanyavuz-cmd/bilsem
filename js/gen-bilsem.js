@@ -115,6 +115,9 @@
       if (bad) continue;
       // sorulan: sol tarafın toplamı, hangi şekilden kaç tanedir?
       const qLeft = rng.pick(all.filter((c) => MULTI(c) >= 1 && MULTI(c) <= (level <= 2 ? 3 : 4) && c.filter((x) => x > 0).length <= (level >= 3 ? 2 : 1)));
+      // sorulan taraf verilen bir satırın aynısıysa cevap o satırdan okunur: en az bir adım düşünmek gereksin
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      if (rows.some((r) => same(r.left, qLeft) || same(r.right, qLeft))) continue;
       const Tn = valueOf(qLeft, v), cand = [];
       for (let u = 0; u < nT; u++) if (!qLeft[u] && Tn % v[u] === 0 && Tn / v[u] >= 2 && Tn / v[u] <= 12) cand.push(u);
       if (!cand.length) continue;
