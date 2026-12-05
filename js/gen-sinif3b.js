@@ -47,19 +47,23 @@
     if (vf) {
       inner += dash('M' + r1(14 + A / 2) + ' ' + (oy - 6) + 'V' + r1(oy + A + 6));
       const sx = vside === 'L' ? 14 + A * 0.85 : 14 + A * 0.15, ex = vside === 'L' ? 14 + A * 0.58 : 14 + A * 0.42;
-      inner += arrowPath(sx, oy + A * (hf ? 0.28 : 0.5), ex, oy + A * (hf ? 0.28 : 0.5));
-      if (two) inner += S.mark(14 + A / 2, oy + A + 18, '1', 15);
+      // iki katlamada oklar kâğıdın ayrı çeyreklerinde durur (eskiden artı gibi kesişiyordu); numara okun kuyruğunda
+      const ay = oy + A * (!hf ? 0.5 : hside === 'T' ? 0.25 : 0.75);
+      inner += arrowPath(sx, ay, ex, ay);
+      if (two) inner += S.mark(sx, ay - 15, '1', 15);
     }
     if (hf) {
       inner += dash('M' + (14 - 6) + ' ' + r1(oy + A / 2) + 'H' + r1(14 + A + 6));
       const sy = hside === 'T' ? oy + A * 0.85 : oy + A * 0.15, ey = hside === 'T' ? oy + A * 0.58 : oy + A * 0.42;
-      inner += arrowPath(14 + A * (vf ? 0.28 : 0.5), sy, 14 + A * (vf ? 0.28 : 0.5), ey);
-      if (two) inner += S.mark(14 + A + 14, oy + A / 2 - 16, '2', 15);
+      const ax = 14 + A * (!vf ? 0.5 : vside === 'L' ? 0.25 : 0.75);       // ikinci katlama, ilkinden sonra kalan yarının üstünde
+      inner += arrowPath(ax, sy, ax, ey);
+      if (two) inner += S.mark(ax + 15, sy, '2', 15);
     }
     inner += S.arrow(14 + A + 8, oy + A / 2, 14 + A + gap - 8, oy + A / 2, { w: T.W.line, head: 9 });
     inner += paperDraw(fr, fc, cs, folded, 14 + A + gap, oy + (A - fr * cs) / 2);
     const q = { stem: S.svg(W, H, inner, { maxW: Math.min(W * 1.25, 420) }) };
-    q.prompt = 'Kâğıt turuncu çizgi' + (two ? 'lerden sırayla' : 'den') + ' katlanıp delikler açılıyor. Kâğıt tekrar açılınca nasıl görünür?';
+    // "delikler açılıyor… açılınca" iki anlama geliyordu: delme için "delindi", kâğıt için "açılınca"
+    q.prompt = 'Kâğıt ' + (two ? 'önce 1, sonra 2 numaralı okla' : 'ok yönünde') + ' katlandı ve katlıyken delindi. Kâğıt açılınca nasıl görünür?';
     q.meta = { N: N, vf: vf, hf: hf, R0: R0, C0: C0, folded: folded, holes: correct };
     q.explain = 'Katlanmış kâğıttaki her delik, açılınca katlama çizgisinin öbür yanında ayna görüntüsüyle de çıkar. ' + (two ? 'İki kez katlandığı için her delik dört yerde görünür.' : 'Bir kez katlandığı için her delik iki yerde görünür.') + ' Toplam ' + correct.length + ' delik olur.';
     const mk = (cells) => ({ html: S.svg(100, 100, paperDraw(N, N, 84 / N, cells, 8, 6), { cls: 'opt-svg' }), key: 'f' + cellKey(cells) });

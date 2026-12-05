@@ -164,7 +164,7 @@
       const M = mirrorPic(rng, level, kind), s = 130, g = 22, q = {}, I = tf(0);
       const noun = kind === 'clock' ? 'Saatin' : kind === 'word' ? (M.pic.items.length > 1 ? 'Yazının' : 'Şeklin') : 'Resmin';
       const tile = (x, y) => (kind === 'clock' ? '' : S.tile(x, y, s)) + M.pic.draw(I, I, x + s * 0.09, y + s * 0.09, s * 0.82);
-      q.prompt = noun + (M.water ? ' sudaki yansıması hangisi?' : ' aynadaki görüntüsü hangisi?');
+      q.prompt = noun + (M.water ? ' sudaki yansıması hangisi?' : ' aynadaki görüntüsü hangisi?') + (kind === 'clock' ? ' Turuncu nokta saatin tepesidir.' : '');
       if (!M.water) {
         const W = s * 2 + g * 2 + 12, H = s + 12, mx = 6 + s + g;
         q.stem = S.svg(W, H, tile(6, 6) + S.mirrorLine(mx, 2, H - 2) + S.qtile(mx + g, 6, s), { maxW: 310 });
@@ -177,8 +177,11 @@
       q.meta = { kind: kind, water: M.water };
       const plain = [M.other, tf(180), I].map((t) => picOpt(M.pic, t));
       const turns = rng.shuffle([tf(90), tf(270), tf(90, true)]).map((t) => picOpt(M.pic, t));
-      const wrong = level < 3 ? rng.shuffle(plain).concat(turns) : M.near.slice(0, 1).concat(rng.shuffle(plain), M.near.slice(1), turns);
-      return Q.finish(rng, q, picOpt(M.pic, M.ans), wrong);
+      // saatte nokta doğru yerde, akrep ya da yelkovan kaymış şıklar öne alınır: yalnız noktaya bakarak eleme yapılamaz
+      const wrong = kind === 'clock' ? M.near.slice(0, 2).concat(rng.shuffle(plain), M.near.slice(2), turns)
+        : level < 3 ? rng.shuffle(plain).concat(turns) : M.near.slice(0, 1).concat(rng.shuffle(plain), M.near.slice(1), turns);
+      const right = picOpt(M.pic, M.ans), top = (o) => o.key.split(',')[0];
+      return Q.finish(rng, q, right, wrong, 4, kind === 'clock' ? { need: { ok: (d) => top(d) === top(right), count: 2 } } : undefined);
     }
     const o = gridObj(rng, level === 1 ? 3 : level === 2 ? 4 : 5);
     const s = 130, g = 22, q = {};
@@ -331,13 +334,13 @@
     const at = (t, o) => r1(l.x0 + ux * t + nx * o) + ' ' + r1(l.y0 + uy * t + ny * o);
     if (l.style === 'arc') return 'M' + at(0, 0) + 'Q' + at(L / 2, l.amp * 4.5) + ' ' + at(L, 0);
     if (l.style === 'zigzag') {
-      const k = Math.max(3, Math.round(L / 46));
+      const k = Math.max(3, Math.round(L / 64));
       let d = 'M' + at(0, 0);
       for (let i = 1; i < k; i++) d += 'L' + at(L * i / k, i % 2 ? l.amp : -l.amp);
       return d + 'L' + at(L, 0);
     }
     if (l.style === 'wave') {
-      const k = Math.max(2, Math.round(L / 62));
+      const k = Math.max(2, Math.round(L / 88));
       let d = 'M' + at(0, 0);
       for (let t = 5; t < L; t += 5) d += 'L' + at(t, l.amp * Math.sin(Math.PI * k * t / L));
       return d + 'L' + at(L, 0);
@@ -357,7 +360,7 @@
     const styles = level < 3 ? ['straight'] : level === 3 ? [rng.pick(['wave', 'zigzag', 'arc'])] : ['straight', 'wave', 'zigzag', 'arc'];
     const cols = rng.sample(COL, n);
     // çizim sırası = alttan üste; yerleşimle ilgisi yok
-    const lines = lineSet(rng, n).map((l, i) => Object.assign(l, { color: cols[i], style: rng.pick(styles), amp: (rng.chance(0.5) ? 1 : -1) * rng.int(8, 11) }));
+    const lines = lineSet(rng, n).map((l, i) => Object.assign(l, { color: cols[i], style: rng.pick(styles), amp: (rng.chance(0.5) ? 1 : -1) * (n > 5 ? rng.int(5, 7) : rng.int(8, 11)) }));   // altı çizgide büyük dalgalar birbirine giriyordu
     const w = n > 5 ? 11 : 13;
     const q = { stem: S.svg(LW, LH, lines.map((l) => lineDraw(l, w)).join(''), { maxW: LW }) };
     const names = lines.map((l) => S.COLORS[l.color].name), cap = B.GenUtil.cap;

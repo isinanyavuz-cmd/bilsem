@@ -110,11 +110,12 @@
   /* ---------- Gölge Bulma ---------- */
   /* Günlük ve doğa nesneleri (2026-12-05, Sinan: "kedi, köpek gibi nesnelerle"). Gölge, aynı resmin css ile karartılmış hâlidir
      (.golge), bu yüzden cihazın emoji çizimi ne olursa olsun gölge resimle birebir örtüşür.
+     Gölgesi neredeyse aynı olan çiftler (tek/çift hörgüçlü deve, at/zebra, lale/gül) listede birlikte durmaz.
      flip: yandan çizilen, sağı solu farklı nesneler; yalnız bunların ters dönmüşü çeldirici olur. */
   const OBJ = {
-    hayvan: { flip: true, list: ['🐈', '🐕', '🐇', '🐄', '🐖', '🐑', '🐎', '🐘', '🐫', '🐐', '🐅', '🐁', '🐒', '🦓', '🦏', '🐪'] },
+    hayvan: { flip: true, list: ['🐈', '🐕', '🐇', '🐄', '🐖', '🐑', '🐎', '🐘', '🐫', '🐐', '🐅', '🐁', '🐒', '🦒', '🦏', '🦌'] },
     kanatli: { flip: true, list: ['🐓', '🦆', '🐦', '🐢', '🐟', '🐬', '🐌', '🐊', '🦅', '🦢', '🦜', '🐋', '🦈', '🦎'] },
-    doga: { flip: false, list: ['🌳', '🌲', '🌴', '🌵', '🌷', '🌻', '🍄', '🍎', '🍐', '🍓', '🍌', '🥕', '🍇', '🍒', '🌹', '🍁'] },
+    doga: { flip: false, list: ['🌳', '🌲', '🌴', '🌵', '🌷', '🌻', '🍄', '🍎', '🍐', '🍓', '🍌', '🥕', '🍇', '🍒', '🌽', '🍁'] },
     esya: { flip: false, list: ['🏠', '🔑', '☕', '🎈', '🚀', '🎸', '🔔', '⛵', '🚲', '🚗', '🚌', '🚂', '👟', '🎩', '👑', '🧸'] },
   };
   const FAMS = Object.keys(OBJ), famOf = (e) => FAMS.find((f) => OBJ[f].list.indexOf(e) >= 0);

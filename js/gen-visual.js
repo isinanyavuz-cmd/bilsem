@@ -191,8 +191,9 @@
       // dönen şekil: rot 90°; rotcol 90° + renk; three 90° + renk + boyut; rot45 45°; rot45x 45°/135° + renk + boyut
       const plain = kind === 'rot' || kind === 'rot45';
       const fine = kind === 'rot45' || kind === 'rot45x';
-      const shape = rng.pick(fine ? ['arrow', 'drop', 'heart', 'pac'] : ROTS);   // 45°'lik adımda yönü belirsiz kalan üçgen kullanılmaz
-      const step = fine ? (kind === 'rot45x' ? rng.pick([45, 315, 135, 225]) : rng.pick([45, 315])) : rng.pick([90, 270]);
+      // 45°'lik adımda yönü belirsiz kalan üçgen kullanılmaz; boyut da değişiyorsa küçük damla ve kalbin yönü seçilmiyor
+      const shape = rng.pick(kind === 'rot45x' ? ['arrow', 'pac'] : fine ? ['arrow', 'drop', 'heart', 'pac'] : ROTS);
+      const step = fine ? rng.pick([45, 315]) : rng.pick([90, 270]);   // 135°'lik adım gözle izlenemiyordu (2026-12-05 denetimi)
       const start = rng.pick([0, 90, 180, 270]);
       const cols = plain ? [rng.pick(COL)] : rng.sample(COL, kind === 'rotcol' ? rng.pick([2, 3]) : 3);
       const sizes = (kind === 'three' || kind === 'rot45x') ? rng.shuffle([1, 0.6]) : [1];
@@ -419,7 +420,8 @@
         });
       } else if (id === 'count') {
         A.count = rng.int(1, 2);
-        C.count = rng.int(1, 3);
+        // örnek 1 → 2 iken soru 2 → ? olursa "bir artıyor" (3) da "iki katı" (4) da savunulur: o eşleşme üretilmez
+        C.count = A.count === 1 ? rng.pick([1, 3]) : rng.int(1, 3);
         T.push({
           ap: (f) => clone(f, { count: f.count + 1 }),
           alt: (f) => [f.count + 2 <= 4 ? clone(f, { count: f.count + 2 }) : null, f.count > 1 ? clone(f, { count: f.count - 1 }) : null].filter(Boolean),
@@ -448,6 +450,7 @@
     wrong = wrong.slice(0, 3).concat(foils, wrong.slice(3));
     q.stem = analogySvg([figDraw(A), figDraw(Bf), figDraw(C)]);
     q.explain = 'Kural: ' + T.map((t) => t.txt).join(', ') + '. Aynı kural üçüncü şekle uygulanınca ' + S.name(ans) + ' elde edilir.';
+    q.meta = Object.assign(q.meta || {}, { ids: ids, A: { count: A.count || 1 }, C: { count: C.count || 1 } });
     return Q.finish(rng, q, opt(ans), wrong.map(opt));
   };
 

@@ -95,7 +95,8 @@
   }
 
   B.GEN.equiv = function (rng, level) {
-    const nT = level <= 2 ? 2 : 3, nRows = [0, 1, 2, 2, 3][level], hi = [0, 4, 6, 8, 9][level];
+    const nT = level <= 1 ? 2 : 3,   /* Orta'da da üç şekil: iki şekille ikinci satır ilkinin tekrarı oluyordu */
+      nRows = [0, 1, 2, 2, 3][level], hi = [0, 4, 6, 8, 9][level];
     const shapes = rng.sample(['circle', 'square', 'triangle', 'star', 'heart', 'hexagon'], nT), colors = rng.sample(PAL, nT);
     const figs = shapes.map((s, i) => ({ shape: s, color: colors[i] }));
     const all = multisets(nT, 4);
@@ -134,6 +135,18 @@
       const rec = (i, cur) => { if (i === nT) { tri(cur); return; } for (let x = 1; x <= 14; x++) { cur.push(x); rec(i + 1, cur); cur.pop(); } };
       rec(0, []);
       if (answers.size !== 1 || answers.has(-1)) continue;
+      // her satır gerekli olmalı: bir satır atılınca cevap hâlâ tekse o satır boşunadır (aynı satırın tekrarı da böyle yakalanır)
+      const needed = rows.every((_, skip) => {
+        const rest = rows.filter((__, i) => i !== skip), as = new Set();
+        const rec2 = (i, cur) => {
+          if (as.size > 1) return;
+          if (i === nT) { if (rest.every((r) => valueOf(r.left, cur) === valueOf(r.right, cur))) { const tt = valueOf(qLeft, cur); as.add(tt % cur[u] === 0 ? tt / cur[u] : -1); } return; }
+          for (let x = 1; x <= 14; x++) { cur.push(x); rec2(i + 1, cur); cur.pop(); }
+        };
+        rec2(0, []);
+        return as.size > 1;
+      });
+      if (!needed) continue;
       ask = qLeft; unit = u; T = Tn; n = Tn / v[u]; consistent = good;
       break;
     }

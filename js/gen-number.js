@@ -120,7 +120,10 @@
         (2 * a + 1) + ', +' + (2 * a + 3) + ', +' + (2 * a + 5) + '…';
     }
 
-    const last = seq.length - 1, hole = rng.chance(0.4) ? last : rng.int(Math.min(minHole, last), last);
+    const last = seq.length - 1;
+    let hole = rng.chance(0.4) ? last : rng.int(Math.min(minHole, last), last);
+    // iç içe dizide katlanan dizinin son terimi sorulursa yalnız üç terimi görünür (2, 4, 8, ?): 16 da 14 de savunulur
+    if (kind === 'inter2' && hole === last) hole = rng.int(4, last - 1);
     q.stem = seqSvg(seq, hole);
     q.meta = { seq: seq, hole: hole, kind: kind };
     q.sim = kind + ':' + (seq[1] - seq[0]);     // aynı kural ve aynı adım: çocuk için aynı soru
