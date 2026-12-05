@@ -58,7 +58,13 @@
     return null;
   }
 
-  const api = { username, validName, nameError, capital, emailFor, passwordFor, nameOf, shownName, checkSignIn, checkSignUp, MIN_PW: 4 };
+  /* Yönetici (veli) hesabı: denetim.html ve yonetici.html yalnızca bu kullanıcı adıyla açılır.
+     Yetki sunucuda firestore.rules içindeki aynı e-postayla denetlenir (tests/kullanici.test.js ikisini karşılaştırır).
+     Şifre en az ADMIN_MIN_PW karakter: bu hesap bütün kararları ve hesap listesini görür. */
+  const ADMIN = 'yonetici';
+  function adminEmail(cfg) { return emailFor(ADMIN, cfg); }
+
+  const api = { ADMIN, ADMIN_MIN_PW: 8, adminEmail, username, validName, nameError, capital, emailFor, passwordFor, nameOf, shownName, checkSignIn, checkSignUp, MIN_PW: 4 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BilsemLogin = api;
 })(typeof window !== 'undefined' ? window : globalThis);

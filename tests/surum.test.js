@@ -34,3 +34,10 @@ test('denetim.html içindeki damgalar da güncel (değilse: node tools/surum.js)
   assert.strictEqual(res.html, page, 'denetim paneli eski bir dosyayı yükler');
   assert.ok(res.files >= 14);
 });
+
+test('yonetici.html içindeki damgalar da güncel (değilse: node tools/surum.js)', () => {
+  const page = read('yonetici.html');
+  const res = stamp(page, read);
+  assert.strictEqual(res.html, page, 'veli sayfası eski bir dosyayı yükler');
+  assert.ok(res.files >= 4);
+});

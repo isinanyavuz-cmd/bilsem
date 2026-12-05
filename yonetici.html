@@ -28,15 +28,19 @@
     code { background:var(--bg); padding:2px 6px; border-radius:6px; word-break:break-all; }
     ol { padding-left:20px; margin:8px 0; }
     .err { color:var(--bad); }
+    [hidden] { display:none !important; }
   </style>
 </head>
 <body>
-  <main>
+  <div id="giris"></div>
+  <main id="sayfa" hidden>
     <h1>Giriş yapanlar</h1>
-    <p class="sub">Yalnızca veli hesabı görebilir. E-posta ve şifre burada gösterilmez.</p>
-    <div id="out" class="card">Yükleniyor…</div>
+    <p class="sub">Yalnızca yönetici hesabı görebilir. E-posta ve şifre burada gösterilmez.</p>
+    <div id="out" class="card" hidden></div>
   </main>
-  <script src="js/firebase-config.js"></script>
-  <script type="module" src="js/yonetici.js"></script>
+  <script src="js/kullanici.js?v=ddf6bc1b"></script>
+  <script src="js/firebase-config.js?v=8f5fc6d0"></script>
+  <script type="module" src="js/yonetici-giris.js?v=b9a6863f"></script>
+  <script type="module" src="js/yonetici.js?v=3d0b6f50"></script>
 </body>
 </html>
