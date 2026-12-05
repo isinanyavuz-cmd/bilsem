@@ -68,11 +68,11 @@
   Bilsem.catById = function (id) { return Bilsem.CATS.find((c) => c.id === id); };
 
   /* Aşamalı bölümler (Sinan, 2026-12-05): her alanda türler kolaydan zora sıralı; ilki açık, sonrakiler kilitli.
-     Her bölümün üç adımı vardır: Kolay, Orta, Zor. Bir adım, o kademedeki turun en az %60'ı doğru (5 soruda 3)
-     yapılınca, yani o kademede en az 1 yıldız kazanılınca geçilir; geçilen adım sıradaki adımı açar.
-     Üç adım da geçilince (15 sorunun en az 9'u) sıradaki bölüm açılır. Yıldızlar kalıcı olduğu için açılan
-     bölüm ya da adım bir daha kilitlenmez. İlk kuralda (herhangi bir kademede 1 yıldız yetiyordu) açılmış
-     bölümler kayıttaki `acik` işaretiyle açık kalır (store.js). Günün Görevi ve deneme sınavı kilitten etkilenmez. */
+     Her bölüm tek turdur; kademe seçimi yoktur, zorluk turun içine dağıtılır (practiceSpecs: 5 soruda 1 Kolay,
+     2 Orta, 2 Zor). Turun en az %60'ı doğru (5 soruda 3) yapılınca, yani bölümde en az 1 yıldız kazanılınca
+     sıradaki bölüm açılır. Bölümün yıldızı (kayıtta `yz`, 0-3) kalıcıdır; açılan bölüm bir daha kilitlenmez.
+     Kademe başına yıldız tutulan eski kayıtlarda bölümün yıldızı en iyi kademesindeki yıldızdır (store.js).
+     Günün Görevi ve deneme sınavı kilitten etkilenmez. */
   Bilsem.ORDER = {
     gorsel: ['pattern', 'odd', 'sym', 'fillgap', 'matrix', 'analogy', 'overlay', 'stack', 'parts'],
     uzamsal: ['mirror', 'rotate', 'cubes', 'view', 'fold', 'roll', 'net'],
@@ -92,25 +92,12 @@
     const c = Bilsem.catById(id), list = c ? Bilsem.ORDER[c.area] || [] : [], i = list.indexOf(id);
     return i >= 0 && i < list.length - 1 ? Bilsem.catById(list[i + 1]) : null;
   };
-  /* cats: kayıttaki konu kayıtları ({id: {stars: [..], acik}}). */
-  const starAt = (cats, id, lv) => (cats && cats[id] && (cats[id].stars || [])[lv - 1]) || 0;
-  /* Bölümde herhangi bir kademede yıldız var mı? */
-  Bilsem.catStarted = function (cats, id) { return [1, 2, 3].some((lv) => starAt(cats, id, lv) > 0); };
-  /* Adım (kademe) geçildi mi, açık mı? Kolay hep açık; Orta ve Zor bir önceki adım geçilince açılır. */
-  Bilsem.stepDone = function (cats, id, lv) { return starAt(cats, id, lv) > 0; };
-  Bilsem.stepOpen = function (cats, id, lv) { return lv <= 1 || starAt(cats, id, lv - 1) > 0 || starAt(cats, id, lv) > 0; };
-  /* Sıradaki adım: yıldızı olmayan ilk kademe; üçü de geçildiyse 0 */
-  Bilsem.nextStep = function (cats, id) { return [1, 2, 3].find((lv) => !starAt(cats, id, lv)) || 0; };
-  /* Bölüm geçildi mi: üç kademenin her birinde en az 1 yıldız */
-  Bilsem.catPassed = function (cats, id) { return [1, 2, 3].every((lv) => starAt(cats, id, lv) > 0); };
+  /* cats: kayıttaki konu kayıtları ({id: {yz}}). Bölümün yıldızı, bölüm geçildi mi, açık mı? */
+  Bilsem.catStar = function (cats, id) { return (cats && cats[id] && cats[id].yz) || 0; };
+  Bilsem.catPassed = function (cats, id) { return Bilsem.catStar(cats, id) > 0; };
   Bilsem.catOpen = function (cats, id) {
     const p = Bilsem.prevCat(id);
-    return !p || Bilsem.catPassed(cats, p.id) || Bilsem.catStarted(cats, id) || !!(cats && cats[id] && cats[id].acik);
-  };
-  /* İlk kuralla (önceki bölümde ya da kendisinde herhangi bir kademede 1 yıldız) açık mıydı? Eski kayıtları taşımak için. */
-  Bilsem.catOpenOld = function (cats, id) {
-    const p = Bilsem.prevCat(id);
-    return !p || Bilsem.catStarted(cats, p.id) || Bilsem.catStarted(cats, id);
+    return !p || Bilsem.catPassed(cats, p.id) || Bilsem.catPassed(cats, id);
   };
   /* Üç kademe: 1 Kolay, 2 Orta, 3 Zor. Eskiden 4. kademe (En Zor) vardı; Sinan isteğiyle kaldırıldı (2026-12-03).
      Üreticiler 4. kademeyi hâlâ tanır ama uygulama artık istemez; eski kayıtlardaki 4. kademe Zor'a eşlenir (store.js). */
@@ -262,12 +249,12 @@
     return q.prompt + '#' + decolor(b || q.options.map((o) => o.key + o.html).sort().join());
   };
 
-  /* Alıştırma turu: ilk %70 seçilen kademede, son %30 bir üst kademede (Zor'da hepsi Zor).
-     Böylece son sorular gittikçe zorlaşır (5 soruluk turda son 2 soru). */
-  Bilsem.RAMP = 0.3;
-  Bilsem.practiceSpecs = function (type, level, n) {
-    const hard = level < Bilsem.LEVELS.length ? Math.round(n * Bilsem.RAMP) : 0;
-    return Array.from({ length: n }, (_, i) => ({ type: type, level: i >= n - hard ? level + 1 : level }));
+  /* Alıştırma turu (Sinan, 2026-12-05): kademe seçilmez, zorluk turun içine dağıtılır ve kolaydan zora sıralanır.
+     5 soruda 1 Kolay, 2 Orta, 2 Zor; 7 soruda 1-3-3; 10 soruda 2-4-4 (yaklaşık %20 Kolay, kalanı Orta ve Zor yarı yarıya). */
+  Bilsem.MIX_EASY = 0.2;
+  Bilsem.practiceSpecs = function (type, n) {
+    const kolay = Math.max(1, Math.round(n * Bilsem.MIX_EASY)), zor = Math.floor((n - kolay) / 2), orta = n - kolay - zor;
+    return Array.from({ length: n }, (_, i) => ({ type: type, level: i < kolay ? 1 : i < kolay + orta ? 2 : 3 }));
   };
 
   /* Şartnamelerden soru listesi kurar. Aynı soru (qKey) turda iki kez çıkmaz; benzer soru (qSim) mümkün

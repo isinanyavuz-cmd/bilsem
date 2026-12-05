@@ -46,9 +46,9 @@ test('kayıt: cevaplar kategori ve gün istatistiklerine işlenir', () => {
   assert.strictEqual(c.ok, 1);
   assert.deepStrictEqual(c.recent, [1, 0]);
   assert.strictEqual(S.day().n, 2);
-  S.setStars('pattern', 1, 2);
-  S.setStars('pattern', 1, 1);
-  assert.strictEqual(S.cat('pattern').stars[0], 2, 'en iyi yıldız korunur');
+  S.setStar('pattern', 2);
+  S.setStar('pattern', 1);
+  assert.strictEqual(S.cat('pattern').yz, 2, 'en iyi yıldız korunur');
   assert.strictEqual(S.totalStars(), 2);
   assert.strictEqual(S.streak(), 1);
 });
@@ -96,12 +96,12 @@ test('üç kademeli kayıt taşınır: her kademe bir yukarı kayar, altına yen
   assert.deepStrictEqual(U.migrate({ v: 3, x: 1 }), { v: 3, x: 1 }, 'güncel kayıt değişmez');
 });
 
-test('yeni konu üç kademe için yıldız tutar ve 1. kademeden başlar', () => {
+test('yeni konu yıldızsız ve 1. kademeden başlar; bölümün tek yıldızı vardır', () => {
   const S = B.Store;
   S.data = U.blank();
-  assert.deepStrictEqual(S.cat('cubes').stars, [0, 0, 0]);
+  assert.strictEqual(S.cat('cubes').yz, 0);
   assert.strictEqual(S.workLevel('cubes'), 1);
-  S.setStars('cubes', 3, 3);
+  S.setStar('cubes', 3);
   assert.strictEqual(S.totalStars(), 3);
   S.cat('cubes').skill = 4.9;
   assert.strictEqual(S.workLevel('cubes'), 3, 'en yüksek kademe Zor');
