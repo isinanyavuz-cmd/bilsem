@@ -12,7 +12,7 @@
 
   const spanBlank = () => ({ plays: 0, best: { 1: { both: 0, fwd: 0, bwd: 0 }, 2: { both: 0, fwd: 0, bwd: 0 }, 3: { both: 0, fwd: 0, bwd: 0 } } });
   function blank() {
-    return { v: 3, settings: { sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: 1, ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -139,6 +139,21 @@
            böylece kimsenin toplamı, unvanı ya da açık bölümü eksilmez. Her okumada çalışır, yz yalnızca artar. */
         Object.keys(cats).forEach((k) => { cats[k].yz = Math.max(0, Math.min(3, Math.max(Number(cats[k].yz) || 0, Math.max.apply(null, [0].concat(cats[k].stars))))); });
         out.zorTam = Number(out.zorTam) || 0;
+        /* Tek sıraya geçiş (2026-12-06): eski kuralda (her alanın ilki açık, alan içinde sıradaki) açık olan ama
+           henüz geçilmemiş bölümler bir kez `eskiAcik` listesine yazılır ve açık kalır; kimsenin açık bölümü kapanmaz.
+           Hiç ilerlemesi olmayan kayıt doğrudan tek sırayla başlar. */
+        const acik = Array.isArray(out.eskiAcik) ? out.eskiAcik.filter((k, i, a) => Bilsem.catById(k) && a.indexOf(k) === i) : [];
+        if (d.sira !== 1) {
+          const passed = (k) => !!(cats[k] && cats[k].yz > 0);
+          const ilerleme = Object.keys(cats).some((k) => cats[k].yz > 0 || cats[k].seen > 0);
+          if (ilerleme) {
+            Object.keys(Bilsem.ORDER || {}).forEach((a) => Bilsem.ORDER[a].forEach((k, i, list) => {
+              if (!passed(k) && (i === 0 || passed(list[i - 1])) && acik.indexOf(k) < 0) acik.push(k);
+            }));
+          }
+        }
+        out.eskiAcik = acik;
+        out.sira = 1;
         out.ts = Number(out.ts) || 0;
         out.sts = Number(out.sts) || 0;
         out.shash = typeof out.shash === 'string' ? out.shash : '';
@@ -179,6 +194,8 @@
       base.yz = Math.max(o.yz || 0, n.yz || 0);
       out.cats[k] = base;
     });
+    // tek sıraya geçişte açık bırakılan bölümler iki cihazda da açık kalır
+    out.eskiAcik = (out.eskiAcik || []).concat((older.eskiAcik || []).filter((k) => (out.eskiAcik || []).indexOf(k) < 0));
     // günler
     Object.keys(older.days).forEach((k) => {
       const o = older.days[k], n = out.days[k];

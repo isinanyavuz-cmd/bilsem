@@ -67,12 +67,14 @@
   ];
   Bilsem.catById = function (id) { return Bilsem.CATS.find((c) => c.id === id); };
 
-  /* Aşamalı bölümler (Sinan, 2026-12-05): her alanda türler kolaydan zora sıralı; ilki açık, sonrakiler kilitli.
-     Her bölüm tek turdur; kademe seçimi yoktur, zorluk turun içine dağıtılır (practiceSpecs: 5 soruda 1 Kolay,
-     2 Orta, 2 Zor). Turun en az %60'ı doğru (5 soruda 3) yapılınca, yani bölümde en az 1 yıldız kazanılınca
-     sıradaki bölüm açılır. Bölümün yıldızı (kayıtta `yz`, 0-3) kalıcıdır; açılan bölüm bir daha kilitlenmez.
-     Kademe başına yıldız tutulan eski kayıtlarda bölümün yıldızı en iyi kademesindeki yıldızdır (store.js).
-     Günün Görevi ve deneme sınavı kilitten etkilenmez. */
+  /* Aşamalı bölümler. Bütün alanlar TEK bir sırada ilerler (Sinan, 2026-12-06): en başta yalnız B.SEQ'in ilki açıktır;
+     bir bölüm geçilince (en az 1 yıldız, 5 soruda 3 doğru) sıradaki tek bölüm açılır. Açılan bölüm bir daha kilitlenmez.
+     Her bölüm tek turdur; kademe seçimi yoktur, zorluk turun içine dağıtılır (practiceSpecs: 5 soruda 1 Kolay, 2 Orta, 2 Zor).
+     Bölümün yıldızı (kayıtta `yz`, 0-3) kalıcıdır. Kademe başına yıldız tutulan eski kayıtlarda bölümün yıldızı
+     en iyi kademesindeki yıldızdır (store.js). Günün Görevi, deneme ve seviye tespiti kilitten etkilenmez.
+     B.ORDER her alanın kendi içindeki kolaydan zora sırasıdır (alan sayfaları ve analiz kullanır).
+     B.SEQ bu alan sıralarını dönüşümlü serpiştiren tek sıradır; her alanın kendi içindeki sırası korunur
+     (tests/bolum.test.js denetler). Yeni tür eklenirse hem ORDER'a hem SEQ'e eklenmeli. */
   Bilsem.ORDER = {
     gorsel: ['pattern', 'odd', 'sym', 'fillgap', 'matrix', 'analogy', 'overlay', 'stack', 'parts'],
     uzamsal: ['mirror', 'rotate', 'cubes', 'view', 'fold', 'roll', 'net'],
@@ -80,24 +82,40 @@
     dikkat: ['same', 'count', 'shadow', 'diff', 'memory'],
     sozel: ['path', 'balance', 'sudoku', 'cipher'],
   };
+  Bilsem.SEQ = [
+    'pattern', 'mirror', 'numseq', 'same', 'path',
+    'odd', 'rotate', 'sym', 'code', 'count',
+    'cubes', 'balance', 'fillgap', 'matrix', 'view',
+    'machine', 'shadow', 'analogy', 'sudoku', 'fold',
+    'fruit', 'diff', 'overlay', 'roll', 'stack',
+    'cipher', 'equiv', 'memory', 'net', 'parts',
+  ];
   Bilsem.PASS = 0.6;   // sıradaki bölümün açılması için gereken doğru oranı (5 soruda 3)
   /* Alanın türleri bölüm sırasıyla */
   Bilsem.areaCats = function (area) { return (Bilsem.ORDER[area] || []).map(Bilsem.catById).filter(Boolean); };
-  /* Bölümün bir önceki bölümü (alanın ilkiyse null) */
+  /* Bölümün tek sıradaki numarası (1'den başlar; sırada yoksa 0) */
+  Bilsem.catNo = function (id) { return Bilsem.SEQ.indexOf(id) + 1; };
+  /* Tek sırada bir önceki ve bir sonraki bölüm (yoksa null) */
   Bilsem.prevCat = function (id) {
-    const c = Bilsem.catById(id), list = c ? Bilsem.ORDER[c.area] || [] : [], i = list.indexOf(id);
-    return i > 0 ? Bilsem.catById(list[i - 1]) : null;
+    const i = Bilsem.SEQ.indexOf(id);
+    return i > 0 ? Bilsem.catById(Bilsem.SEQ[i - 1]) : null;
   };
   Bilsem.nextCat = function (id) {
-    const c = Bilsem.catById(id), list = c ? Bilsem.ORDER[c.area] || [] : [], i = list.indexOf(id);
-    return i >= 0 && i < list.length - 1 ? Bilsem.catById(list[i + 1]) : null;
+    const i = Bilsem.SEQ.indexOf(id);
+    return i >= 0 && i < Bilsem.SEQ.length - 1 ? Bilsem.catById(Bilsem.SEQ[i + 1]) : null;
   };
-  /* cats: kayıttaki konu kayıtları ({id: {yz}}). Bölümün yıldızı, bölüm geçildi mi, açık mı? */
+  /* cats: kayıttaki konu kayıtları ({id: {yz}}). Bölümün yıldızı, bölüm geçildi mi, açık mı?
+     acik: tek sıraya geçerken eski kurala göre açık olduğu için açık bırakılan bölümler (kayıtta `eskiAcik`). */
   Bilsem.catStar = function (cats, id) { return (cats && cats[id] && cats[id].yz) || 0; };
   Bilsem.catPassed = function (cats, id) { return Bilsem.catStar(cats, id) > 0; };
-  Bilsem.catOpen = function (cats, id) {
+  Bilsem.catOpen = function (cats, id, acik) {
     const p = Bilsem.prevCat(id);
-    return !p || Bilsem.catPassed(cats, p.id) || Bilsem.catPassed(cats, id);
+    return !p || Bilsem.catPassed(cats, p.id) || Bilsem.catPassed(cats, id) || (!!acik && acik.indexOf(id) >= 0);
+  };
+  /* Oynanacak ilk bölüm: tek sırada açık olup henüz geçilmemiş ilk bölüm (hepsi geçildiyse null) */
+  Bilsem.nextToPlay = function (cats, acik) {
+    const id = Bilsem.SEQ.find((x) => Bilsem.catOpen(cats, x, acik) && !Bilsem.catPassed(cats, x));
+    return id ? Bilsem.catById(id) : null;
   };
   /* Üç kademe: 1 Kolay, 2 Orta, 3 Zor. Eskiden 4. kademe (En Zor) vardı; Sinan isteğiyle kaldırıldı (2026-12-03).
      Üreticiler 4. kademeyi hâlâ tanır ama uygulama artık istemez; eski kayıtlardaki 4. kademe Zor'a eşlenir (store.js). */
