@@ -42,6 +42,7 @@ test('küp açılımı: 216 sabit altıgenden tam 11 serbest şekil küp olur; i
 test('desen tamamlama: parça desenin kuralından gelir, yanlış şıklar farklıdır', () => {
   forEach('fillgap', (q) => {
     const m = q.meta, g = m.g, N = m.N;
+    if (m.pic) return;   // sürekli resim: ayrı testte
     const patch = g.slice(m.r0, m.r0 + m.hole).map((r) => r.slice(m.c0, m.c0 + m.hole));
     assert.strictEqual(correctKey(q), 'p' + G.key(patch));
     assert.ok(new Set([].concat.apply([], patch)).size >= 2);
@@ -62,6 +63,24 @@ test('desen tamamlama: parça desenin kuralından gelir, yanlış şıklar farkl
       assert.strictEqual(Math.floor(m.c0 / h), Math.floor((m.c0 + m.hole - 1) / h));
     }
   });
+});
+
+test('desen tamamlama (sürekli resim): şıklar resmin penceresi, birbirinden belirgin farklı, boşlukta en az iki renk', () => {
+  const kinds = new Set();
+  for (const lv of [1, 2, 3]) for (let seed = 1; seed <= 200; seed++) {
+    const q = B.generate('fillgap', lv, new B.RNG(seed)), m = q.meta;
+    if (!m.pic) continue;
+    kinds.add(lv + m.kind);
+    const keys = q.options.map((o) => o.key);
+    assert.strictEqual(new Set(keys).size, 4);
+    assert.ok(new Set(keys[q.answer].slice(1)).size >= 2, 'boşluk tek renk');
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+      let d = 0; for (let k = 1; k < keys[i].length; k++) if (keys[i][k] !== keys[j][k]) d++;
+      assert.ok(d >= 6, lv + ' #' + seed + ' birbirine çok benzeyen şıklar');
+    }
+    q.options.forEach((o) => assert.ok(o.html.includes('viewBox="' + m.hole.x + ' ' + m.hole.y + ' ')));
+  }
+  for (const k of ['1serit', '2capraz', '2duvar', '3halka', '3duvar', '3capraz']) assert.ok(kinds.has(k), k);
 });
 
 test('şeffaf kâğıt: cevap, çevrilmiş kâğıtların birleşimidir', () => {

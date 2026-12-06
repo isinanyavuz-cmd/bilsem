@@ -163,6 +163,8 @@
 
   /* 100x100 kutunun içeriği */
   function fig(f) {
+    // kil nesne (js/nesne.js): { obj: 'gunes' } şekil yerine resim
+    if (f.obj) return Bilsem.Shapes.Obj.at(f.obj, 6, 6, 88, f.mirror ? { flip: true } : null);
     const L = COUNT_LAYOUT[f.count || 1];
     if (L.pos.length === 1) return '<g transform="translate(50 50)">' + one(f) + '</g>';
     return L.pos.map((p) => '<g transform="translate(' + (50 + p[0]) + ' ' + (50 + p[1]) + ') scale(' + L.s + ')">' + one(f) + '</g>').join('');
@@ -173,6 +175,7 @@
 
   /* İki şekil aynı görünüyorsa anahtarları da aynıdır. */
   function key(f) {
+    if (f.obj) return 'o|' + f.obj + (f.mirror ? '|m' : '');
     const sym = f.fill === 'half' ? 360 : SHAPES[f.shape].sym;   // yarısı boyalı şeklin dönüşü boyalı yarının yönünü değiştirir
     const rot = (((f.rot || 0) % sym) + sym) % sym;
     return [f.shape, f.color, f.fill || 'solid', f.size || 1, rot, f.mirror ? 1 : 0, f.count || 1,
@@ -180,6 +183,7 @@
   }
 
   function name(f) {
+    if (f.obj) return Bilsem.Shapes.OBJ[f.obj].name;
     const parts = [];
     if ((f.count || 1) > 1) parts.push(f.count);
     if (f.size && f.size !== 1) parts.push(SIZE_NAMES[f.size]);
@@ -252,6 +256,22 @@
     return rect(x, y + lip, w, bh, rx, 'class="bz-lip" fill="' + t.edge + '"' + (o.sw ? ' stroke="' + t.edge + '" stroke-width="' + o.sw + '"' : '')) +
       rect(x, y, w, bh, rx, 'fill="' + t.fill + '"' + (o.sw ? ' stroke="' + t.edge + '" stroke-width="' + o.sw + '"' : '')) +
       rect(x, y, w, bh, rx, 'class="bz-gloss" fill="' + UP + '"');
+  }
+  /* Kil çokgen: köşe listesi [[x, y], ...]; parça birleştirmedeki yarım kare, eğik kenarlı parçalar. o.lip: dudak kalınlığı */
+  function polyBlock(pts, c, o) {
+    o = o || {};
+    const t = tone(c), lip = o.lip == null ? 3 : o.lip, P = (d) => pts.map((p) => r1(p[0]) + ',' + r1(p[1] + d)).join(' ');
+    return '<polygon class="bz-lip" points="' + P(lip) + '" fill="' + t.edge + '" stroke="' + t.edge + '" stroke-width="' + STIL.W.hair + '" stroke-linejoin="round"/>' +
+      '<polygon points="' + P(0) + '" fill="' + t.fill + '" stroke="' + t.edge + '" stroke-width="' + STIL.W.hair + '" stroke-linejoin="round"/>' +
+      '<polygon class="bz-gloss" points="' + P(0) + '" fill="' + UP + '"/>';
+  }
+  /* Kil yol: eğri kenarlı parça (daire dilimi). d: svg yol verisi */
+  function pathBlock(d, c, o) {
+    o = o || {};
+    const t = tone(c), lip = o.lip == null ? 3 : o.lip;
+    return '<path class="bz-lip" transform="translate(0 ' + r1(lip) + ')" d="' + d + '" fill="' + t.edge + '" stroke="' + t.edge + '" stroke-width="' + STIL.W.hair + '" stroke-linejoin="round"/>' +
+      '<path d="' + d + '" fill="' + t.fill + '" stroke="' + t.edge + '" stroke-width="' + STIL.W.hair + '" stroke-linejoin="round"/>' +
+      '<path class="bz-gloss" d="' + d + '" fill="' + UP + '"/>';
   }
   /* Renk örneği ve adı: renk soran şıklar (100x100). */
   /* Renk işareti: renkleri ayırt edemeyen çocuk için her renge sabit, 90° dönünce değişmeyen bir simge
@@ -519,7 +539,7 @@
 
   Bilsem.Shapes = {
     STIL, INK, COLORS, COLOR_IDS, MAT, UP, SHAPES, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
-    fig, figAt, figSvg, key, name, svg, text, label, mark, emoji, badge, tile, qtile, ghost, board, block, swatch, swatchOpt, markOpt, MARKS, MARK_NAMES, colorMark,
+    fig, figAt, figSvg, key, name, svg, text, label, mark, emoji, badge, tile, qtile, ghost, board, block, polyBlock, pathBlock, swatch, swatchOpt, markOpt, MARKS, MARK_NAMES, colorMark,
     arrow, dash, rope, turn, mirrorLine, waterLine, eye, Grid, randObj, objKey, objDraw, objSvg, objTile, gridSvg, cubes, isoCube, defs, r1,
   };
 

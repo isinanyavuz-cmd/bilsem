@@ -256,8 +256,14 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
   Farkı Bul Zor'da half/dots da çıkar (ayda yarı boya yok). `S.cubes(h, s, tn, box, fn)`: fn(x, y, z) küpün `CUBE_TONES` sırası (renk
   soruda anlamlıysa). Küp sayma: merdiven (Kolay/Orta); küp görünümü: renkli üstten bakış (Kolay/Orta), şıklar düz kare ızgara ve
   doğru cevabın döndürülmüşü şık olmaz. Kural (Sinan): görünmeyen küplerin rengi sorulmaz (renkli kule sayma bu yüzden kaldırıldı).
-- Yapılmadı (sonraki dalga): sürekli resimli desen (fillgap), parçalarda yarım kare/daire dilimi/tangram, küp sayma "önce-sonra",
-  üstten plan + sayılar, şekil şifresinde hava-doğa sembolleri (nesneler `S.Obj` içinde hazır).
+- Üçüncü dalga 1. kısım (2026-12-06): figür `{ obj: 'gunes' }` kil nesne çizer (`S.fig/key/name` destekler). Şekil Şifresi'nde
+  hava-doğa resimleri (Kolay/Orta resim -> şekil, Zor resimler kendi arasında), Şifre Çözme Kolay'da meyve/doğa tablosu.
+  Desen Tamamlama'da sürekli resim (`PIC` gen-sinif3.js): şerit (Kolay), çapraz bant ve şekilli duvar kâğıdı (Orta), hedef halkaları,
+  desenli duvar kâğıdı, şeritli çapraz bant (Zor). Resim `color(x, y)` işleviyle tanımlı; şık penceresi iç içe svg `viewBox` ile
+  kırpılır, anahtar pencerenin 14x14 renk örneği (benzer çeldirici atılır). Parça Birleştirme'de yarım kareli parçalar (Orta/Zor,
+  çeyrek üçgen ızgarası ve çözücüsü gen-parca.js) ve daire dilimi / kare + üçgen (Kolay). Yeni kil yardımcıları `S.polyBlock`,
+  `S.pathBlock`. Galeri: `raw=1` tohumu aynen kullanır, `ans=1` doğru şıkkı işaretler.
+- Yapılmadı (sonraki dalga): küp sayma "önce-sonra", üstten plan + sayılar, tangram siluetleri, desen blokları (üçgen ızgara).
 - Şekil seçimi (2026-12-06, yeni şekiller ilk dalga): havuzdan şekil `S.pickShapes(rng, havuz, n)` ile seçilir; karışan çiftler
   (`S.CLASH`: beşgen-altıgen, daire-dilimli daire, ay-yarım daire, damla-kalp) aynı soruya girmez.
 - Renk körlüğü: renk tek ayırt ediciyse renkler `S.pickColors` ile seçilir (`S.CB_CLASH`: kırmızı-yeşil, mavi-mor, kırmızı-turuncu
