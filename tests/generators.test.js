@@ -183,6 +183,7 @@ test('sayı makinesi: bütün satırlar kurala uyar; iki girişli örnekler tek 
   const U = B.ExtraUtil;
   forEach('machine', (q, lv) => {
     const m = q.meta;
+    if (m.mode === 'sekil') return;   // şekil makinesi: ayrı testte
     assert.strictEqual(value(q), m.ans);
     assert.strictEqual(new Set(m.rows.map((r) => r.ins.join())).size, 4, 'girişler farklı');
     for (const r of m.rows) assert.ok(Number.isInteger(r.out) && r.out >= 0 && r.out <= 60, 'çıkan aralık dışı: ' + r.out);
@@ -195,6 +196,33 @@ test('sayı makinesi: bütün satırlar kurala uyar; iki girişli örnekler tek 
       assert.ok(m.rows.every((r) => r.out - r.ins[0] === m.rows[0].out - m.rows[0].ins[0]));
     } else for (const r of m.rows) assert.strictEqual(U.RULES1[m.rule][0](r.ins[0]), r.out);
   });
+});
+
+test('şekil makinesi: her satırda kural doğru uygulanır, cevap doğru şık', () => {
+  // kurallar üreticiden bağımsız yazıldı
+  const CORNER = ['triangle', 'square', 'pentagon', 'hexagon'];
+  const R = {
+    rot: (f) => Object.assign({}, f, { rot: ((f.rot || 0) + 90) % 360 }),
+    fill: (f) => Object.assign({}, f, { fill: 'empty' }),
+    count: (f) => Object.assign({}, f, { count: (f.count || 1) + 1 }),
+    corner: (f) => Object.assign({}, f, { shape: CORNER[CORNER.indexOf(f.shape) + 1] }),
+    swap: (f) => Object.assign({}, f, { shape: f.inner.shape, color: f.inner.color, inner: { shape: f.shape, color: f.color } }),
+  };
+  let n = 0;
+  forEach('machine', (q, lv) => {
+    const m = q.meta;
+    if (m.mode !== 'sekil') return;
+    n++;
+    assert.ok(lv === 2 || lv === 3);
+    const ids = m.rule.split('+');
+    if (ids.length > 1 || m.holeIn) assert.strictEqual(lv, 3, 'zincir ve ters makine yalnız Zor');
+    m.rows.forEach((r) => assert.strictEqual(B.Shapes.key(ids.reduce((f, id) => R[id](f), r.ins[0])), B.Shapes.key(r.out), m.rule));
+    const want = m.holeIn ? m.rows[3].ins[0] : m.rows[3].out;
+    assert.strictEqual(q.options[q.answer].key, B.Shapes.key(want));
+    assert.strictEqual(new Set(m.rows.map((r) => B.Shapes.key(r.ins[0]))).size, 4);
+    if (ids.includes('corner')) assert.ok(new Set(m.rows.slice(0, 3).map((r) => r.ins[0].shape)).size >= 2, 'köşe kuralında örnekler farklı şekillerden');
+  });
+  assert.ok(n > 40, 'şekil makinesi az: ' + n);
 });
 
 test('terazi: zincir eksiksiz; dengeli terazilerde cevap doğru', () => {
@@ -377,7 +405,7 @@ test('şekil şifresi: örnekten çıkarılan kuralla cevap şıklarda tek ve e�
 });
 
 test('sayısal türlerde sayılar küçük kalır (kâğıt kalem gerekmez)', () => {
-  forEach('machine', (q) => q.meta.rows.forEach((r) => assert.ok(r.out <= 30 && r.ins.every((x) => x <= 20), 'makine: ' + JSON.stringify(r))));
+  forEach('machine', (q) => q.meta.mode !== 'sekil' && q.meta.rows.forEach((r) => assert.ok(r.out <= 30 && r.ins.every((x) => x <= 20), 'makine: ' + JSON.stringify(r))));
   forEach('fruit', (q) => assert.ok(Math.max(...Object.values(q.meta.vals)) <= 7 && q.meta.ans <= 30, 'meyve: ' + q.meta.ans));
 });
 

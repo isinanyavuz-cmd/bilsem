@@ -42,6 +42,7 @@ test('katlama: kâğıt gerçekten katlanıp delikler yeniden açılınca aynı 
 test('simetri: tamamlanan yarı ayna görüntüsüdür; eksen sayısı elle sayılanla aynı', () => {
   forEach('sym', (q, lv) => {
     const m = q.meta;
+    if (m.mode === 'bozan') return;   // simetriyi bozan kare: ayrı testte
     if (lv < 4) {
       const N = m.N, f = m.full;
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
@@ -65,6 +66,33 @@ test('simetri: tamamlanan yarı ayna görüntüsüdür; eksen sayısı elle say�
       assert.strictEqual(q.options[q.answer].value, n);
     }
   });
+});
+
+test('simetriyi bozan kare: desen bir kare dışında simetrik; yalnız cevap kare düzeltilince simetri döner', () => {
+  let n = 0;
+  forEach('sym', (q, lv) => {
+    const m = q.meta;
+    if (m.mode !== 'bozan') return;
+    n++;
+    const N = m.N, tw = (r, c) => (m.kind === 'V' ? [r, N - 1 - c] : m.kind === 'H' ? [N - 1 - r, c] : [c, r]);
+    const isSym = (g) => g.every((row, r) => row.every((v, c) => { const t = tw(r, c); return v === g[t[0]][t[1]]; }));
+    assert.ok(isSym(m.full), 'tam desen simetrik');
+    assert.ok(!isSym(m.m), 'soru deseni simetrik olmamalı');
+    let diff = 0;
+    m.m.forEach((row, r) => row.forEach((v, c) => { if (v !== m.full[r][c]) diff++; }));
+    assert.strictEqual(diff, 1);
+    assert.strictEqual(q.options.length, 4);
+    q.options.forEach((o, i) => assert.strictEqual(o.key, 't' + 'ABCD'[i]));
+    // her işaretli kare "düzeltilince" (eşine eşitlenince) simetri yalnız cevapta döner
+    m.marks.forEach((p, i) => {
+      const t = tw(p[0], p[1]);
+      assert.ok(!(t[0] === p[0] && t[1] === p[1]), 'eksen üstündeki kare aday olmaz');
+      const g = m.m.map((row) => row.slice());
+      g[p[0]][p[1]] = g[t[0]][t[1]];
+      assert.strictEqual(isSym(g), i === q.answer, 'işaret ' + i);
+    });
+  }, 300, [2, 3]);
+  assert.ok(n > 80, 'bozan soru az: ' + n);
 });
 
 test('mini sudoku: bulmaca tek çözümlü, cevap o çözümdeki renk', () => {

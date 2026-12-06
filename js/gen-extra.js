@@ -6,12 +6,14 @@
 
   /* ---------- Sayı Makinesi ---------- */
   // rows: [{ ins: [sayılar], out: sayı }]; son satırda hole: 'in' | 'out'
+  // değer sayı ya da şekil (S.fig nesnesi) olabilir: şekil makinesinde kutular kare ve biraz büyük
   function machineSvg(rows, hole) {
-    const k = rows[0].ins.length, th = 58, gap = 10, tw = k === 2 ? 62 : 86, pad = 8, top = 28, aw = 40, mw = 92;
-    const inW = k * tw + (k - 1) * 8, mx = pad + inW + aw, W = mx + mw + aw + 86 + pad, H = top + rows.length * th + (rows.length - 1) * gap + pad;
+    const fig = typeof rows[0].out === 'object', cell = (v, x, y, w) => (fig ? S.figAt(v, x + (w - th) / 2 + 3, y + 3, th - 6) : S.text(x + w / 2, y + th / 2, v, 32));
+    const k = rows[0].ins.length, th = fig ? 66 : 58, gap = 10, tw = fig ? 66 : k === 2 ? 62 : 86, ow = fig ? 66 : 86, pad = 8, top = 28, aw = 40, mw = 92;
+    const inW = k * tw + (k - 1) * 8, mx = pad + inW + aw, W = mx + mw + aw + ow + pad, H = top + rows.length * th + (rows.length - 1) * gap + pad;
     const arrow = (x, y) => S.arrow(x, y, x + 20, y);
     // makine: mor kil gövde, içinde dönen dişliler
-    let inner = S.label(pad + inW / 2, 12, 'giren', 16) + S.label(mx + mw / 2, 12, 'makine', 16) + S.label(W - pad - 43, 12, 'çıkan', 16) +
+    let inner = S.label(pad + inW / 2, 12, 'giren', 16) + S.label(mx + mw / 2, 12, 'makine', 16) + S.label(W - pad - ow / 2, 12, 'çıkan', 16) +
       S.block(mx, top - 4, mw, H - top - pad + 2, 'purple', { rx: 22, lip: 6, sw: S.STIL.W.line });
     const my = (top + H - pad) / 2, P = S.COLORS.purple;
     [[-16, -26, 20], [16, 6, 15], [-14, 34, 11]].forEach((g) => {
@@ -20,13 +22,13 @@
         '<circle cx="' + gx + '" cy="' + gy + '" r="' + (g[2] - 2) + '" fill="' + P.tint + '"/><circle cx="' + gx + '" cy="' + gy + '" r="' + r1(g[2] * 0.36) + '" fill="' + P.edge + '"/>';
     });
     rows.forEach((row, i) => {
-      const y = top + i * (th + gap), last = i === rows.length - 1, xr = W - pad - 86;
+      const y = top + i * (th + gap), last = i === rows.length - 1, xr = W - pad - ow;
       row.ins.forEach((v, j) => {
         const x = pad + j * (tw + 8);
-        inner += last && hole === 'in' ? S.qtile(x, y, th, { w: tw }) : S.tile(x, y, th, { w: tw }) + S.text(x + tw / 2, y + th / 2, v, 32);
+        inner += last && hole === 'in' ? S.qtile(x, y, th, { w: tw }) : S.tile(x, y, th, { w: tw }) + cell(v, x, y, tw);
       });
       inner += arrow(pad + inW + 9, y + th / 2) + arrow(mx + mw + 9, y + th / 2) +
-        (last && hole === 'out' ? S.qtile(xr, y, th, { w: 86 }) : S.tile(xr, y, th, { w: 86 }) + S.text(xr + 43, y + th / 2, row.out, 32));
+        (last && hole === 'out' ? S.qtile(xr, y, th, { w: ow }) : S.tile(xr, y, th, { w: ow }) + cell(row.out, xr, y, ow));
     });
     return S.svg(W, H, inner, { maxW: W });
   }
@@ -56,8 +58,115 @@
     plain: [(a, b) => a + b, ''], sumd: [(a, b) => a + 2 * b, ''], dif: [(a, b) => a - b, ''],   // yalnız karışmayı önlemek için
   };
 
+  /* ---------- Şekil makinesi (dördüncü dalga, 2026-12-06) ----------
+     Sayı yerine şekil girer, makine şekli bir kurala göre değiştirir: çeyrek tur döndürür, içini boşaltır, bir tane daha
+     ekler, bir köşe ekler ya da içteki ve dıştaki şeklin yerini değiştirir. Zor'da iki kural birlikte ya da "hangi şekil
+     girmiş?" (tersine). Benzetmeden (analogy) farkı: kural üç örnek satırdan bulunur. Örnek satırlara başka hiçbir kural
+     (yakın kurallar dahil: ters yöne/yarım tur dönme, çizgili yapma, iki tane ekleme) uymaz; uyarsa satırlar yeniden seçilir. */
+  const TURN_SH = ['triangle', 'arrow', 'flag', 'ell', 'moon', 'drop', 'heart', 'semi'];
+  const GEN_SH = ['circle', 'square', 'triangle', 'star', 'heart', 'hexagon', 'diamond', 'arrow', 'moon', 'drop'];
+  const CORNER = ['triangle', 'square', 'pentagon', 'hexagon'];
+  const OUTER = ['circle', 'square', 'hexagon'], INNER = ['star', 'heart', 'triangle', 'circle', 'square'];
+  const cpF = (f) => Object.assign({}, f, f.inner ? { inner: Object.assign({}, f.inner) } : {});
+  const setF = (f, o) => Object.assign(cpF(f), o);
+  // ok: kural bu şekle uygulanabilir mi; fwd: makinenin yaptığı; back: tersi (çıkandan gireni bulmak için)
+  const SRULES = {
+    rot: { ok: (f) => TURN_SH.includes(f.shape), fwd: (f) => setF(f, { rot: ((f.rot || 0) + 90) % 360 }), back: (f) => setF(f, { rot: ((f.rot || 0) + 270) % 360 }),
+      why: 'şekli saat yönünde çeyrek tur döndürüyor' },
+    fill: { ok: (f) => (f.fill || 'solid') === 'solid' && !f.inner, fwd: (f) => setF(f, { fill: 'empty' }), back: (f) => setF(f, { fill: 'solid' }), okBack: (f) => f.fill === 'empty',
+      why: 'şeklin içini boşaltıyor' },
+    count: { ok: (f) => (f.count || 1) <= 3 && !f.inner, fwd: (f) => setF(f, { count: (f.count || 1) + 1 }), back: (f) => setF(f, { count: (f.count || 1) - 1 }), okBack: (f) => (f.count || 1) >= 2,
+      why: 'aynı şekilden bir tane daha ekliyor' },
+    corner: { ok: (f) => CORNER.indexOf(f.shape) >= 0 && CORNER.indexOf(f.shape) < 3, fwd: (f) => setF(f, { shape: CORNER[CORNER.indexOf(f.shape) + 1] }),
+      back: (f) => setF(f, { shape: CORNER[CORNER.indexOf(f.shape) - 1] }), okBack: (f) => CORNER.indexOf(f.shape) >= 1,
+      why: 'şekle bir köşe ekliyor (üçgen kare olur, kare beşgen olur, beşgen altıgen olur)' },
+    swap: { ok: (f) => !!f.inner, fwd: (f) => setF(f, { shape: f.inner.shape, color: f.inner.color, inner: { shape: f.shape, color: f.color } }),
+      back: (f) => setF(f, { shape: f.inner.shape, color: f.inner.color, inner: { shape: f.shape, color: f.color } }),
+      why: 'içteki şekille dıştaki şeklin yerini değiştiriyor (renkleri de yer değiştirir)' },
+  };
+  // yalnız karışmayı önlemek ve çeldirici için: makinenin yapmadığı yakın kurallar
+  const NEAR = {
+    rotL: { ok: (f) => TURN_SH.includes(f.shape), fwd: (f) => setF(f, { rot: ((f.rot || 0) + 270) % 360 }) },
+    rot2: { ok: (f) => TURN_SH.includes(f.shape), fwd: (f) => setF(f, { rot: ((f.rot || 0) + 180) % 360 }) },
+    stripe: { ok: (f) => (f.fill || 'solid') === 'solid' && !f.inner, fwd: (f) => setF(f, { fill: 'stripe' }) },
+    count2: { ok: (f) => (f.count || 1) <= 2 && !f.inner, fwd: (f) => setF(f, { count: (f.count || 1) + 2 }) },
+    cornerM: { ok: (f) => CORNER.indexOf(f.shape) >= 1, fwd: (f) => setF(f, { shape: CORNER[CORNER.indexOf(f.shape) - 1] }) },
+    mirror: { ok: (f) => S.SHAPES[f.shape].chiral, fwd: (f) => setF(f, { mirror: !f.mirror }) },
+  };
+  const ALL_R = Object.assign({}, SRULES, NEAR);
+  // aynı aileden iki kural tek bir kurala denk düşer (yarım tur + ters çeyrek tur = çeyrek tur): ikili kural sayılmaz
+  const FAM = { rot: 'r', rotL: 'r', rot2: 'r', mirror: 'r', fill: 'f', stripe: 'f', count: 'c', count2: 'c', corner: 'k', cornerM: 'k', swap: 's' };
+  const SCOMBO = [['rot', 'fill'], ['rot', 'count'], ['corner', 'fill'], ['corner', 'count'], ['count', 'fill']];
+  const applyR = (ids, f) => ids.reduce((x, id) => (x && ALL_R[id].ok(x) ? ALL_R[id].fwd(x) : null), f);
+  const fk = S.key;
+  function shapeMachine(rng, level) {
+    const ids = level === 3 && rng.chance(0.5) ? rng.pick(SCOMBO) : [rng.pick(Object.keys(SRULES))];
+    const holeIn = level === 3 && ids.length === 1 && rng.chance(0.4);
+    const has = (id) => ids.indexOf(id) >= 0;
+    let rows;
+    for (let t = 0; ; t++) {
+      if (t > 400) throw new Error('şekil makinesi kuralı ayırt edilemedi');
+      const colors = S.pickColors(rng, 4);
+      const pool = has('rot') ? TURN_SH : has('corner') ? CORNER.slice(0, 3) : GEN_SH;
+      // köşe kuralında üç başlangıç şeklinin hepsi örneklerde görünür (yalnız "beşgen altıgen olur" sanılmasın)
+      const shapes = pool.length >= 4 ? S.pickShapes(rng, pool, 4) : rng.shuffle(pool).concat([rng.pick(pool)]);
+      rows = shapes.map((sh, i) => {
+        const f = { shape: sh, color: colors[i] };
+        if (has('rot')) f.rot = rng.pick([0, 90, 180, 270]);
+        if (has('count')) f.count = rng.int(1, has('fill') || has('rot') ? 2 : 3);
+        if (has('swap')) {
+          const o = rng.pick(OUTER), inn = rng.pick(INNER.filter((x) => x !== o)), cc = S.pickColors(rng, 2, S.COLOR_IDS.filter((c) => c !== 'yellow'));
+          f.shape = o; f.color = cc[0]; f.inner = { shape: inn, color: cc[1] };
+        }
+        return { ins: [f], out: applyR(ids, f) };
+      });
+      if (rows.some((r) => !r.out)) continue;
+      if (new Set(rows.map((r) => fk(r.ins[0]))).size < 4 || new Set(rows.map((r) => fk(r.out))).size < 4) continue;
+      // örneklere başka tek kural ya da başka ikili kural uymamalı
+      const ex = rows.slice(0, 3);
+      const fits = (cand) => ex.every((r) => { const o = applyR(cand, r.ins[0]); return o && fk(o) === fk(r.out); });
+      const singles = Object.keys(ALL_R).filter((id) => fits([id]));
+      const pairs = [];
+      Object.keys(ALL_R).forEach((a) => Object.keys(ALL_R).forEach((b) => { if (a < b && FAM[a] !== FAM[b] && fits([a, b]) && fits([b, a])) pairs.push(a + '+' + b); }));
+      if (ids.length === 1 ? singles.length !== 1 || pairs.length : singles.length || pairs.length !== 1) continue;
+      break;
+    }
+    const last = rows[3], x = last.ins[0], y = last.out, ans = holeIn ? x : y;
+    const q = {};
+    q.prompt = holeIn ? 'Makineye hangi şekil girerse bu şekil çıkar?' : 'Makinenin kuralını bul. Soru işaretinin yerinden hangi şekil çıkar?';
+    q.stem = machineSvg(rows, holeIn ? 'in' : 'out');
+    const why = ids.map((id) => SRULES[id].why);
+    q.explain = 'Makine ' + (why.length > 1 ? 'önce ' + why[0] + ', sonra ' + why[1] : why[0]) + '. Üç örnek satırın hepsinde böyle. ' +
+      (holeIn ? 'Çıkan şekilden geriye gidince giren şekil bulunur.' : 'Soru işaretli satırda da aynı kural uygulanır.');
+    q.meta = { mode: 'sekil', rule: ids.join('+'), rows: rows, ans: ans, holeIn: holeIn };
+    q.sim = 's' + ids.join('+') + (holeIn ? '<' : '>') + x.shape;
+    // çeldiriciler: kural hiç uygulanmamış, yakın kural, kuralın bir adımı eksik, doğru şeklin rengi ya da yönü bozulmuş
+    const ds = [];
+    const add = (f) => { if (f) ds.push(f); };
+    if (holeIn) {
+      add(y); add(applyR(ids, y));
+      Object.keys(NEAR).forEach((id) => { if (NEAR[id].ok(y)) add(NEAR[id].fwd(y)); });
+    } else {
+      add(x);
+      Object.keys(ALL_R).forEach((id) => { if (ids.indexOf(id) < 0 && ALL_R[id].ok(x)) { const o = ALL_R[id].fwd(x); add(o); if (ids.length > 1) add(applyR([ids[0]], o)); } });
+      if (ids.length > 1) { add(applyR([ids[0]], x)); add(applyR([ids[1]], x)); }
+    }
+    const tweak = (f) => {
+      const k = rng.int(0, 2);
+      if (k === 0) return setF(f, { color: rng.pick(S.COLOR_IDS.filter((c) => c !== f.color && !S.cbClashes([c, f.color]) && (!f.inner || c !== f.inner.color))) });
+      if (k === 1 && TURN_SH.includes(f.shape)) return setF(f, { rot: ((f.rot || 0) + rng.pick([90, 180, 270])) % 360 });
+      if (k === 2 && !f.inner && (f.count || 1) < 4) return setF(f, { count: (f.count || 1) + 1 });
+      return null;
+    };
+    const spread = Q.spread(rng, ans, tweak, fk, { pool: ds });
+    const opt = (f) => ({ html: S.figSvg(f), key: fk(f) });
+    return Q.finish(rng, q, opt(ans), spread.concat(rng.shuffle(ds)).map(opt));
+  }
+
   B.GEN.machine = function (rng, level) {
     const q = {};
+    // dördüncü dalga: Orta'da %30, Zor'da %35 şekil makinesi
+    if ((level === 2 || level === 3) && rng.chance(level === 2 ? 0.3 : 0.35)) return shapeMachine(rng, level);
     if (level === 4) {
       const id = rng.pick(['sum1', 'sum2', 'prod', 'prod1', 'dsum', 'ddif']), fn = RULES2[id][0];
       let rows;

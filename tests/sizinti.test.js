@@ -182,6 +182,7 @@ test('farklı olan: 3. düzeyde tek-çift sayı türü yok', () => {
 test('simetri: doğru şık tek simetrik şık değil (verilen yarıyla karşılaştırmak gerekir)', () => {
   for (const lv of [1, 2, 3]) for (let seed = 1; seed <= 150; seed++) {
     const q = B.generate('sym', lv, new B.RNG(seed)), { N, kind } = q.meta;
+    if (q.meta.mode === 'bozan') continue;   // şıklar harf: ölçü uygulanmaz
     const symmetric = q.options.filter((o) => {
       const m = o.key.slice(1).split('/').map((r) => Array.from(r));
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
