@@ -290,8 +290,57 @@
     return o;
   }
 
+  /* Üstten görünüş: yapıyla aynı açıda duran eşkenar dörtgen ızgara, her karede o kulenin tepe küpünün rengi (boş: zemin). */
+  function topGrid(top, x0, y0, s) {
+    const W = top.length, D = top[0].length, a = s * 0.866, b = s * 0.5;
+    let o = '';
+    for (let x = 0; x < W; x++) for (let y = 0; y < D; y++) {
+      const cx = x0 + (x - y) * a, cy = y0 + (x + y) * b, t = top[x][y] < 0 ? null : S.CUBE_TONES[top[x][y]];
+      o += '<path d="M' + S.r1(cx) + ' ' + S.r1(cy) + 'l' + S.r1(a) + ' ' + S.r1(b) + 'l' + S.r1(-a) + ' ' + S.r1(b) + 'l' + S.r1(-a) + ' ' + S.r1(-b) + 'Z" fill="' + (t ? t.fill : S.STIL.tile) +
+        '" stroke="' + (t ? t.edge : S.STIL.boardLine) + '" stroke-width="' + S.STIL.W.thin + '" stroke-linejoin="round"/>';
+    }
+    return o;
+  }
+  function viewTop(rng, level) {
+    const dims = level === 1 ? [2, 2] : [3, 3], maxH = level === 1 ? 2 : 3;
+    for (let t = 0; t < 300; t++) {
+      const h = towers(rng, dims[0], dims[1], maxH), col = h.map((r) => r.map((v) => Array.from({ length: v }, () => rng.int(0, 2))));
+      const top = h.map((r, x) => r.map((v, y) => (v ? col[x][y][v - 1] : -1)));
+      const flat = [].concat.apply([], top);
+      if (new Set(flat.filter((v) => v >= 0)).size < 2) continue;
+      // tepe küpünün altında başka renk olan bir kule olmalı: "alttaki rengi görmeyiz" çeldiricisi
+      const under = [];
+      h.forEach((r, x) => r.forEach((v, y) => { if (v > 1 && col[x][y][v - 2] !== col[x][y][v - 1]) under.push([x, y]); }));
+      if (!under.length) continue;
+      const c = S.cubes(h, 40, null, null, (x, y, z) => col[x][y][z]), W = c.w + 40, H = c.h + 70;
+      const stem = S.svg(W, H, '<g transform="translate(20 66)">' + c.inner + '</g>' + S.eye(W / 2, 22, 46, 1) +
+        S.arrow(W / 2, 40, W / 2, 62, { color: S.STIL.accent }), { maxW: Math.min(W * 1.2, 360) });
+      const sc = 100 / (dims[0] + dims[1]) / 0.866 * 0.92;
+      const mk = (tp) => ({ html: S.svg(100, 100, topGrid(tp, 50 + (dims[1] - dims[0]) * sc * 0.866 / 2, 50 - (dims[0] + dims[1]) * sc * 0.5 / 2, sc), { cls: 'opt-svg' }), key: 't' + tp.map((r) => r.join('')).join('/') });
+      const copy = () => top.map((r) => r.slice());
+      const wrong = [];
+      under.forEach((p) => { const w = copy(); w[p[0]][p[1]] = col[p[0]][p[1]][h[p[0]][p[1]] - 2]; wrong.push(w); });
+      for (let k = 0; k < 20; k++) {
+        const w = copy(), x = rng.int(0, dims[0] - 1), y = rng.int(0, dims[1] - 1);
+        if (w[x][y] < 0) continue;
+        if (rng.chance(0.5)) w[x][y] = (w[x][y] + rng.int(1, 2)) % 3;
+        else { const x2 = rng.int(0, dims[0] - 1), y2 = rng.int(0, dims[1] - 1), v = w[x][y]; w[x][y] = w[x2][y2]; w[x2][y2] = v; }
+        wrong.push(w);
+      }
+      const q = {
+        prompt: 'Göz yapıya tam üstten bakıyor. Göz hangi renkleri görür?',
+        stem: stem,
+        meta: { heights: h, colors: col, top: top, kind: 'top' },
+        explain: 'Üstten bakınca her kulenin yalnız en üstteki küpü görünür; alttaki küplerin rengi görünmez.',
+      };
+      return Q.finish(rng, q, mk(top), wrong.map(mk));
+    }
+    throw new Error('üstten görünüş üretilemedi');
+  }
+
   B.GEN.view = function (rng, level) {
     // Kademeler ayrışsın (2026-12-05): Kolay küçük taban, Orta 3x3, Zor 4x3 ve 4 kat. Eskiden Orta, Kolay'ın alt kümesiydi.
+    if (level <= 2 && rng.chance(0.35)) return viewTop(rng, level);
     const dims = [null, rng.pick([[2, 2], [3, 2], [2, 3]]), [3, 3], rng.pick([[4, 3], [3, 4]]), rng.pick([[4, 3], [3, 4]])][level], maxH = [0, 3, 3, 4, 4][level];
     // 1. kademede de iki yön ve üç kat: 2 kat ve hep soldan bakınca doğru cevap her soruda aynı çıkıyordu
     const side = rng.pick(['L', 'R']), tone = rng.pick(S.CUBE_TONES);

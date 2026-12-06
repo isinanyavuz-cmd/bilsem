@@ -223,16 +223,18 @@
   const sameF = (a, b) => S.key(a) === S.key(b);
 
   /* Bir şekli tek özelliğiyle değiştirir; kinds: color, shape, fill, size, rot */
+  let FILLS = ['solid', 'empty', 'stripe'];
   function mutate(rng, f, kinds, taken) {
     for (let t = 0; t < 30; t++) {
       const kind = rng.pick(kinds), g = Object.assign({}, f);
       // renk farkı renk körlüğünde karışan çiftten (kırmızı-yeşil, mavi-mor...) seçilmez; şekil farkı karışan çiftten seçilmez
       if (kind === 'color') g.color = rng.pick(S.COLOR_IDS.filter((c) => c !== f.color && !S.cbClashes([c, f.color])));
       else if (kind === 'shape') g.shape = rng.pick(DIFF_SHAPES.filter((s) => s !== f.shape && !S.clashes([s, f.shape])));
-      else if (kind === 'fill') g.fill = rng.pick(['solid', 'empty', 'stripe'].filter((s) => s !== (f.fill || 'solid')));
+      else if (kind === 'fill') g.fill = rng.pick(FILLS.filter((s) => s !== (f.fill || 'solid')));
       else if (kind === 'count') { if ((f.count || 1) !== 1) continue; g.count = 2; }
       else if (kind === 'size') g.size = (f.size || 1) === 1 ? 0.72 : 1;
-      else if (kind === 'rot') { if (!TURNABLE.includes(f.shape)) continue; g.rot = ((f.rot || 0) + rng.pick([90, 180, 270])) % 360; }
+      else if (kind === 'rot') { if (!TURNABLE.includes(f.shape) && f.fill !== 'half') continue; g.rot = ((f.rot || 0) + rng.pick([90, 180, 270])) % 360; }
+      if (g.fill === 'half' && g.shape === 'moon') continue;   // ayda boyalı yarı seçilmiyor
       if (sameF(g, f) || taken.some((h) => h.shape === g.shape && h.color === g.color)) continue;
       return { f: g, kind: kind };
     }
@@ -243,7 +245,7 @@
     shape: (a, b) => S.SHAPES[a.shape].name + ' gitti, yerine ' + S.SHAPES[b.shape].name + ' geldi',
     fill: (a, b) => S.FILL_NAMES[a.fill || 'solid'] + ' iken ' + S.FILL_NAMES[b.fill || 'solid'] + ' oldu',
     size: (a, b) => ((b.size || 1) < (a.size || 1) ? 'küçüldü' : 'büyüdü'),
-    rot: () => 'döndü, yönü değişti',
+    rot: (a) => (a.fill === 'half' ? 'döndü, boyalı yarısı başka yana geçti' : 'döndü, yönü değişti'),
     count: () => 'tek iken iki oldu',
     gone: () => 'kayboldu',
   };
@@ -253,6 +255,8 @@
       { R: 3, C: 3, n: 8, kinds: ['color', 'shape', 'fill', 'count'], count: false, vary: ['fill'] },
       { R: 3, C: 3, n: 9, kinds: ['fill', 'size', 'rot', 'color'], count: false, vary: ['fill', 'size', 'rot'] },
       { R: 3, C: 4, n: 11, kinds: ['fill', 'size', 'rot', 'color', 'shape', 'gone'], count: true, vary: ['fill', 'size', 'rot'] }][level];
+    // Zor'da yarısı boyalı ve benekli dolgular da var (küçük ayrıntı farkı); mutate bu listeyi kullanır
+    FILLS = level >= 3 ? ['solid', 'empty', 'stripe', 'half', 'dots'] : ['solid', 'empty', 'stripe'];
     // farklı (şekil, renk) ikilileri: her şekil resimde bir kez bulunur, şıkta karışmaz
     const combos = [];
     DIFF_SHAPES.forEach((s) => S.COLOR_IDS.forEach((c) => combos.push([s, c])));
@@ -260,9 +264,9 @@
     const left = pick.map((x) => {
       const f = { shape: x[0], color: x[1] };
       const v = P.vary || [];
-      if (v.includes('fill') && rng.chance(0.35)) f.fill = rng.pick(['empty', 'stripe']);
+      if (v.includes('fill') && rng.chance(0.35)) f.fill = rng.pick(FILLS.filter((x) => x !== 'solid' && (x !== 'half' || f.shape !== 'moon')));
       if (v.includes('size') && rng.chance(0.3)) f.size = 0.72;
-      if (v.includes('rot') && TURNABLE.includes(f.shape) && rng.chance(0.4)) f.rot = rng.pick([90, 180, 270]);
+      if (v.includes('rot') && (TURNABLE.includes(f.shape) || f.fill === 'half') && rng.chance(0.4)) f.rot = rng.pick([90, 180, 270]);
       return f;
     });
     const slots = rng.sample(Array.from({ length: P.R * P.C }, (_, i) => i), P.n).sort((a, b) => a - b);

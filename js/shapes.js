@@ -110,7 +110,7 @@
   }
 
   const SIZE_NAMES = { 1: 'büyük', 0.72: 'orta boy', 0.46: 'küçük' };
-  const FILL_NAMES = { solid: 'içi dolu', empty: 'içi boş', stripe: 'çizgili' };
+  const FILL_NAMES = { solid: 'içi dolu', empty: 'içi boş', stripe: 'çizgili', half: 'yarısı boyalı', dots: 'benekli' };
 
   /* Dönmüş ya da aynalanmış bir parçanın kendi eksenlerinde "ekranın aşağısı" ve parlaklık yönü.
      Dönen: { dx, dy: aşağı yön birim vektörü, gl: parlaklık geçişinin kimliği } */
@@ -130,8 +130,15 @@
       // içi boş: koyu kenarlı renkli halka; sarı gibi açık renkler de seçilir
       body = '<g' + lip + ' fill="none" stroke="' + col.edge + '" stroke-width="12.5">' + sh.d + '</g>' +
         '<g fill="' + STIL.tile + '" stroke="' + col.edge + '" stroke-width="12.5">' + sh.d + '</g><g fill="none" stroke="' + col.fill + '" stroke-width="6.5">' + sh.d + '</g>';
+    } else if (f.fill === 'half') {
+      // yarısı boyalı: açık ton gövde, sol yarısı renkli (şekille birlikte döner; yönü de bir özelliktir)
+      body = '<g' + lip + ' fill="' + col.edge + '" stroke="' + col.edge + '" stroke-width="' + STIL.W.line + '">' + sh.d + '</g>' +
+        '<g fill="' + col.tint + '">' + sh.d + '</g><g clip-path="url(#bz-half)" fill="' + col.fill + '">' + sh.d + '</g>' +
+        '<g fill="none" stroke="' + col.edge + '" stroke-width="' + STIL.W.line + '">' + sh.d + '</g>' +
+        '<path d="M0 -46V46" stroke="' + col.edge + '" stroke-width="' + STIL.W.thin + '" clip-path="url(#bz-in-' + f.shape + ')"/>' +
+        '<g class="bz-gloss" fill="' + L.gl + '">' + sh.d + '</g>';
     } else {
-      const fill = f.fill === 'stripe' ? 'url(#bz-st-' + f.color + ')' : col.fill;
+      const fill = f.fill === 'stripe' ? 'url(#bz-st-' + f.color + ')' : f.fill === 'dots' ? 'url(#bz-dt-' + f.color + ')' : col.fill;
       body = '<g' + lip + ' fill="' + col.edge + '" stroke="' + col.edge + '" stroke-width="' + STIL.W.line + '">' + sh.d + '</g>' +
         '<g fill="' + fill + '" stroke="' + col.edge + '" stroke-width="' + STIL.W.line + '">' + sh.d + '</g>' +
         (col.flat ? '' : '<g class="bz-gloss" fill="' + L.gl + '">' + sh.d + '</g>');
@@ -166,7 +173,7 @@
 
   /* İki şekil aynı görünüyorsa anahtarları da aynıdır. */
   function key(f) {
-    const sym = SHAPES[f.shape].sym;
+    const sym = f.fill === 'half' ? 360 : SHAPES[f.shape].sym;   // yarısı boyalı şeklin dönüşü boyalı yarının yönünü değiştirir
     const rot = (((f.rot || 0) % sym) + sym) % sym;
     return [f.shape, f.color, f.fill || 'solid', f.size || 1, rot, f.mirror ? 1 : 0, f.count || 1,
       f.inner ? f.inner.shape + '.' + f.inner.color + (f.inner.rot ? '.' + ((f.inner.rot % SHAPES[f.inner.shape].sym) + SHAPES[f.inner.shape].sym) % SHAPES[f.inner.shape].sym : '') : '-'].join('|');
@@ -436,9 +443,9 @@
   /* ---------- küpler ---------- */
   /* Küp yapısı: h[x][y] yükseklik. Dönen: { inner, w, h } */
   const CUBE_TONES = [
-    { fill: '#f5ae17', edge: '#b37707', image: 'assets/kil/kup-sari.webp' },
-    { fill: '#4269ca', edge: '#273f8f', image: 'assets/kil/kup-mavi.webp' },
-    { fill: '#df5135', edge: '#9f2f1a', image: 'assets/kil/kup-kirmizi.webp' },
+    { fill: '#f5ae17', edge: '#b37707', image: 'assets/kil/kup-sari.webp', name: 'sarı' },
+    { fill: '#4269ca', edge: '#273f8f', image: 'assets/kil/kup-mavi.webp', name: 'mavi' },
+    { fill: '#df5135', edge: '#9f2f1a', image: 'assets/kil/kup-kirmizi.webp', name: 'kırmızı' },
   ];
   function cubes(h, s, tn, box, mixed) {
     const a = s * 0.866, b = s * 0.5, items = [];
@@ -451,7 +458,8 @@
       minX = Math.min(minX, ox - a); maxX = Math.max(maxX, ox + a);
       minY = Math.min(minY, oy); maxY = Math.max(maxY, oy + 2 * b + s);
       // Komşu küpleri farklı renklerle ayır; bakış yönü sorularında tek tonu koru.
-      const color = mixed ? CUBE_TONES[(firstTone + it[0] + it[1] + it[2]) % CUBE_TONES.length] : tn;
+      // mixed bir işlevse (x, y, z) -> CUBE_TONES sırası: renk soruda anlamlıdır (renk sayma, üstten görünüş)
+      const color = typeof mixed === 'function' ? CUBE_TONES[mixed(it[0], it[1], it[2])] : mixed ? CUBE_TONES[(firstTone + it[0] + it[1] + it[2]) % CUBE_TONES.length] : tn;
       out += '<image href="' + color.image + '" x="' + r1(ox - a) + '" y="' + r1(oy) +
         '" width="' + r1(2 * a) + '" height="' + r1(2 * b + s) + '" preserveAspectRatio="none"/>';
     }
@@ -502,7 +510,11 @@
     }).join('');
     return '<svg class="bz-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>' + COLOR_IDS.map((id) =>
       '<pattern id="bz-st-' + id + '" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
-      '<rect width="12" height="12" fill="' + COLORS[id].tint + '"/><rect width="6" height="12" fill="' + COLORS[id].fill + '"/></pattern>').join('') + gloss + '</defs></svg>';
+      '<rect width="12" height="12" fill="' + COLORS[id].tint + '"/><rect width="6" height="12" fill="' + COLORS[id].fill + '"/></pattern>' +
+      '<pattern id="bz-dt-' + id + '" width="16" height="16" patternUnits="userSpaceOnUse">' +
+      '<rect width="16" height="16" fill="' + COLORS[id].tint + '"/><circle cx="4" cy="4" r="3.6" fill="' + COLORS[id].fill + '"/><circle cx="12" cy="12" r="3.6" fill="' + COLORS[id].fill + '"/></pattern>').join('') +
+      '<clipPath id="bz-half" clipPathUnits="userSpaceOnUse"><rect x="-60" y="-60" width="60" height="120"/></clipPath>' +
+      Object.keys(SHAPES).map((k) => '<clipPath id="bz-in-' + k + '" clipPathUnits="userSpaceOnUse">' + SHAPES[k].d + '</clipPath>').join('') + gloss + '</defs></svg>';
   }
 
   Bilsem.Shapes = {
