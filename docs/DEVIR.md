@@ -218,7 +218,11 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
   Sarı kesik çizgili kutu her yerde "cevap buraya". Deneme modunda (`html.exam-on`) süsler gizlenir.
 - Gözle denetim: `tools/galeri.html?cat=pattern,matrix&lv=1,2,3&seed=7&theme=dark&exam=1&n=1`.
 - Kil görseller `assets/kil/*.webp` (maskot pozları, avatarlar, alan ikonları, kupa). Canva ile üretildi.
-- Bilinen borç: meyveli işlem, görsel hafıza, ok yolu ve gölge sorularındaki nesneler emoji (cihaza göre değişir).
+- Kil nesne seti (2026-12-06, yeni şekiller ikinci dalga): `js/nesne.js` (`S.Obj`), emoji yerine SVG meyve, hayvan yüzü, yandan
+  hayvan, eşya ve hava-doğa resimleri; renkler `S.tone` ile adla (COLORS ya da `S.MAT` malzeme tonları). `S.Obj.at/atC/opt/icon`,
+  `S.Obj.pick` (aynı `clash` grubundan bir tane: kırmızı meyveler, ayı-panda, ağaç-çam). `{ sil: true }` gölge çizimi, `fillHoles`
+  deliği kapanmış gölge. `S.Obj.PARAM`: parametrik siluetler (kaktüs kolu, taç sivrisi, dişli, düğme deliği, basamaklı evler).
+  Meyveli işlem, ok yolu, görsel hafıza ve gölge bunu kullanır; artık emoji yok. Yeni nesne: parça listesi, 100x100 kutu.
 - Şekil seçimi (2026-12-06, yeni şekiller ilk dalga): havuzdan şekil `S.pickShapes(rng, havuz, n)` ile seçilir; karışan çiftler
   (`S.CLASH`: beşgen-altıgen, daire-dilimli daire, ay-yarım daire, damla-kalp) aynı soruya girmez.
 - Renk körlüğü: renk tek ayırt ediciyse renkler `S.pickColors` ile seçilir (`S.CB_CLASH`: kırmızı-yeşil, mavi-mor, kırmızı-turuncu
@@ -250,7 +254,6 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
 
 - Zorluk dereceleri ve seviye modelinin sabitleri (`js/seviye.js`) tahmin; gerçek kullanımla ayarlanmadı.
 - fold ve net türlerinde şıklardan tahmin oranı ~%50 (sınır %60).
-- Emoji görseller (yukarıda).
 - Ad değiştirme (hesap taşıma) gerçek Firebase'de denenmedi; eski kayıt sahipsiz kalır.
 - Gerçek tablette uzun süreli kullanım testi yapılmadı.
 - Tam test takımı 1-2 dakika sürüyor (parts üreteci yavaş).
