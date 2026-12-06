@@ -9,7 +9,7 @@
   const sudokuFig = (id) => ({ shape: SUDOKU_SHAPE[id], color: id });
   const symName = (id) => S.name(sudokuFig(id));
   const colorOpt = S.swatchOpt;
-  const cellKey = (cells) => cells.map((c) => c[0] + ',' + c[1]).sort().join(';');
+  const cellKey = (cells) => cells.map((c) => c[0] + ',' + c[1] + (c[2] || '')).sort().join(';');
   const uniq = (cells) => { const m = new Map(); cells.forEach((c) => m.set(c[0] + ',' + c[1], c)); return Array.from(m.values()); };
 
   /* ---------- Katlama ---------- */
@@ -21,7 +21,18 @@
     for (let i = 1; i < cols; i++) lines += 'M' + r1(i * cs) + ' 2V' + r1(h - 2);
     for (let i = 1; i < rows; i++) lines += 'M2 ' + r1(i * cs) + 'H' + r1(w - 2);
     s += '<path d="' + lines + '" stroke="' + T.paperGrid + '" stroke-width="' + T.W.hair + '" fill="none"/>';
-    holes.forEach((p) => { s += '<circle cx="' + r1((p[1] + 0.5) * cs) + '" cy="' + r1((p[0] + 0.5) * cs) + '" r="' + r1(cs * 0.3) + '" fill="' + T.tile + '" stroke="' + INK + '" stroke-width="' + T.W.thin + '"/>'; });
+    holes.forEach((p) => {
+      const cx = (p[1] + 0.5) * cs, cy = (p[0] + 0.5) * cs, k = p[2] || 'o', a = cs * 0.38;
+      const att = ' fill="' + T.tile + '" stroke="' + INK + '" stroke-width="' + T.W.thin + '" stroke-linejoin="round"';
+      if (k === 'o') { s += '<circle cx="' + r1(cx) + '" cy="' + r1(cy) + '" r="' + r1(cs * 0.3) + '"' + att + '/>'; return; }
+      // yönlü delikler 'U' (yukarı) çiziminden döndürülür: R 90, D 180, L 270
+      const rot = { U: 0, R: 90, D: 180, L: 270 }[k[1]] || 0;
+      const d = k === 's' ? 'M' + -a * 0.85 + ' ' + -a * 0.85 + 'h' + a * 1.7 + 'v' + a * 1.7 + 'h' + -a * 1.7 + 'Z'
+        : k[0] === 't' ? 'M0 ' + -a + 'L' + a + ' ' + a * 0.8 + 'H' + -a + 'Z'
+          : k[0] === 'h' ? 'M' + -a + ' ' + a * 0.45 + 'A' + a + ' ' + a + ' 0 0 1 ' + a + ' ' + a * 0.45 + 'Z'
+            : 'M0 ' + -a + 'L' + a + ' 0H' + a * 0.4 + 'V' + a + 'H' + -a * 0.4 + 'V0H' + -a + 'Z';   // ok
+      s += '<path transform="translate(' + r1(cx) + ' ' + r1(cy) + ')' + (rot ? ' rotate(' + rot + ')' : '') + '" d="' + d.replace(/-?\d+\.\d+/g, (v) => r1(+v)) + '"' + att + '/>';
+    });
     return s + '</g>';
   }
   const arrowPath = (x0, y0, x1, y1) => S.arrow(x0, y0, x1, y1, { color: T.accent, w: T.W.line, head: 9 });
@@ -34,12 +45,18 @@
     const vside = rng.pick(['L', 'R']), hside = rng.pick(['T', 'B']);          // katlanınca kâğıdın kalan yarısı
     const fr = hf ? N / 2 : N, fc = vf ? N / 2 : N, R0 = hf && hside === 'B' ? N / 2 : 0, C0 = vf && vside === 'R' ? N / 2 : 0;
     const k = level === 1 ? rng.int(1, 2) : level === 2 ? 2 : level === 3 ? rng.int(1, 2) : rng.int(2, 3);   // 1. kademe tek delikle yalnız 16 soru vardı
-    const folded = rng.sample(Array.from({ length: fr * fc }, (_, i) => [Math.floor(i / fc), i % fc]), k);
-    const actual = folded.map((h) => [h[0] + R0, h[1] + C0]);
-    const unfold = (cells, v, h) => {
+    // delik biçimi (üçüncü dalga): Kolay'da daire/kare/üçgen, Orta'da yarım daire de, Zor'da ok. Yönlü delik açılınca aynalanır
+    // (dikey katlamada sağ-sol, yatayda yukarı-aşağı yer değiştirir). Biçimsiz (yalnız daire) soru da sürer.
+    const shaped = rng.chance(level === 1 ? 0.4 : 0.5), dirs = ['U', 'D', 'L', 'R'];
+    const kindPool = level === 1 ? ['s', 'tU', 'tD'] : level === 2 ? ['s', 'tU', 'tD', 'tL', 'tR', 'hU', 'hD', 'hL', 'hR'] : dirs.map((d) => 'a' + d).concat(['hU', 'hL', 'tU', 'tR']);
+    const folded = rng.sample(Array.from({ length: fr * fc }, (_, i) => [Math.floor(i / fc), i % fc]), k).map((h) => (shaped ? h.concat([rng.pick(kindPool)]) : h));
+    const actual = folded.map((h) => [h[0] + R0, h[1] + C0].concat(h.slice(2)));
+    const mirK = (kd, ax) => (kd && kd.length === 2 ? kd[0] + ((ax === 'v' ? { L: 'R', R: 'L' } : { U: 'D', D: 'U' })[kd[1]] || kd[1]) : kd);
+    const withK = (c, r, cc, kd) => (kd ? [r, cc, kd] : [r, cc]);
+    const unfold = (cells, v, h, keep) => {
       let o = cells.slice();
-      if (v) o = o.concat(o.map((c) => [c[0], N - 1 - c[1]]));
-      if (h) o = o.concat(o.map((c) => [N - 1 - c[0], c[1]]));
+      if (v) o = o.concat(o.map((c) => withK(c, c[0], N - 1 - c[1], keep ? c[2] : mirK(c[2], 'v'))));
+      if (h) o = o.concat(o.map((c) => withK(c, N - 1 - c[0], c[1], keep ? c[2] : mirK(c[2], 'h'))));
       return uniq(o);
     };
     const correct = unfold(actual, vf, hf);
@@ -67,24 +84,27 @@
     const q = { stem: S.svg(W, H, inner, { maxW: Math.min(W * 1.25, 420) }) };
     // "delikler açılıyor… açılınca" iki anlama geliyordu: delme için "delindi", kâğıt için "açılınca"
     q.prompt = 'Kâğıt ' + (two ? 'önce 1, sonra 2 numaralı okla' : 'ok yönünde') + ' katlandı ve katlıyken delindi. Kâğıt açılınca nasıl görünür?';
-    q.meta = { N: N, vf: vf, hf: hf, R0: R0, C0: C0, folded: folded, holes: correct };
-    q.explain = 'Katlanmış kâğıttaki her delik, açılınca katlama çizgisinin öbür yanında ayna görüntüsüyle de çıkar. ' + (two ? 'İki kez katlandığı için her delik dört yerde görünür.' : 'Bir kez katlandığı için her delik iki yerde görünür.') + ' Toplam ' + correct.length + ' delik olur.';
+    q.meta = { N: N, vf: vf, hf: hf, R0: R0, C0: C0, folded: folded, holes: correct, shaped: shaped };
+    q.explain = 'Katlanmış kâğıttaki her delik, açılınca katlama çizgisinin öbür yanında ayna görüntüsüyle de çıkar. ' + (two ? 'İki kez katlandığı için her delik dört yerde görünür.' : 'Bir kez katlandığı için her delik iki yerde görünür.') + ' Toplam ' + correct.length + ' delik olur.' + (shaped ? ' Deliğin biçimi de aynalanır: sağa bakan bir delik çizginin öbür yanında sola, yukarı bakan delik aşağı bakar.' : '');
     const mk = (cells) => ({ html: S.svg(100, 100, paperDraw(N, N, 84 / N, cells, 8, 6), { cls: 'opt-svg' }), key: 'f' + cellKey(cells) });
     const ds = [actual, unfold(actual, vf, false), unfold(actual, false, hf)];
-    ds.push(uniq(actual.concat(actual.map((c) => [N - 1 - c[0], N - 1 - c[1]]))));       // aynalama yerine yarım tur çevirme
-    ds.push(uniq(actual.concat(actual.map((c) => [c[1], c[0]]))));                          // köşegen yansıması
+    // yönlü delikte en yakın yanlış: yerler doğru ama delikler aynalanmadan kopyalanmış
+    const plainCopy = shaped ? unfold(actual, vf, hf, true) : null;
+    if (plainCopy && cellKey(plainCopy) !== cellKey(correct)) ds.unshift(plainCopy);
+    ds.push(uniq(actual.concat(actual.map((c) => [N - 1 - c[0], N - 1 - c[1]].concat(c.slice(2))))));       // aynalama yerine yarım tur çevirme
+    ds.push(uniq(actual.concat(actual.map((c) => [c[1], c[0]].concat(c.slice(2))))));                          // köşegen yansıması
     const shift = (cells) => {                                                              // doğru açılmışın bir deliği kaymış
       const c = cells.map((h) => h.slice()), i = rng.int(0, c.length - 1), d = rng.pick([[0, 1], [1, 0], [0, -1], [-1, 0]]);
       const nr = c[i][0] + d[0], nc = c[i][1] + d[1];
       if (nr < 0 || nc < 0 || nr >= N || nc >= N) return null;
-      c[i] = [nr, nc];
+      c[i] = [nr, nc].concat(c[i].slice(2));
       return uniq(c);
     };
     // Doğru açılım tüm yansımaları içerdiğinden en çok deliği olan şık olurdu. Fazladan delikli çeldiriciler de var:
     // bir yansıma fazladan uygulanmış ya da bir delik fazladan sayılmış hâller.
-    const extra = [uniq(correct.concat(correct.map((c) => [N - 1 - c[0], N - 1 - c[1]]))), uniq(correct.concat(correct.map((c) => [c[1], c[0]])))];
+    const extra = [uniq(correct.concat(correct.map((c) => [N - 1 - c[0], N - 1 - c[1]].concat(c.slice(2))))), uniq(correct.concat(correct.map((c) => [c[1], c[0]].concat(c.slice(2)))))];
     if (!two) extra.push(unfold(actual, true, true));
-    for (let t = 0; t < 4; t++) { const c = [rng.int(0, N - 1), rng.int(0, N - 1)]; extra.push(uniq(correct.concat([c]))); }
+    for (let t = 0; t < 4; t++) { const c = [rng.int(0, N - 1), rng.int(0, N - 1)].concat(shaped ? [rng.pick(correct)[2]] : []); extra.push(uniq(correct.concat([c]))); }
     const more = rng.shuffle(extra.filter((c) => c.length > correct.length));
     const spread = Q.spread(rng, correct, shift, cellKey, { pool: ds });
     for (let t = 0; t < 8; t++) { const x = shift(correct); if (x) spread.push(x); }
@@ -128,6 +148,10 @@
       return Q.finishNum(rng, q, axes.length, { min: 0, max: 4 });
     }
     const N = level === 1 ? 4 : level === 2 ? 6 : 5, kind = level === 1 ? 'V' : level === 2 ? rng.pick(['V', 'H']) : 'D';
+    // üçüncü dalga: Orta/Zor'da %40 iki renkli kareli desen (renk de yansır). Renkler renk körlüğünde karışmayan çiftten.
+    const two = level >= 2 && rng.chance(0.4), K = two ? 2 : 1;
+    if (two) pal.splice(0, 1, ...S.pickColors(rng, 2));
+    const other = (v) => (K === 1 ? 1 - v : (v + rng.int(1, 2)) % 3);
     const inGiven = (r, c) => (kind === 'V' ? c < N / 2 : kind === 'H' ? r < N / 2 : c >= r);
     const mirror = (r, c) => (kind === 'V' ? [r, N - 1 - c] : kind === 'H' ? [N - 1 - r, c] : [c, r]);
     let given, full;
@@ -135,8 +159,9 @@
       if (t > 300) throw new Error('yarım şekil üretilemedi');
       given = blankM(N);
       let n = 0;
-      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (inGiven(r, c) && rng.chance(0.5)) { given[r][c] = 1; n++; }
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (inGiven(r, c) && rng.chance(0.5)) { given[r][c] = rng.int(1, K); n++; }
       if (n < N - 1) continue;
+      if (two && new Set([].concat(...given).filter(Boolean)).size < 2) continue;
       full = given.map((row) => row.slice());
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!inGiven(r, c)) { const s = mirror(r, c); full[r][c] = given[s[0]][s[1]]; }
       const mk0 = DIH.map((d) => { const m = given.map((row) => row.slice()); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!inGiven(r, c)) { const s = d(r, c, N); m[r][c] = inGiven(s[0], s[1]) ? given[s[0]][s[1]] : 0; } return G.key(m); });
@@ -146,13 +171,13 @@
     const axisLine = kind === 'V' ? 'M150 0V302' : kind === 'H' ? 'M0 150H300' : 'M2 2L298 298';
     const q = { stem: S.svg(300, 306, G.draw(given, pal, 6, 6, 288, { zone: (r, c) => !inGiven(r, c) }) + S.dash(axisLine, { w: T.W.bold, dash: '10 8' }), { maxW: 320 }) };
     q.prompt = 'Turuncu kesik çizgi bir ayna gibi. Şeklin boş yarısı aynadaki görüntüsüyle tamamlanınca nasıl görünür?';
-    q.meta = { N: N, kind: kind, given: given, full: full };
-    q.explain = 'Ayna çizgisinin bir yanındaki her kare, öbür yanda çizgiye aynı uzaklıkta yansır. Çizgiye yakın kareler yine çizgiye yakın kalır.';
+    q.meta = { N: N, kind: kind, given: given, full: full, two: two };
+    q.explain = 'Ayna çizgisinin bir yanındaki her kare, öbür yanda çizgiye aynı uzaklıkta yansır. Çizgiye yakın kareler yine çizgiye yakın kalır.' + (two ? ' Karenin rengi de aynen yansır.' : '');
     const mk = (m) => ({ html: S.gridSvg(m, pal), key: 'y' + G.key(m) });
     const ds = DIH.map((d) => { const m = given.map((row) => row.slice()); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!inGiven(r, c)) { const s = d(r, c, N); m[r][c] = inGiven(s[0], s[1]) ? given[s[0]][s[1]] : 0; } return m; });
     const flips = [];
-    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!inGiven(r, c)) { const m = full.map((row) => row.slice()); m[r][c] = 1 - m[r][c]; flips.push(m); }
-    const flip = (m) => { const x = m.map((row) => row.slice()), p = rng.pick(free); x[p[0]][p[1]] = 1 - x[p[0]][p[1]]; return x; };
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!inGiven(r, c)) { const m = full.map((row) => row.slice()); m[r][c] = other(m[r][c]); flips.push(m); }
+    const flip = (m) => { const x = m.map((row) => row.slice()), p = rng.pick(free); x[p[0]][p[1]] = other(x[p[0]][p[1]]); return x; };
     const free = [];
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!inGiven(r, c)) free.push([r, c]);
     // Yalnız doğru şık simetrik olursa çocuk verilen yarıya bakmadan "simetrik olanı" seçer. Bu yüzden iki çeldirici de
@@ -160,9 +185,12 @@
     const complete = (g) => { const m = g.map((row) => row.slice()); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!inGiven(r, c)) { const p = mirror(r, c); m[r][c] = g[p[0]][p[1]]; } return m; };
     const givenCells = [];
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (inGiven(r, c)) givenCells.push([r, c]);
-    const flipG = (g, cells) => { const x = g.map((row) => row.slice()); cells.forEach((p) => { x[p[0]][p[1]] = 1 - x[p[0]][p[1]]; }); return x; };
+    const flipG = (g, cells) => { const x = g.map((row) => row.slice()); cells.forEach((p) => { x[p[0]][p[1]] = other(x[p[0]][p[1]]); }); return x; };
+    // iki renkte bir karenin yalnız rengi değişmiş simetrik çeldirici de olsun (renk de yansır)
+    const recol = (g) => { const x = g.map((row) => row.slice()), on = givenCells.filter((p) => x[p[0]][p[1]]); if (!on.length) return null; const p = rng.pick(on); x[p[0]][p[1]] = 3 - x[p[0]][p[1]]; return x; };
     const gc = rng.shuffle(givenCells);
     const symWrong = [complete(flipG(given, [gc[0]])), complete(flipG(given, [gc[0], gc[1]])), complete(flipG(given, [gc[2]])), complete(flipG(given, [gc[3], gc[4]]))];
+    if (two) { const a = recol(given); if (a) symWrong.unshift(complete(a)); }
     const symKeys = new Set(symWrong.map((m) => 'y' + G.key(m)));
     // sahte merkez: simetrik yanlışın kendisinden türeyen (simetrik olmayan) çeldiriciler
     const fake = [flip(symWrong[0]), flip(symWrong[2])];

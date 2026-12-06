@@ -439,11 +439,16 @@
     throw new Error('kareli şekil üretilemedi');
   }
   function objKey(o, tf) {
+    if (o.kind === 'obj') return 'o' + o.id + '|' + tf.rot + (tf.mirror ? 'm' : '');   // yalnız sağı solu farklı (flip) nesneler kullanılır
     if (o.kind === 'grid') return 'g' + Grid.key(Grid.tf(o.m, tf)) + o.pal.join('');
     return o.kind[0] + (o.ch || o.shape) + o.color + '|' + tf.rot + (tf.mirror ? 'm' : '');
   }
   function objDraw(o, tf, x, y, s) {
     if (o.kind === 'grid') return Grid.draw(Grid.tf(o.m, tf), o.pal, x, y, s);
+    if (o.kind === 'obj') {
+      // kil nesne (js/nesne.js): kutunun ortası çevresinde döner ve aynalanır
+      return '<g transform="translate(' + r1(x + s / 2) + ' ' + r1(y + s / 2) + ') rotate(' + tf.rot + ')' + (tf.mirror ? ' scale(-1 1)' : '') + '">' + Bilsem.Shapes.Obj.at(o.id, -s / 2, -s / 2, s) + '</g>';
+    }
     if (o.kind === 'shape') return figAt({ shape: o.shape, color: o.color, rot: tf.rot, mirror: tf.mirror }, x, y, s);
     const col = COLORS[o.color], L = light(tf.rot, tf.mirror), lip = s * 0.045;
     const t = '<text dy="0.36em" text-anchor="middle" font-size="' + r1(s * 0.86) + '" font-weight="800" stroke-width="' + r1(s * 0.04) + '" stroke-linejoin="round" paint-order="stroke" ';

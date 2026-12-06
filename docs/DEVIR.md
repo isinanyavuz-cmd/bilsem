@@ -263,6 +263,10 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
   kırpılır, anahtar pencerenin 14x14 renk örneği (benzer çeldirici atılır). Parça Birleştirme'de yarım kareli parçalar (Orta/Zor,
   çeyrek üçgen ızgarası ve çözücüsü gen-parca.js) ve daire dilimi / kare + üçgen (Kolay). Yeni kil yardımcıları `S.polyBlock`,
   `S.pathBlock`. Galeri: `raw=1` tohumu aynen kullanır, `ans=1` doğru şıkkı işaretler.
+- Üçüncü dalga 2. kısım: Döndürme'de (Kolay-Zor %35) kareli şekil yerine yöne bakan kil resim (`{ kind: 'obj', id }`, `S.objDraw/objKey`),
+  harf ya da bayrak/L; Ayna'da 'animal' türü (yöne bakan 1-3 resim, `FACING` listesi gen-spatial.js). Katlama'da biçimli delikler
+  (Kolay kare/üçgen, Orta yarım daire, Zor ok; delik `[r, c, tür]`, açılınca aynalanır, "aynalanmadan kopyalanmış" çeldiricisi).
+  Simetri Orta/Zor %40 iki renkli (renk de yansır).
 - Yapılmadı (sonraki dalga): küp sayma "önce-sonra", üstten plan + sayılar, tangram siluetleri, desen blokları (üçgen ızgara).
 - Şekil seçimi (2026-12-06, yeni şekiller ilk dalga): havuzdan şekil `S.pickShapes(rng, havuz, n)` ile seçilir; karışan çiftler
   (`S.CLASH`: beşgen-altıgen, daire-dilimli daire, ay-yarım daire, damla-kalp) aynı soruya girmez.
