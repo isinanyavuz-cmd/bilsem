@@ -133,11 +133,14 @@
   };
 
   /* ---------- Meyveli İşlem ---------- */
-  const FRUITS = ['🍎', '🍌', '🍇', '🍓', '🍊', '🍉', '🍒', '🍐'];
+  /* Kil nesne seti (js/nesne.js): Kolay ve Orta'da meyve, Zor'da oyuncak ve doğa resimleri de karışır. Aynı soruda iki kırmızı meyve
+     (elma, çilek, kiraz) birlikte gelmez. */
+  const FRUITS = ['elma', 'muz', 'uzum', 'cilek', 'portakal', 'karpuz', 'kiraz', 'armut'];
+  const TOYS = ['top', 'balon', 'hediye', 'roket', 'gunes', 'cicek', 'yildiz', 'ay', 'simsek', 'can'];
 
   function eqHtml(lines, fr) {
     const tok = (t) => {
-      if (fr[t]) return '<span class="eq-em">' + fr[t] + '</span>';
+      if (fr[t]) return '<span class="eq-em">' + S.Obj.icon(fr[t]) + '</span>';
       if (t === '?') return '<span class="eq-q">?</span>';
       if (t === '+' || t === '−' || t === '=') return '<span class="eq-op">' + t + '</span>';
       return '<span class="eq-n">' + t + '</span>';
@@ -146,13 +149,14 @@
   }
 
   B.GEN.fruit = function (rng, level) {
-    const q = { prompt: 'Her meyve bir sayıyı gösteriyor. Soru işaretinin yerine hangi sayı gelmeli?' };
-    const f = rng.sample(FRUITS, 4), fr = { A: f[0], B: f[1], C: f[2], D: f[3] };
+    const mixed = level >= 3;
+    const q = { prompt: mixed ? 'Her resim bir sayıyı gösteriyor. Soru işaretinin yerine hangi sayı gelmeli?' : 'Her meyve bir sayıyı gösteriyor. Soru işaretinin yerine hangi sayı gelmeli?' };
+    const f = mixed ? S.Obj.pick(rng, FRUITS.concat(TOYS), 4) : S.Obj.pick(rng, FRUITS, 4), fr = { A: f[0], B: f[1], C: f[2], D: f[3] };
     const vmax = [0, 5, 6, 6, 7][level], v = rng.sample(Array.from({ length: vmax }, (_, i) => i + 1), 4);   // kâğıt kalem gerekmesin
     let a = v[0], b = v[1], c = v[2], d = v[3];
     let lines, ans, why, prefer;
     const kind = rng.pick([null, ['chain', 'sum', 'triple'], ['all', 'sub', 'elim'], ['swap', 'sumdiff', 'four'], ['tri', 'ratio', 'mix']][level]);
-    const A = fr.A, Bq = fr.B, C = fr.C, D = fr.D;
+    const A = S.Obj.icon(fr.A), Bq = S.Obj.icon(fr.B), C = S.Obj.icon(fr.C), D = S.Obj.icon(fr.D);
 
     if (kind === 'chain') {
       lines = [['A', '+', 'A', '=', 2 * a], ['A', '+', 'B', '=', a + b], ['B', '+', 'C', '=', b + c], ['C', '=', '?']];
@@ -202,7 +206,7 @@
       const total = rng.chance(0.6), sum2 = 2 * (a + b + c);
       lines = [['A', '+', 'B', '=', a + b], ['B', '+', 'C', '=', b + c], ['A', '+', 'C', '=', a + c], total ? ['A', '+', 'B', '+', 'C', '=', '?'] : ['A', '=', '?']];
       ans = total ? a + b + c : a; prefer = total ? [sum2, a + b, b + c] : [b, c, a + b + c];
-      why = 'Üç satırı toplayınca her meyveden ikişer tane olur: ' + (a + b) + ' + ' + (b + c) + ' + ' + (a + c) + ' = ' + sum2 + '. Yarısı ' + A + ' + ' + Bq + ' + ' + C + ' = ' + (a + b + c) + '.' +
+      why = 'Üç satırı toplayınca her resimden ikişer tane olur: ' + (a + b) + ' + ' + (b + c) + ' + ' + (a + c) + ' = ' + sum2 + '. Yarısı ' + A + ' + ' + Bq + ' + ' + C + ' = ' + (a + b + c) + '.' +
         (total ? '' : ' Bundan ' + Bq + ' + ' + C + ' = ' + (b + c) + ' çıkarılınca ' + A + ' = ' + a + ' kalır.');
     } else if (kind === 'ratio') {
       const k = rng.int(1, 2), askA = rng.chance(0.5);

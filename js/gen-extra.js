@@ -108,66 +108,137 @@
   };
 
   /* ---------- Gölge Bulma ---------- */
-  /* Günlük ve doğa nesneleri (2026-12-05, Sinan: "kedi, köpek gibi nesnelerle"). Gölge, aynı resmin css ile karartılmış hâlidir
-     (.golge), bu yüzden cihazın emoji çizimi ne olursa olsun gölge resimle birebir örtüşür.
-     Gölgesi neredeyse aynı olan çiftler (tek/çift hörgüçlü deve, at/zebra, lale/gül) listede birlikte durmaz.
-     flip: yandan çizilen, sağı solu farklı nesneler; yalnız bunların ters dönmüşü çeldirici olur. */
-  const OBJ = {
-    hayvan: { flip: true, list: ['🐈', '🐕', '🐇', '🐄', '🐖', '🐑', '🐎', '🐘', '🐫', '🐐', '🐅', '🐁', '🐒', '🦒', '🦏', '🦌'] },
-    kanatli: { flip: true, list: ['🐓', '🦆', '🐦', '🐢', '🐟', '🐬', '🐌', '🐊', '🦅', '🦢', '🦜', '🐋', '🦈', '🦎'] },
-    doga: { flip: false, list: ['🌳', '🌲', '🌴', '🌵', '🌷', '🌻', '🍄', '🍎', '🍐', '🍓', '🍌', '🥕', '🍇', '🍒', '🌽', '🍁'] },
-    esya: { flip: false, list: ['🏠', '🔑', '☕', '🎈', '🚀', '🎸', '🔔', '⛵', '🚲', '🚗', '🚌', '🚂', '👟', '🎩', '👑', '🧸'] },
+  /* Kil nesne seti (js/nesne.js): renkli resim soruda, gölgesi şıklarda aynı çizimin tek renkli hâli. Gölgesi neredeyse aynı olan nesneler
+     (ayı-panda, kedi-baykuş, top-portakal) havuzda yok. Sağı solu farklı nesnelerin (OBJ.flip) ters dönmüşü çeldirici olur;
+     delikli nesnelerin (OBJ.hole) deliği kapanmış gölgesi de çeldiricidir: iç boşluk gölgede açık kalır. */
+  const SH_FAMS = {
+    yan: ['balik', 'kus', 'salyangoz', 'kaplumbaga', 'ordek', 'fil'],
+    yuz: ['tavsan', 'fare', 'ayi', 'kedi', 'kurbaga', 'aslan'],
+    doga: ['elma', 'uzum', 'cilek', 'armut', 'havuc', 'mantar', 'agac', 'cam', 'cicek', 'gunes', 'bulut', 'simsek', 'yaprak', 'kar', 'yildiz', 'ay'],
+    esya: ['ev', 'anahtar', 'fincan', 'balon', 'roket', 'can', 'yelkenli', 'araba', 'sapka', 'hediye', 'semsiye', 'peynir'],
   };
-  const FAMS = Object.keys(OBJ), famOf = (e) => FAMS.find((f) => OBJ[f].list.indexOf(e) >= 0);
+  const FAMS = Object.keys(SH_FAMS), famOf = (e) => FAMS.find((f) => SH_FAMS[f].indexOf(e) >= 0), OB = S.Obj.OBJ;
   // yerleşimler: 100x100 kutuda nesne merkezleri ve boyları
   const LAYOUTS = {
-    1: [[[50, 50, 78]]],
+    1: [[[50, 50, 84]]],
     2: [[[29, 60, 50], [73, 44, 44]], [[30, 40, 46], [71, 62, 50]], [[27, 52, 46], [73, 52, 46]]],
     3: [[[26, 68, 44], [74, 68, 44], [50, 26, 40]], [[24, 30, 38], [74, 32, 42], [50, 72, 46]], [[22, 54, 36], [53, 30, 36], [79, 66, 38]]],
   };
-  const partsKey = (parts) => parts.map((p, i) => i + ':' + p.e + ':' + (p.flip ? 1 : 0) + ':' + p.k).join('|');
-  function partsDraw(parts, lay) {
-    return parts.map((p, i) => {
-      const s = lay[i][2] * p.k, t = S.emoji(p.flip ? -lay[i][0] : lay[i][0], lay[i][1], p.e, s * 0.86);
-      return p.flip ? '<g transform="scale(-1 1)">' + t + '</g>' : t;
-    }).join('');
+  const partsKey = (parts) => parts.map((p, i) => i + ':' + p.e + ':' + (p.flip ? 1 : 0) + ':' + p.k + ':' + (p.fh ? 1 : 0)).join('|');
+  function partsDraw(parts, lay, sil) {
+    return parts.map((p, i) => S.Obj.atC(p.e, lay[i][0], lay[i][1], lay[i][2] * p.k, { flip: p.flip, sil: sil, fillHoles: p.fh })).join('');
+  }
+
+  /* Parametrik siluetler: aynı nesnenin sayılabilir ayrıntısı (kol, sivri, diş, delik, kat) değişir. */
+  const PARAMS = {
+    kaktus: {
+      name: 'kaktüs', tip: 'kolların sayısına, hangi yanda ve ne yükseklikte olduklarına',
+      make(rng) { const n = rng.int(1, 3), arms = []; for (let t = 0; t < 60 && arms.length < n; t++) { const a = { s: rng.pick([-1, 1]), y: rng.int(0, 2) }; if (this.ok(arms.concat([a]))) arms.push(a); } return { arms: arms }; },
+      ok(arms) { return arms.every((a, i) => arms.every((b, j) => i === j || a.s !== b.s || Math.abs(a.y - b.y) === 2)); },
+      key(p) { return p.arms.map((a) => a.s + '' + a.y).sort().join(','); },
+      vary(rng, p) {
+        const arms = p.arms.map((a) => Object.assign({}, a)), r = rng.next(), i = rng.int(0, arms.length - 1);
+        if (r < 0.35) arms[i].y = rng.pick([0, 1, 2].filter((y) => y !== arms[i].y));
+        else if (r < 0.6) arms[i].s = -arms[i].s;
+        else if (r < 0.8 && arms.length > 1) arms.splice(i, 1);
+        else arms.push({ s: rng.pick([-1, 1]), y: rng.int(0, 2) });
+        return this.ok(arms) && arms.length <= 3 ? { arms: arms } : null;
+      },
+    },
+    tac: {
+      name: 'taç', tip: 'sivri uçların sayısına',
+      make(rng) { return { k: rng.int(3, 6), gem: rng.chance(0.5) }; },
+      key(p) { return p.k + (p.gem ? 'g' : ''); },
+      vary(rng, p, level) { const r = rng.next(); if (r < 0.7) { const k = p.k + rng.pick(level === 1 ? [-2, 2] : [-1, 1, -2]); return k >= 3 && k <= 7 ? { k: k, gem: p.gem } : null; } return { k: p.k, gem: !p.gem }; },
+    },
+    disli: {
+      name: 'dişli', tip: 'dişlerin sayısına ve ortadaki deliğin biçimine',
+      make(rng) { return { k: rng.int(5, 8), hole: rng.pick(['o', 's']) }; },
+      key(p) { return p.k + p.hole + (p.fh ? 'f' : ''); },
+      vary(rng, p, level) { const r = rng.next(); if (r < 0.55) { const k = p.k + rng.pick(level === 1 ? [-2, 2] : [-1, 1]); return k >= 5 && k <= 9 ? { k: k, hole: p.hole } : null; } return r < 0.8 ? { k: p.k, hole: p.hole === 'o' ? 's' : 'o' } : { k: p.k, hole: p.hole, fh: true }; },
+    },
+    dugme: {
+      name: 'düğme', tip: 'deliklerin sayısına',
+      make(rng) { return { n: rng.int(2, 4) }; },
+      key(p) { return p.n + (p.fh ? 'f' : ''); },
+      vary(rng, p) { return rng.chance(0.7) ? { n: rng.pick([2, 3, 4].filter((n) => n !== p.n)) } : { n: p.n, fh: true }; },
+    },
+    evler: {
+      name: 'evler', tip: 'evlerin yüksekliğine, çatılarına ve sırasına',
+      make(rng) { return { hs: [1, 2, 3].map(() => rng.int(1, 3)), roofs: [1, 2, 3].map(() => rng.pick(['t', 'f', 'd'])) }; },
+      key(p) { return p.hs.join('') + p.roofs.join(''); },
+      vary(rng, p) {
+        const hs = p.hs.slice(), roofs = p.roofs.slice(), i = rng.int(0, 2), r = rng.next();
+        if (r < 0.4) hs[i] = rng.pick([1, 2, 3].filter((h) => h !== hs[i]));
+        else if (r < 0.75) roofs[i] = rng.pick(['t', 'f', 'd'].filter((x) => x !== roofs[i]));
+        else { const j = (i + 1) % 3; [hs[i], hs[j]] = [hs[j], hs[i]]; [roofs[i], roofs[j]] = [roofs[j], roofs[i]]; }
+        return { hs: hs, roofs: roofs };
+      },
+    },
+  };
+  // kademeye göre parametrik türler: Kolay'da farkı büyük olanlar
+  const PARAM_LV = { 1: ['tac', 'dugme', 'disli'], 2: ['tac', 'dugme', 'disli', 'kaktus', 'evler'], 3: ['kaktus', 'evler', 'disli', 'tac'] };
+
+  function shadowParam(rng, level) {
+    const id = rng.pick(PARAM_LV[Math.min(level, 3)]), T = PARAMS[id], p = T.make(rng);
+    const draw = (x, sil) => S.Obj.at({ parts: S.Obj.PARAM[id](x) }, 4, 4, 92, { sil: sil, fillHoles: x.fh });
+    const mk = (x) => ({ html: S.svg(100, 100, draw(x, true), { cls: 'opt-svg' }), key: id + ':' + T.key(x) });
+    const wrong = [], seen = new Set([mk(p).key]);
+    for (let t = 0; t < 200 && wrong.length < 8; t++) {
+      const x = T.vary(rng, rng.chance(0.3) && wrong.length ? wrong[rng.int(0, wrong.length - 1)].p : p, level);
+      if (!x) continue;
+      const o = mk(x);
+      if (seen.has(o.key)) continue;
+      seen.add(o.key); o.p = x; wrong.push(o);
+    }
+    const q = {
+      prompt: 'Bu resmin gölgesi hangisi?',
+      stem: S.svg(100, 100, draw(p, false), { maxW: 220 }),
+      explain: 'Gölgede renkler görünmez ama dış çizgi ve delikler aynı kalır. ' + T.name.charAt(0).toUpperCase() + T.name.slice(1) + ' resminde ' + T.tip + ' bak.',
+      meta: { param: id, p: p, n: 1 },
+      sim: 'param:' + id,
+    };
+    return Q.finish(rng, q, mk(p), wrong.map((o) => ({ html: o.html, key: o.key })));
   }
 
   B.GEN.shadow = function (rng, level) {
-    // Kolay: tek nesne, öbür şıklar başka nesnelerin gölgesi. Orta: iki nesne; biri benzeriyle değişmiş, ters dönmüş ya da yerler değişmiş.
-    // Zor: üç nesne; ayrıca boyu küçülmüş gölgeler.
+    // Kolay: tek nesne, öbür şıklar başka nesnelerin gölgesi. Orta: iki nesne; biri benzeriyle değişmiş, ters dönmüş, deliği kapanmış ya da yerler değişmiş.
+    // Zor: üç nesne; ayrıca boyu küçülmüş gölgeler. Her kademede bir kısmı parametrik siluet (taç, dişli, düğme, kaktüs, evler).
+    if (rng.chance([0, 0.25, 0.35, 0.4, 0.4][level])) return shadowParam(rng, level);
     const n = Math.min(level, 3), lay = rng.pick(LAYOUTS[n]);
     // döndürülmüş gölge: En Zor kalkınca Zor'a taşındı (yalnız çeyrek ya da yarım tur)
     const turn = level === 4 ? rng.pick([90, 180, 270]) : level === 3 && rng.chance(0.3) ? rng.pick([90, 180]) : 0;
     const q = { prompt: turn ? 'Bu resmin gölgesi döndürülmüş. Hangisi bu resmin gölgesi?' : 'Bu resmin gölgesi hangisi?' };
-    const fams = (n === 1 ? [] : rng.shuffle(FAMS.filter((f) => OBJ[f].flip)).slice(0, 1)).concat(rng.shuffle(FAMS)).filter((f, i, a) => a.indexOf(f) === i).slice(0, n);
-    const parts = rng.shuffle(fams).map((f) => ({ e: rng.pick(OBJ[f].list), flip: OBJ[f].flip && rng.chance(0.3), k: 1 }));
+    const fams = (n === 1 ? [] : ['yan']).concat(rng.shuffle(FAMS)).filter((f, i, a) => a.indexOf(f) === i).slice(0, n);
+    const parts = rng.shuffle(fams).map((f) => { const e = rng.pick(SH_FAMS[f]); return { e: e, flip: !!OB[e].flip && rng.chance(0.3), k: 1 }; });
     const used = () => parts.map((p) => p.e);
-    const kinds = level === 1 ? ['near', 'near', 'far'] : level === 2 ? ['near', 'flip', 'swap', 'near'] : ['flip', 'size', 'near', 'swap', 'size'];
+    const kinds = level === 1 ? ['near', 'near', 'far'] : level === 2 ? ['near', 'flip', 'swap', 'near', 'hole'] : ['flip', 'size', 'near', 'swap', 'size', 'hole'];
     const mk = (ps) => ({
-      html: S.svg(100, 100, '<g transform="rotate(' + turn + ' 50 50)">' + partsDraw(ps, lay) + '</g>', { cls: 'opt-svg golge' }),
+      html: S.svg(100, 100, '<g transform="rotate(' + turn + ' 50 50)">' + partsDraw(ps, lay, true) + '</g>', { cls: 'opt-svg' }),
       key: partsKey(ps),
     });
     const mutate = (from) => {
       const x = from.map((p) => Object.assign({}, p)), i = rng.int(0, n - 1), fam = famOf(x[i].e);
       let kind = rng.pick(kinds);
-      if (kind === 'flip' && !OBJ[fam].flip) kind = 'near';
+      if (kind === 'flip' && !OB[x[i].e].flip) kind = 'near';
+      if (kind === 'hole' && !OB[x[i].e].hole) kind = 'near';
       if (kind === 'swap' && n < 2) kind = 'near';
       const taken = used().concat(x.map((p) => p.e));
-      if (kind === 'near') x[i].e = rng.pick(OBJ[fam].list.filter((e) => taken.indexOf(e) < 0));
-      else if (kind === 'far') x[i].e = rng.pick(OBJ[rng.pick(FAMS.filter((f) => f !== fam))].list.filter((e) => taken.indexOf(e) < 0));
+      if (kind === 'near') { x[i].e = rng.pick(SH_FAMS[fam].filter((e) => taken.indexOf(e) < 0)); x[i].flip = x[i].flip && !!OB[x[i].e].flip; x[i].fh = false; }
+      else if (kind === 'far') { x[i].e = rng.pick(SH_FAMS[rng.pick(FAMS.filter((f) => f !== fam))].filter((e) => taken.indexOf(e) < 0)); x[i].flip = false; }
       else if (kind === 'flip') x[i].flip = !x[i].flip;
+      else if (kind === 'hole') x[i].fh = !x[i].fh;
       else if (kind === 'swap') {
-        const j = (i + 1) % n, a = x[i].e, af = x[i].flip;
-        x[i].e = x[j].e; x[i].flip = x[j].flip; x[j].e = a; x[j].flip = af;
+        const j = (i + 1) % n, a = x[i];
+        x[i] = Object.assign({}, x[j], { k: a.k }); x[j] = Object.assign({}, a, { k: x[j].k });
       } else x[i].k = x[i].k === 1 ? 0.62 : 1;
       return x;
     };
     const wrong = Q.spread(rng, parts, mutate, partsKey).map(mk);
     for (let t = 0; t < 12; t++) wrong.push(mk(mutate(parts)));
-    q.stem = S.svg(100, 100, partsDraw(parts, lay), { maxW: 220 });
-    q.explain = 'Gölgede renkler görünmez ama dış çizgi aynı kalır.' + (turn ? ' Gölge döndürülmüş olsa da nesnelerin birbirine göre yeri değişmez.' : '') +
-      (n === 1 ? ' Kulak, kuyruk, sap gibi çıkıntılara bak; diğer gölgeler başka nesnelere ait.' : ' Diğer şıklarda bir nesne başka, ters dönmüş, yeri değişmiş ya da boyu küçük.');
+    q.stem = S.svg(100, 100, partsDraw(parts, lay, false), { maxW: 220 });
+    q.explain = 'Gölgede renkler görünmez ama dış çizgi ve delikler aynı kalır.' + (turn ? ' Gölge döndürülmüş olsa da nesnelerin birbirine göre yeri değişmez.' : '') +
+      (n === 1 ? ' Kulak, kuyruk, sap gibi çıkıntılara bak; diğer gölgeler başka nesnelere ait.' : ' Diğer şıklarda bir nesne başka, ters dönmüş, deliği kapanmış, yeri değişmiş ya da boyu küçük.');
     q.meta = { parts: parts.map((p) => Object.assign({}, p)), n: n };
     return Q.finish(rng, q, mk(parts), wrong);
   };
