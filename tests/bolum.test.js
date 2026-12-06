@@ -11,11 +11,10 @@ test('bölüm sırası: her tür tam bir kez, kendi alanında', () => {
   assert.deepStrictEqual(all.slice().sort(), B.CATS.map((c) => c.id).sort());
 });
 
-test('tek sıra (SEQ): her tür tam bir kez, alan içi sıra ORDER ile aynı, alanlar serpiştirilmiş', () => {
+test('tek sıra (SEQ): her tür tam bir kez, alan alan ORDER sırasıyla', () => {
   assert.deepStrictEqual(B.SEQ.slice().sort(), B.CATS.map((c) => c.id).sort());
   B.AREAS.forEach((a) => assert.deepStrictEqual(B.SEQ.filter((id) => B.catById(id).area === a.id), B.ORDER[a.id], a.id));
-  /* ilk beş bölüm beş ayrı alandan */
-  assert.strictEqual(new Set(B.SEQ.slice(0, B.AREAS.length).map((id) => B.catById(id).area)).size, B.AREAS.length);
+  assert.deepStrictEqual(B.SEQ, B.AREAS.reduce((a, x) => a.concat(B.ORDER[x.id]), []), 'önce Şekil biter, sonra Yön…');
   assert.strictEqual(B.catNo(B.SEQ[0]), 1);
   assert.strictEqual(B.prevCat(B.SEQ[0]), null);
   assert.strictEqual(B.nextCat(B.SEQ[B.SEQ.length - 1]), null);
@@ -34,7 +33,6 @@ test('5 soruda 3 doğru (1 yıldız) tek sıradaki bir sonraki bölümü açar, 
   const S = B.Store;
   S.data = U.blank();
   const [first, second, third] = B.SEQ, cats = S.data.cats;
-  assert.notStrictEqual(B.catById(first).area, B.catById(second).area, 'sıradaki bölüm başka alandan');
   S.setStar(first, U.starsFor(2, 5));
   assert.ok(!B.catOpen(cats, second));
   S.setStar(first, U.starsFor(3, 5));
