@@ -200,6 +200,12 @@ test('sayı makinesi: bütün satırlar kurala uyar; iki girişli örnekler tek 
 test('terazi: zincir eksiksiz; dengeli terazilerde cevap doğru', () => {
   forEach('balance', (q, lv) => {
     const m = q.meta;
+    if (m.groups) {
+      // şekil grubu şıkları: yalnız doğru grubun ağırlığı (C cinsinden) k × m
+      assert.ok(lv >= 3);
+      q.options.forEach((o, i) => { const g = o.key.slice(1).split('|').map(Number); assert.strictEqual(g[0] * m.m + g[1] === m.k * m.m, i === q.answer, o.key); });
+      return;
+    }
     if (m.balanced) { assert.ok(lv >= 3); assert.strictEqual(value(q), m.kind === 'chain' ? m.k * m.m : m.m + 1); return; }
     assert.strictEqual(m.pairs.length, m.n - 1);
     assert.strictEqual(new Set(m.pairs.map((p) => Math.min(p[0], p[1]))).size, m.n - 1, 'her komşu çift bir kez karşılaştırılır');

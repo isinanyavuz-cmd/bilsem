@@ -388,20 +388,29 @@
       return Q.finish(rng, q, opt(ans), rng.shuffle([make(sh[3], co[2], sh[2], co[3]), make(sh[2], co[3], sh[3], co[2]), C]).concat([Bf]).map(opt));
     }
 
+    // üçüncü dalga: şekli değiştiren kural ('corner': köşe sayısı bir artar; üçgen -> kare -> beşgen -> altıgen)
     const ids = kind === 'figs1' ? rng.pick([['rot'], ['inner'], ['count'], ['fill'], ['color'], ['size']]) : kind === 'figs2'
-      ? rng.pick([['rot', 'fill'], ['rot', 'color'], ['count', 'color'], ['size', 'inner'], ['size', 'fill'], ['rot', 'size'], ['count', 'fill'], ['color', 'inner']])
+      ? rng.pick([['rot', 'fill'], ['rot', 'color'], ['count', 'color'], ['size', 'inner'], ['size', 'fill'], ['rot', 'size'], ['count', 'fill'], ['color', 'inner'], ['corner', 'color'], ['corner', 'fill']])
       : kind === 'figs3'
-        ? rng.pick([['rot', 'color', 'size'], ['rot', 'fill', 'color'], ['count', 'color', 'fill'], ['size', 'fill', 'color'], ['rot', 'size', 'fill']])
+        ? rng.pick([['rot', 'color', 'size'], ['rot', 'fill', 'color'], ['count', 'color', 'fill'], ['size', 'fill', 'color'], ['rot', 'size', 'fill'], ['corner', 'color', 'size'], ['corner', 'fill', 'color']])
         : rng.pick([['rot', 'color', 'inner'], ['size', 'color', 'inner'], ['rot', 'size', 'inner'], ['count', 'color', 'size']]);
     const turns = ids.indexOf('rot') >= 0, holds = ids.indexOf('inner') >= 0;
     // hem dönen hem içine şekil alan şekiller: ortası dolu ve yönü belli olanlar
     const pool = turns && holds ? ['triangle', 'heart', 'drop', 'arrow'] : turns ? ROTS : holds ? HOLDERS : BASE;
-    const two = rng.sample(pool, 2), cols = rng.shuffle(COL);
+    const corner = ids.indexOf('corner') >= 0;
+    const two = corner ? rng.sample(['triangle', 'square', 'pentagon'], 2) : rng.sample(pool, 2), cols = rng.shuffle(COL);
     const A = mk(two[0], cols[0]), C = mk(two[1], ids.indexOf('color') >= 0 ? cols[0] : cols[1]);
     const T = [];
     ids.forEach((id) => {
       if (id === 'color') {
         T.push({ ap: (f) => clone(f, { color: cols[2] }), alt: (f) => [cols[3], cols[4]].map((c) => clone(f, { color: c })), txt: 'rengi ' + colName(cols[2]) + ' oluyor' });
+      } else if (id === 'corner') {
+        const NEXT = { triangle: 'square', square: 'pentagon', pentagon: 'hexagon' }, PREV = { square: 'triangle', pentagon: 'square', hexagon: 'pentagon' };
+        T.push({
+          ap: (f) => clone(f, { shape: NEXT[f.shape] }),
+          alt: (f) => [PREV[f.shape] ? clone(f, { shape: PREV[f.shape] }) : null, NEXT[NEXT[f.shape]] ? clone(f, { shape: NEXT[NEXT[f.shape]] }) : null, clone(f, { shape: 'circle' })].filter(Boolean),
+          txt: 'şeklin köşe sayısı bir artıyor',
+        });
       } else if (id === 'size') {
         const shrink = rng.chance(0.6), to = shrink ? 0.46 : 1;
         A.size = C.size = shrink ? 1 : 0.46;
