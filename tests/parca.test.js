@@ -43,6 +43,7 @@ function canTile(shape, pieces) {
 test('parça birleştirme: doğru şık parçalarla döşenir, çeldiriciler döşenmez, kare sayıları eşit', () => {
   for (const lv of B.LEVELS) for (let seed = 1; seed <= RUNS; seed++) {
     const q = B.generate('parts', lv, new B.RNG(seed)), where = 's' + lv + ' #' + seed;
+    if (q.meta.mode) continue;   // yarım kare ve daire dilimi: ayrı testte
     const shapes = q.options.map((o) => cellsOf(o.key));
     const n = q.meta.pieces.reduce((a, p) => a + p.length, 0);
     shapes.forEach((s, i) => {
@@ -61,12 +62,75 @@ test('parça birleştirme: doğru şık sık sık "en derli toplu" şekil değil
     let only = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const q = B.generate('parts', lv, new B.RNG(seed * 31 + lv));
+      if (q.meta.mode) continue;
       const area = q.options.map((o) => { const c = norm(cellsOf(o.key)); return (Math.max(...c.map((p) => p[0])) + 1) * (Math.max(...c.map((p) => p[1])) + 1); });
       const a = area[q.answer];
       if (a === Math.min(...area) && area.filter((x) => x === a).length === 1) only++;
     }
     assert.ok(only / 300 < 0.35, 's' + lv + ': doğru şık %' + Math.round(only / 3) + ' en küçük kutuda');
   }
+});
+
+/* Yarım kareli parçalar: her kare dört çeyrek üçgen (0 üst, 1 sağ, 2 alt, 3 sol). Bağımsız çözücü. */
+const qnorm = (ts) => {
+  const r0 = Math.min(...ts.map((t) => t[0])), c0 = Math.min(...ts.map((t) => t[1]));
+  return ts.map((t) => [t[0] - r0, t[1] - c0, t[2]]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+};
+function qvariants(ts) {
+  const out = new Map();
+  let x = qnorm(ts);
+  for (let m = 0; m < 2; m++) {
+    for (let k = 0; k < 4; k++) { out.set(x.join(';'), x); x = qnorm(x.map((t) => [t[1], -t[0], (t[2] + 1) % 4])); }
+    x = qnorm(x.map((t) => [t[0], -t[1], [0, 3, 2, 1][t[2]]]));
+  }
+  return Array.from(out.values());
+}
+function qcanTile(shape, pieces) {
+  const want = new Set(shape.map((t) => t.join(',')));
+  if (pieces.reduce((a, p) => a + p.length, 0) !== want.size) return false;
+  const place = (i, used) => {
+    if (i === pieces.length) return used.size === want.size;
+    for (const v of qvariants(pieces[i])) for (const a of shape) {
+      if (a[2] !== v[0][2]) continue;
+      const put = v.map((t) => [t[0] + a[0] - v[0][0], t[1] + a[1] - v[0][1], t[2]].join(','));
+      if (!put.every((k) => want.has(k) && !used.has(k))) continue;
+      const next = new Set(used); put.forEach((k) => next.add(k));
+      if (place(i + 1, next)) return true;
+    }
+    return false;
+  };
+  return place(0, new Set());
+}
+
+test('parça birleştirme (yarım kare): doğru şık parçalarla döşenir, çeldiriciler döşenmez, büyüklükler eşit', () => {
+  let n = 0;
+  for (const lv of [2, 3]) for (let seed = 1; seed <= 200; seed++) {
+    const q = B.generate('parts', lv, new B.RNG(seed)), where = 's' + lv + ' #' + seed;
+    if (q.meta.mode !== 'yarim') continue;
+    n++;
+    const area = q.meta.pieces.reduce((a, p) => a + p.length, 0);
+    q.options.forEach((o, i) => {
+      const ts = o.key.slice(1).split('|').map((t) => t.split(',').map(Number));
+      assert.strictEqual(ts.length, area, where + ' şık ' + i);
+      assert.strictEqual(qcanTile(ts, q.meta.pieces), i === q.answer, where + ' şık ' + i);
+    });
+    // bütünde en az bir eğik kenar var
+    assert.ok(q.options[q.answer].halves >= 1, where);
+  }
+  assert.ok(n > 80, 'yarım kareli soru çıkmıyor');
+});
+
+test('parça birleştirme (daire dilimi): Kolay, bütünün parçaları doğru, şıklar farklı', () => {
+  let n = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const q = B.generate('parts', 1, new B.RNG(seed));
+    if (q.meta.mode !== 'dilim') continue;
+    n++;
+    assert.strictEqual(q.options[q.answer].key, 'a' + q.meta.goal);
+    assert.strictEqual(new Set(q.options.map((o) => o.key)).size, 4);
+  }
+  assert.ok(n > 40);
+  for (const lv of [2, 3]) for (let seed = 1; seed <= 100; seed++) assert.notStrictEqual(B.generate('parts', lv, new B.RNG(seed)).meta.mode, 'dilim');
 });
 
 test('farkı bul: tek fark sorusunda doğru şık değişen şekil, öbürleri iki resimde aynı', () => {

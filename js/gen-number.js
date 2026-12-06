@@ -243,10 +243,14 @@
     return seq.map((k, i) => S.tile(x0 + i * (s + 6), y0, s) + S.figAt(syms[k], x0 + i * (s + 6) + 4, y0 + 4, s - 8)).join('');
   }
 
+  const CODE_OBJ = ['elma', 'muz', 'uzum', 'cilek', 'portakal', 'armut', 'havuc', 'gunes', 'bulut', 'simsek', 'yaprak', 'cicek', 'agac', 'kar', 'mantar'];
   B.GEN.code = function (rng, level) {
     const n = level === 1 ? 4 : level === 2 ? 5 : 6;
     let syms;
-    if (level === 1) {
+    if (level === 1 && rng.chance(0.4)) {
+      // kil meyve ve doğa resimleri (WPPSI "Hayvan Kodlama" benzeri); benzer nesneler (kırmızı meyveler, ağaç-çam) birlikte gelmez
+      syms = S.Obj.pick(rng, CODE_OBJ, n).map((id) => ({ obj: id }));
+    } else if (level === 1) {
       const sh = S.pickShapes(rng, ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'hexagon', 'diamond', 'moon', 'drop', 'arrow', 'semi', 'pac', 'flag'], n), co = rng.sample(COL, n);
       syms = sh.map((s, i) => ({ shape: s, color: co[i] }));
     } else {
@@ -257,6 +261,7 @@
       sh.forEach((s) => co.forEach((c, j) => all.push({ shape: s, color: c, fill: fl[j] })));
       syms = rng.sample(all, n);
     }
+    const SK = syms[0].obj ? 'resim' : 'şekil';   // istem metni: resimli tabloda "resimler"
     const digits = rng.sample([1, 2, 3, 4, 5, 6, 7, 8, 9], n);
     const t = codeTable(syms, digits), q = {};
     const numOf = (sq) => sq.map((k) => digits[k]).join('');
@@ -282,7 +287,7 @@
     q.meta = { digits: digits, kind: kind, seq: seq };
     if (kind === 'digitsum') {
       const s = 54, sum = seq.reduce((acc, k) => acc + digits[k], 0);
-      q.prompt = 'Şifre tablosuna göre alttaki şekillerin gösterdiği rakamların toplamı kaç?';
+      q.prompt = 'Şifre tablosuna göre alttaki ' + SK + 'lerin gösterdiği rakamların toplamı kaç?';
       q.stem = under(symRow(syms, seq, s, 0, 14), len * (s + 6) - 6, s + 20);
       q.meta.ans = sum;
       q.explain = 'Şekilleri rakama çevirip topla: ' + seq.map((k) => digits[k]).join(' + ') + ' = ' + sum + '.';
@@ -301,16 +306,16 @@
     const wrongSeqs = Q.spread(rng, seq, modSeq, (sq) => sq.join(''), { pool: rng.shuffle(muts).slice(0, 4) }).concat(rng.shuffle(muts));
     if (kind === 'decode') {
       const s = 54;
-      q.prompt = 'Şifre tablosuna göre alttaki şekiller hangi sayıyı gösterir?';
+      q.prompt = 'Şifre tablosuna göre alttaki ' + SK + 'ler hangi sayıyı gösterir?';
       q.stem = under(symRow(syms, seq, s, 0, 14), len * (s + 6) - 6, s + 20);
-      q.explain = 'Şekilleri sırayla sayıya çevir: ' + seq.map((k) => digits[k]).join(' - ') + '. Şifre ' + numOf(seq) + '.';
+      q.explain = (SK === 'resim' ? 'Resimleri' : 'Şekilleri') + ' sırayla sayıya çevir: ' + seq.map((k) => digits[k]).join(' - ') + '. Şifre ' + numOf(seq) + '.';
       const mkNum = (sq) => ({ html: '<span class="opt-num opt-num-sm">' + numOf(sq) + '</span>', key: 'n' + numOf(sq) });
       return Q.finish(rng, q, mkNum(seq), wrongSeqs.map(mkNum));
     }
-    q.prompt = 'Şifre tablosuna göre ' + numOf(seq) + ' sayısı hangi şekillerle yazılır?';
+    q.prompt = 'Şifre tablosuna göre ' + numOf(seq) + ' sayısı hangi ' + SK + 'lerle yazılır?';
     q.stem = S.svg(t.w, t.h + 58, t.inner + S.text(t.w / 2, t.h + 32, numOf(seq), 40), { maxW: t.w * 1.05 });
     q.layout = 'wide';
-    q.explain = 'Her rakamın şeklini tablodan bul: ' + seq.map((k) => digits[k] + ' → ' + S.name(syms[k])).join(', ') + '.';
+    q.explain = 'Her rakamın ' + (SK === 'resim' ? 'resmini' : 'şeklini') + ' tablodan bul: ' + seq.map((k) => digits[k] + ' → ' + S.name(syms[k])).join(', ') + '.';
     const s = 46, rw = len * (s + 6) - 6;
     const mkRow = (sq) => ({ html: S.svg(rw + 8, s + 8, symRow(syms, sq, s, 4, 4), { cls: 'opt-svg opt-svg-row' }), key: 'r' + sq.join('') });
     return Q.finish(rng, q, mkRow(seq), wrongSeqs.map(mkRow));

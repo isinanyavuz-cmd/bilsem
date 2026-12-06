@@ -17,7 +17,7 @@
 </style>
 </head>
 <body>
-<!-- Kullanım: tools/galeri.html?cat=pattern,matrix&lv=1,2,3,4&seed=7&theme=dark&n=1&exam=1
+<!-- Kullanım: tools/galeri.html?cat=pattern,matrix&lv=1,2,3,4&seed=7&theme=dark&n=1&exam=1 (raw=1: tohum aynen, ans=1: doğru şık işaretli)
      Her tür ve kademe için soru gövdesini ve şıkları uygulamadaki sınıflarla çizer. -->
 <!-- Sayfalar arası gezinti (yönetici sayfalarının üst çubuğuyla aynı sıra) -->
 <nav class="gal-nav" aria-label="Sayfalar"><a href="index.html">← Uygulamaya dön</a><a href="yonetici.html">Yönetici sayfası</a><a href="denetim.html">Soru denetimi</a><b aria-current="page">Görsel galeri</b></nav>
@@ -49,14 +49,15 @@
     const cat = B.catById(id);
     lvs.forEach((lv) => {
       for (let k = 0; k < n; k++) {
-        const q = B.generate(id, lv, new B.RNG(seed * 1000 + lv * 37 + k * 101 + id.length));
+        // raw=1: tohum doğrudan (seed, seed+1, ...): Node'da bulunan bir soruyu aynen göstermek için. ans=1: doğru şık çerçeveli
+        const q = B.generate(id, lv, new B.RNG(P.get('raw') ? seed + k : seed * 1000 + lv * 37 + k * 101 + id.length));
         html += '<section class="gal-item quiz' + (id === 'cubes' ? ' quiz-cubes' : '') + '" data-cat="' + id + '" data-lv="' + lv + '" style="--area: var(--a-' + cat.area + ')">' +
           '<h2>' + id + ' · ' + cat.name + ' · ' + B.LEVEL_NAMES[lv] + '</h2>' +
           '<div class="q-prompt"><h1>' + q.prompt + '</h1></div>' +
           (q.memo ? '<div class="paper stem">' + q.memo.html + '</div>' : '') +
           (q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '') +
           '<div class="opts opts-' + q.options.length + (q.layout === 'wide' ? ' opts-wide' : '') + '">' +
-          q.options.map((o, i) => '<button type="button" class="opt"><span class="opt-letter">' + L[i] + '</span>' + o.html + '</button>').join('') + '</div></section>';
+          q.options.map((o, i) => '<button type="button" class="opt"' + (P.get('ans') && i === q.answer ? ' style="outline:4px solid #37c06b"' : '') + '><span class="opt-letter">' + L[i] + '</span>' + o.html + '</button>').join('') + '</div></section>';
       }
     });
   });

@@ -85,7 +85,261 @@
     rot8: 'Desenin dört köşesi aynı parçanın çeyrek tur çevrilmiş hâli. Boşluk hangi köşedeyse, başka bir köşedeki parçayı çevirerek doğru parçayı buluruz.',
   };
 
+
+  /* ---------- Desen Tamamlama: sürekli resimler ----------
+     Kareli desenin yanında kesintisiz resim: boşluktan geçen şeritler, çapraz çizgili zemin, hedef halkaları,
+     şekilli duvar kâğıdı. Resim 288x288 birimlik alanda tanımlanır; renk(x, y) işlevi resmin her noktasının rengini
+     verir. Şıklar resmin bir penceresidir (iç içe svg viewBox ile kırpılır); çeldiriciler resmin değiştirilmiş bir
+     hâlinin (kaymış şerit, ters halka...) ya da pencerenin ayna/dönmüş hâlidir. Şık anahtarı pencerenin 14x14 noktalık
+     renk örneğidir: aynı görünen iki şık aynı anahtarı alır, birbirine çok benzeyen çeldirici (6 noktadan az fark) atılır. */
+  const PW = 288, SAMP = 14;
+  const tn = (c) => S.tone(c);
+  /* nokta-çokgen içinde mi (çift-tek kuralı) */
+  function inPoly(x, y, pts) {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const a = pts[i], b = pts[j];
+      if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  }
+  /* duvar kâğıdı şekillerinin geometrisi (S.SHAPES ile aynı ölçüler, 100'lük kutuda merkez 0) */
+  const hexPts = Array.from({ length: 6 }, (_, i) => { const a = (i * 60 - 90) * Math.PI / 180; return [38 * Math.cos(a), 38 * Math.sin(a)]; });
+  const GEO = {
+    circle: (x, y) => x * x + y * y <= 36 * 36,
+    square: (x, y) => Math.abs(x) <= 32 && Math.abs(y) <= 32,
+    triangle: (x, y) => inPoly(x, y, [[0, -38], [35, 24], [-35, 24]]),
+    diamond: (x, y) => Math.abs(x) / 27 + Math.abs(y) / 40 <= 1,
+    hexagon: (x, y) => inPoly(x, y, hexPts),
+    heart: (x, y) => { const u = x / 36, v = -(y - 2) / 34; return Math.pow(u * u + v * v - 0.6, 3) - u * u * v * v * v * 0.9 <= 0.02; },
+  };
+  const WALL_SHAPES = Object.keys(GEO);
+
+  /* Resim türleri: make(rng, level) -> parametre; color(p, x, y) -> renk adı ('' zemin); draw(p) -> svg; vary(rng, p) -> değişmiş p */
+  const PIC = {
+    /* düz şeritler: yatay ve dikey kil şeritler; boşluk yalnız bir yöndeki şeritleri keser (kesişme boşlukta değil) */
+    serit: {
+      make(rng, level) {
+        const cs = S.pickColors(rng, 3), w = () => rng.pick([26, 34, 44]);
+        const hs = [{ at: rng.int(50, 110), w: w(), c: cs[0] }, { at: rng.int(170, 238), w: w(), c: cs[1] }].filter((_, i) => i === 0 || rng.chance(0.6));
+        const vs = [{ at: rng.pick([rng.int(40, 70), rng.int(218, 248)]), w: w(), c: cs[2] }];
+        return { hs: hs, vs: vs, top: rng.pick(['h', 'v']) };
+      },
+      color(p, x, y) {
+        const hit = (list, t) => { const s = list.find((b) => Math.abs(t - b.at) <= b.w / 2); return s ? s.c : ''; };
+        const h = hit(p.hs, y), v = hit(p.vs, x);
+        return p.top === 'h' ? h || v : v || h;
+      },
+      draw(p) {
+        const hb = p.hs.map((b) => S.block(-20, b.at - b.w / 2, PW + 40, b.w, b.c, { rx: 6 })).join('');
+        const vb = p.vs.map((b) => S.block(b.at - b.w / 2, -20, b.w, PW + 40, b.c, { rx: 6 })).join('');
+        return p.top === 'h' ? vb + hb : hb + vb;
+      },
+      hole(rng, p) {
+        // boşluk bir yatay şeridin üstünde, dikey şeritten uzakta (kesişme sırası boşlukta görünmesin)
+        const b = rng.pick(p.hs), hs = 96, v = p.vs[0];
+        for (let t = 0; t < 60; t++) {
+          const x = rng.int(12, PW - hs - 12), y = Math.round(b.at - hs / 2 + rng.int(-24, 24));
+          if (y < 8 || y > PW - hs - 8) continue;
+          if (x < v.at + v.w / 2 + 6 && x + hs > v.at - v.w / 2 - 6) continue;
+          return { x: x, y: y, s: hs };
+        }
+        return null;
+      },
+      vary(rng, p) {
+        const x = JSON.parse(JSON.stringify(p)), b = rng.pick(x.hs.concat(x.vs)), r = rng.int(0, 3);
+        if (r === 0) b.at += rng.pick([-1, 1]) * rng.int(16, 30);
+        else if (r === 1) b.w = rng.pick([18, 26, 34, 44, 54].filter((v) => v !== b.w));
+        else if (r === 2) b.c = rng.pick(S.COLOR_IDS.filter((c) => c !== b.c && !S.cbClashes([c].concat(x.hs.concat(x.vs).filter((o) => o !== b).map((o) => o.c)))));
+        else x.hs.push({ at: rng.int(20, 268), w: rng.pick([18, 26]), c: rng.pick(S.COLOR_IDS) });
+        return x;
+      },
+    },
+    /* çapraz çizgili zemin: eşit genişlikte, sırası tekrarlanan renkli bantlar; Zor'da üstünden bir şerit geçer */
+    capraz: {
+      make(rng, level) {
+        const k = 3, cs = S.pickColors(rng, k + 1);
+        return { seq: cs.slice(0, k), w: rng.pick([30, 36]), dir: rng.pick([1, -1]), off: rng.int(0, 60), band: level >= 3 || rng.chance(0.4) ? { at: rng.int(70, 218), w: 30, c: cs[k], v: rng.chance(0.5) } : null };
+      },
+      color(p, x, y) {
+        if (p.band && Math.abs((p.band.v ? x : y) - p.band.at) <= p.band.w / 2) return p.band.c;
+        const t = (x + p.dir * y + p.off + 4000) / p.w;
+        return p.seq[Math.floor(t) % p.seq.length];
+      },
+      draw(p) {
+        // bant n: x + dir*y + off + 4000 değeri [n*w, (n+1)*w) aralığında; dir 1 iken x+y=c, -1 iken x-y=c doğrularına paralel
+        let out = '';
+        const n0 = Math.floor((-PW - 60 + p.off + 4000) / p.w), n1 = Math.ceil((2 * PW + 60 + p.off + 4000) / p.w);
+        for (let n = n0; n <= n1; n++) {
+          const c0 = n * p.w - p.off - 4000, c1 = c0 + p.w, t = tn(p.seq[n % p.seq.length]);
+          const pts = p.dir === 1 ? [[c0 + 20, -20], [c1 + 20, -20], [c1 - PW - 20, PW + 20], [c0 - PW - 20, PW + 20]]
+            : [[c0 - 20, -20], [c1 - 20, -20], [c1 + PW + 20, PW + 20], [c0 + PW + 20, PW + 20]];
+          out += '<polygon points="' + pts.map((q) => r1(q[0]) + ',' + r1(q[1])).join(' ') + '" fill="' + t.fill + '" stroke="' + t.edge + '" stroke-width="' + S.STIL.W.hair + '"/>';
+        }
+        if (p.band) out += p.band.v ? S.block(p.band.at - p.band.w / 2, -20, p.band.w, PW + 40, p.band.c, { rx: 6 }) : S.block(-20, p.band.at - p.band.w / 2, PW + 40, p.band.w, p.band.c, { rx: 6 });
+        return out;
+      },
+      hole(rng, p) {
+        const hs = 96;
+        if (p.band) {
+          const a = Math.round(p.band.at - hs / 2 + rng.int(-20, 20)), b = rng.int(12, PW - hs - 12);
+          if (a < 8 || a > PW - hs - 8) return null;
+          return p.band.v ? { x: a, y: b, s: hs } : { x: b, y: a, s: hs };
+        }
+        return { x: rng.int(20, PW - hs - 20), y: rng.int(20, PW - hs - 20), s: hs };
+      },
+      vary(rng, p) {
+        const x = JSON.parse(JSON.stringify(p)), r = rng.int(0, p.band ? 4 : 3);
+        if (r === 0) x.off += rng.pick([1, 2]) * p.w;                 // renkler bir bant kaymış
+        else if (r === 1) x.dir = -x.dir;                               // bantlar öbür yana yatık
+        else if (r === 2) x.seq = x.seq.slice().reverse();              // renk sırası ters
+        else if (r === 3) { x.w = p.w === 30 ? 42 : 24; }               // bantlar kalın/ince
+        else x.band.at += rng.pick([-1, 1]) * rng.int(16, 26);          // şerit kaymış
+        return x;
+      },
+    },
+    /* hedef halkaları: ortak merkezli renkli halkalar; boşluk merkezden uzakta, yaylar görünür */
+    halka: {
+      make(rng, level) {
+        const k = rng.pick([3, 4]), cs = S.pickColors(rng, k);
+        return { cx: rng.int(110, 178), cy: rng.int(110, 178), w: 22, seq: cs };
+      },
+      color(p, x, y) {
+        const d = Math.hypot(x - p.cx, y - p.cy);
+        return p.seq[Math.floor(d / p.w) % p.seq.length];
+      },
+      draw(p) {
+        let out = '';
+        for (let i = 13; i >= 0; i--) {
+          const t = tn(p.seq[i % p.seq.length]);
+          out += '<circle cx="' + p.cx + '" cy="' + p.cy + '" r="' + ((i + 1) * p.w) + '" fill="' + t.fill + '" stroke="' + t.edge + '" stroke-width="' + S.STIL.W.hair + '"/>';
+        }
+        return out + '<circle class="bz-gloss" cx="' + p.cx + '" cy="' + p.cy + '" r="' + 14 * p.w + '" fill="' + S.UP + '"/>';
+      },
+      hole(rng, p) {
+        const hs = 96;
+        for (let t = 0; t < 60; t++) {
+          const x = rng.int(8, PW - hs - 8), y = rng.int(8, PW - hs - 8), d = Math.hypot(x + hs / 2 - p.cx, y + hs / 2 - p.cy);
+          if (d >= 70) return { x: x, y: y, s: hs };
+        }
+        return null;
+      },
+      vary(rng, p) {
+        const x = JSON.parse(JSON.stringify(p)), r = rng.int(0, 2);
+        if (r === 0) x.seq = x.seq.slice(1).concat(x.seq[0]);           // renkler bir halka kaymış
+        else if (r === 1) x.seq = x.seq.slice().reverse();
+        else { x.cx += rng.pick([-1, 1]) * rng.int(30, 60); x.cy += rng.pick([-1, 1]) * rng.int(30, 60); }   // merkez başka yerde
+        return x;
+      },
+    },
+    /* şekilli duvar kâğıdı: tuğla dizilişli şekiller; satırlar sırayla iki şekil ve iki renk */
+    duvar: {
+      make(rng, level) {
+        const sh = S.pickShapes(rng, WALL_SHAPES, 2), cs = S.pickColors(rng, 2);
+        return { sh: sh, cs: cs, d: 64, off: rng.int(0, 63), oy: rng.int(0, 63), zig: level >= 3, swapCol: level >= 3 && rng.chance(0.5) };
+      },
+      item(p, i, j) {
+        // j: satır, i: sütun. Zor'da renk sütuna göre de değişir; şekil satıra göre
+        const sh = p.sh[((j % 2) + 2) % 2], c = p.cs[p.swapCol ? (((i + j) % 2) + 2) % 2 : (((j % 2) + 2) % 2)];
+        return { shape: sh, color: c, rot: p.zig && (((i % 2) + 2) % 2) ? 180 : 0 };
+      },
+      centers(p, x0, y0, x1, y1) {
+        const out = [];
+        for (let j = Math.floor((y0 - p.oy) / p.d) - 1; j <= Math.ceil((y1 - p.oy) / p.d) + 1; j++)
+          for (let i = Math.floor((x0 - p.off) / p.d) - 2; i <= Math.ceil((x1 - p.off) / p.d) + 1; i++)
+            out.push({ i: i, j: j, x: p.off + i * p.d + (((j % 2) + 2) % 2) * p.d / 2, y: p.oy + j * p.d });
+        return out;
+      },
+      color(p, x, y) {
+        const k = 0.5;   // şekil 50 birim (100'lük kutunun yarısı)
+        for (const c of this.centers(p, x - p.d, y - p.d, x + p.d, y + p.d)) {
+          const f = this.item(p, c.i, c.j);
+          let u = (x - c.x) / k, v = (y - c.y) / k;
+          if (f.rot) { u = -u; v = -v; }
+          if (Math.abs(u) < 42 && Math.abs(v) < 42 && GEO[f.shape](u, v)) return f.color + f.shape[0];
+        }
+        return '';
+      },
+      draw(p) {
+        return this.centers(p, -40, -40, PW + 40, PW + 40).map((c) => S.figAt(this.item(p, c.i, c.j), c.x - 25, c.y - 25, 50)).join('');
+      },
+      hole(rng, p) { const hs = 96; return { x: rng.int(14, PW - hs - 14), y: rng.int(14, PW - hs - 14), s: hs }; },
+      vary(rng, p) {
+        const x = JSON.parse(JSON.stringify(p)), r = rng.int(0, 3);
+        if (r === 0) x.off += p.d / 2;                                    // satır kayması yanlış
+        else if (r === 1) x.sh = x.sh.slice().reverse();                  // şekiller yer değiştirmiş
+        else if (r === 2) x.cs = x.cs.slice().reverse();                  // renkler yer değiştirmiş
+        else if (p.zig) x.zig = false; else x.oy += p.d / 2;
+        return x;
+      },
+    },
+  };
+
+  /* pencere dönüşümü (şık): 0 düz, 'h' yatay ayna, 'v' dikey ayna, 90 çeyrek tur */
+  function sampleWin(kind, p, h, tf) {
+    const P = PIC[kind];
+    let s = '';
+    for (let a = 0; a < SAMP; a++) for (let b = 0; b < SAMP; b++) {
+      let u = (b + 0.5) / SAMP, v = (a + 0.5) / SAMP;
+      if (tf === 'h') u = 1 - u; else if (tf === 'v') v = 1 - v; else if (tf === 90) { const t = u; u = v; v = 1 - t; }
+      const c = P.color(p, h.x + u * h.s, h.y + v * h.s);
+      s += sigChar(c);
+    }
+    return s;
+  }
+  const SIG = new Map([['', '.']]);
+  const sigChar = (c) => { if (!SIG.has(c)) SIG.set(c, String.fromCharCode(65 + SIG.size)); return SIG.get(c); };
+  const sigDiff = (a, b) => { let d = 0; for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) d++; return d + Math.abs(a.length - b.length); };
+  function picWindow(kind, p, h, tf) {
+    const cx = h.x + h.s / 2, cy = h.y + h.s / 2;
+    const T = tf === 'h' ? 'translate(' + 2 * cx + ' 0) scale(-1 1)' : tf === 'v' ? 'translate(0 ' + 2 * cy + ') scale(1 -1)' : tf === 90 ? 'rotate(90 ' + cx + ' ' + cy + ')' : '';
+    const inner = S.board(6, 4, 88, 88, { rx: 12 }) + '<svg x="8" y="6" width="84" height="84" viewBox="' + h.x + ' ' + h.y + ' ' + h.s + ' ' + h.s + '" overflow="hidden">' +
+      '<g' + (T ? ' transform="' + T + '"' : '') + '>' + PIC[kind].draw(p) + '</g></svg>' +
+      '<rect x="8" y="6" width="84" height="84" rx="4" fill="none" stroke="' + S.STIL.boardLine + '" stroke-width="' + S.STIL.W.thin + '"/>';
+    return { html: S.svg(100, 100, inner, { cls: 'opt-svg' }), key: 'r' + sampleWin(kind, p, h, tf) };
+  }
+  const PIC_WHY = {
+    serit: 'Şeritler boşluğun bir yanından girip öbür yanından çıkıyor. Şeridin rengine, kalınlığına ve yerine bakınca boşluktaki parça bulunur.',
+    capraz: 'Renkli bantlar hep aynı sırayla ve aynı yana yatık devam ediyor. Boşluğun kenarındaki bantları içeri doğru sürdürünce doğru parça çıkar.',
+    halka: 'Halkalar ortadaki merkezin çevresinde dönüyor. Boşluktaki yaylar da merkeze doğru kıvrılmalı ve renkler aynı sırayla gelmeli.',
+    duvar: 'Şekiller tuğla gibi dizilmiş: her sıra bir öncekinden yarım adım kaymış ve sıralar şekil, renk bakımından sırayla değişiyor. Boşluğun çevresindeki sıraları sürdürünce doğru parça çıkar.',
+  };
+
+  function picQuestion(rng, level, kind) {
+    const P = PIC[kind];
+    let p, h;
+    for (let t = 0; ; t++) {
+      if (t > 60) throw new Error('resimli desen üretilemedi');
+      p = P.make(rng, level); h = P.hole(rng, p);
+      if (!h) continue;
+      const sg = sampleWin(kind, p, h, 0);
+      if (new Set(sg).size < 2) continue;          // boşlukta en az iki renk olsun
+      break;
+    }
+    const right = picWindow(kind, p, h, 0);
+    const cands = [];
+    const add = (o) => { if (cands.every((c) => sigDiff(c.key, o.key) >= 6) && sigDiff(o.key, right.key) >= 6) cands.push(o); };
+    // pencerenin aynası ve dönmüşü (halkalarda yayın yönü, şeritte yatık yön değişir)
+    const tfs = rng.shuffle(['h', 'v', 90]);
+    for (let i = 0; i < 40 && cands.length < 8; i++) {
+      if (i < 3 && (level >= 2 || i === 0)) add(picWindow(kind, p, h, tfs[i]));
+      else {
+        let x = P.vary(rng, p);
+        if (level >= 3 && rng.chance(0.3)) x = P.vary(rng, x);
+        add(picWindow(kind, x, h, 0));
+      }
+    }
+    const view = '<svg x="6" y="6" width="' + PW + '" height="' + PW + '" viewBox="0 0 ' + PW + ' ' + PW + '" overflow="hidden">' + P.draw(p) + '</svg>';
+    const q = { prompt: 'Resimdeki boş yere hangi parça gelmeli?', stem: S.svg(300, 306, S.board(2, 2, 296, 296, { rx: 16 }) + view + S.qtile(6 + h.x, 6 + h.y, h.s), { maxW: 320 }) };
+    q.meta = { kind: kind, pic: p, hole: h };
+    q.sim = kind + ':' + JSON.stringify(p).replace(/\d+/g, (v) => String(Math.round(v / 20)));
+    q.explain = PIC_WHY[kind];
+    return Q.finish(rng, q, right, cands);
+  }
+
   B.GEN.fillgap = function (rng, level) {
+    // sürekli resim (2026-12-06, üçüncü dalga): Kolay şerit, Orta çapraz bant ya da şekilli duvar kâğıdı, Zor hedef halkaları ya da desenli duvar kâğıdı
+    if (rng.chance(level === 1 ? 0.3 : 0.35)) return picQuestion(rng, level, rng.pick([null, ['serit'], ['capraz', 'duvar'], ['halka', 'duvar', 'capraz']][level]));
     const P = buildPattern(rng, level), h = P.hole, patch = sub(P.g, P.r0, P.c0, h);
     if (colorsUsed(patch) < 2) throw new Error('parça tek renk');
     const view = P.g.map((row) => row.slice());

@@ -12,6 +12,8 @@
   /* 14 şekil; karışan çiftler (daire-dilimli daire, ay-yarım daire, damla-kalp) aynı soruya girmez (S.pickShapes).
      Beşgen yok: altıgenle karışıyor. */
   const SHAPE_POOL = ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'hexagon', 'diamond', 'moon', 'drop', 'arrow', 'semi', 'pac', 'flag'];
+  /* Doğa resimleri (js/nesne.js). Yıldız ve ay yok: aynı adlı şekillerle karışır. */
+  const NATURE = ['gunes', 'bulut', 'simsek', 'yaprak', 'cicek', 'agac', 'cam', 'kar', 'mantar'];
   /* örnek (ex) ile şifreli satır (coded) için hangi yönün (ters ya da düz) bir eşleme olarak tutarlı olduğu */
   function cipherFits(ex, coded, rev) {
     const m = {};
@@ -27,9 +29,17 @@
     const m = [0, 3, 4, 5, 5][level], rev = level >= 4, within = level >= 3;   // within: şifre aynı şekiller arasında dönüşür
     const exLen = m + 1, tLen = m;
     // tüm şekiller: 0..m-1 giriş, (within ise aynıları) yoksa m..2m-1 çıkış
-    const nSym = within ? m : 2 * m, shapes = S.pickShapes(rng, SHAPE_POOL, nSym), colors = S.COLOR_IDS;
+    const nSym = within ? m : 2 * m, colors = S.COLOR_IDS;
     const cols = rng.shuffle(colors.slice());
-    const all = shapes.map((sh, i) => ({ shape: sh, color: cols[i % cols.length] }));
+    // hava-doğa sembolleri (MEB "Sembollerle Kodlama"): Kolay/Orta'da doğa resmi -> şekil, Zor'da doğa resimleri kendi arasında
+    const nature = rng.chance(level === 1 ? 0.3 : 0.35);
+    let all;
+    if (nature && within) all = S.Obj.pick(rng, NATURE, m).map((id) => ({ obj: id }));
+    else {
+      const shapes = S.pickShapes(rng, SHAPE_POOL, nature ? m : nSym);
+      all = shapes.map((sh, i) => ({ shape: sh, color: cols[i % cols.length] }));
+      if (nature) all = S.Obj.pick(rng, NATURE, m).map((id) => ({ obj: id })).concat(all);
+    }
     let f, ex, target;
     for (let t = 0; ; t++) {
       if (t > 500) throw new Error('şekil şifresi üretilemedi');
@@ -59,9 +69,10 @@
       S.label(W / 2, y2 + cs + 22, 'aynı şifre', 14) + place(tLen, row(target, y2 + cs + 32)) + arrow(y2 + cs + 32 + cs + 4) +
       place(tLen, target.map((_, i) => S.qtile(8 + i * (cs + g), y2 + 2 * cs + 32 + 28, cs)).join(''));
     const q = { stem: S.svg(W, y2 + 2 * cs + 32 + 28 + cs + 8, inner, { maxW: Math.min(W * 1.2, 360) }) };
-    q.prompt = 'Şifrede üstteki şekiller alttaki şekillere dönüşüyor.' + (rev ? ' Dikkat: şifreli satırda sıra da değişmiş olabilir.' : '') + ' Aynı şifreyle alttaki şekiller nasıl yazılır?';
-    q.speech = 'Şifreyi bul. Üstteki şekiller alttaki şekillere dönüşüyor. Aynı şifreyle, alttaki şekiller nasıl yazılır?';
-    q.meta = { rev: rev, f: f, ex: ex, exCode: exCode, target: target, answer: answer, all: all };
+    const fromW = nature ? 'resimler' : 'şekiller', toW = nature && within ? 'resimlere' : 'şekillere';
+    q.prompt = 'Şifrede üstteki ' + fromW + ' alttaki ' + toW + ' dönüşüyor.' + (rev ? ' Dikkat: şifreli satırda sıra da değişmiş olabilir.' : '') + ' Aynı şifreyle alttaki ' + fromW + ' nasıl yazılır?';
+    q.speech = 'Şifreyi bul. Üstteki ' + fromW + ' alttaki ' + toW + ' dönüşüyor. Aynı şifreyle, alttaki ' + fromW + ' nasıl yazılır?';
+    q.meta = { rev: rev, f: f, ex: ex, exCode: exCode, target: target, answer: answer, all: all, nature: nature };
     const pairs = [], seen = new Set();
     ex.forEach((k) => { if (!seen.has(k)) { seen.add(k); pairs.push(S.name(ink(k)) + ' yerine ' + S.name(ink(f[k]))); } });
     q.explain = 'Örnekte ' + pairs.join(', ') + ' yazılmış.' + (rev ? ' Şifreli satır ayrıca tersten yazılmış: sonuncu şekil başa gelmiş.' : '') +
