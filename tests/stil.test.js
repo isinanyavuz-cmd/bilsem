@@ -68,3 +68,24 @@ test('şık çizimleri doğru cevabı işaretlemez: aynı türde şıkların çi
     }
   }
 });
+
+test('yarısı boyalı ve benekli dolgu: çizilir, yarısı boyalının dönüşü anahtarı değiştirir', () => {
+  const S = B.Shapes;
+  const h = S.figSvg({ shape: 'circle', color: 'blue', fill: 'half' }), d = S.figSvg({ shape: 'square', color: 'red', fill: 'dots' });
+  assert.ok(h.includes('url(#bz-half)') && d.includes('url(#bz-dt-red)'));
+  assert.notStrictEqual(S.key({ shape: 'circle', color: 'blue', fill: 'half' }), S.key({ shape: 'circle', color: 'blue', fill: 'half', rot: 90 }));
+  assert.strictEqual(S.key({ shape: 'circle', color: 'blue', fill: 'dots' }), S.key({ shape: 'circle', color: 'blue', fill: 'dots', rot: 90 }));
+  assert.ok(S.defs().includes('bz-dt-blue') && S.defs().includes('id="bz-half"'));
+  assert.strictEqual(S.name({ shape: 'star', color: 'green', fill: 'dots' }), 'benekli yeşil yıldız');
+});
+
+test('kil nesne seti: her nesne çizilir, gölgede ayrıntı yok, renk kodu nesne dosyasında yazılmaz', () => {
+  const O = B.Shapes.Obj;
+  assert.ok(O.IDS.length >= 45);
+  for (const id of O.IDS) {
+    const c = O.draw(id), s = O.draw(id, { sil: true });
+    assert.ok(c.includes('bz-lip') && (c.includes('bz-gloss') || id === 'kar'), id);   // kar tanesi yalnız kil ipten
+    assert.ok(!s.includes('bz-gloss') && !/fill="#(?!2b2048)/.test(s), id + ' gölgesi tek renk');
+  }
+  assert.deepStrictEqual(read('nesne.js').match(HEX) || [], []);
+});

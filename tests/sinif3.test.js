@@ -124,6 +124,14 @@ test('küp görünümü: cevap kulelerin gerçek silüetidir', () => {
       if (x) assert.ok(h[x - 1][y] >= h[x][y]);
       if (y) assert.ok(h[x][y - 1] >= h[x][y]);
     }
+    if (m.kind === 'top') {
+      // üstten görünüş: her karede tepe küpünün rengi, boş kulede -1
+      const want = h.map((r, x) => r.map((v, y) => (v ? m.colors[x][y][v - 1] : -1)));
+      assert.deepStrictEqual(m.top, want);
+      assert.strictEqual(correctKey(q), 't' + want.map((r) => r.join('')).join('/'));
+      assert.strictEqual(new Set(q.options.map((o) => o.key)).size, q.options.length);
+      return;
+    }
     let want = [];
     if (m.side === 'L') { for (let x = 0; x < W; x++) { let t = 0; for (let y = 0; y < D; y++) t = Math.max(t, h[x][y]); want.push(t); } }
     else { for (let y = D - 1; y >= 0; y--) { let t = 0; for (let x = 0; x < W; x++) t = Math.max(t, h[x][y]); want.push(t); } }

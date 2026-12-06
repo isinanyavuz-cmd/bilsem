@@ -59,6 +59,14 @@ test('küp sayma: her sütunun tepesi görünür; cevap toplam ya da 27 eksi top
       if (y) assert.ok(h[x][y - 1] >= h[x][y], 'arkadaki sütun daha alçak olamaz');
     }
     assert.strictEqual((q.stem.match(/<image href="assets\/kil\/kup-/g) || []).length, sum, 'çizilen küp sayısı');
+    if (q.meta.kind === 'color') {
+      // renk sayma: her sütun tek renk, cevap hedef renkteki sütunların yüksekliklerinin toplamı
+      let n = 0;
+      h.forEach((r, x) => r.forEach((v, y) => { if (q.meta.colors[x][y] === q.meta.target) n += v; }));
+      assert.strictEqual(value(q), n);
+      assert.ok(q.prompt.includes(B.Shapes.CUBE_TONES[q.meta.target].name));
+      return;
+    }
     assert.strictEqual(value(q), q.prompt.indexOf('tamamlamak') > 0 ? 27 - sum : sum);
   });
 });

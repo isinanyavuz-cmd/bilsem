@@ -223,6 +223,11 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
   `S.Obj.pick` (aynı `clash` grubundan bir tane: kırmızı meyveler, ayı-panda, ağaç-çam). `{ sil: true }` gölge çizimi, `fillHoles`
   deliği kapanmış gölge. `S.Obj.PARAM`: parametrik siluetler (kaktüs kolu, taç sivrisi, dişli, düğme deliği, basamaklı evler).
   Meyveli işlem, ok yolu, görsel hafıza ve gölge bunu kullanır; artık emoji yok. Yeni nesne: parça listesi, 100x100 kutu.
+- Dolgular: `solid`, `empty`, `stripe`, `half` (yarısı boyalı; dönüşü boyalı yarıyı da döndürür, `S.key` bunu ayırır), `dots` (benekli).
+  Farkı Bul Zor'da half/dots da çıkar (ayda yarı boya yok). `S.cubes(h, s, tn, box, fn)`: fn(x, y, z) küpün `CUBE_TONES` sırası (renk
+  soruda anlamlıysa). Küp sayma: merdiven (Kolay/Orta), renkli kule sayma (Orta/Zor); küp görünümü: renkli üstten bakış (Kolay/Orta).
+- Yapılmadı (sonraki dalga): sürekli resimli desen (fillgap), parçalarda yarım kare/daire dilimi/tangram, küp sayma "önce-sonra",
+  üstten plan + sayılar, şekil şifresinde hava-doğa sembolleri (nesneler `S.Obj` içinde hazır).
 - Şekil seçimi (2026-12-06, yeni şekiller ilk dalga): havuzdan şekil `S.pickShapes(rng, havuz, n)` ile seçilir; karışan çiftler
   (`S.CLASH`: beşgen-altıgen, daire-dilimli daire, ay-yarım daire, damla-kalp) aynı soruya girmez.
 - Renk körlüğü: renk tek ayırt ediciyse renkler `S.pickColors` ile seçilir (`S.CB_CLASH`: kırmızı-yeşil, mavi-mor, kırmızı-turuncu
