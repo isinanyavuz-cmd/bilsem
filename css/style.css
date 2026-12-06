@@ -271,7 +271,8 @@ svg { display: block; }
 .cat-stars i { font: 700 13px/1 var(--font-body); color: var(--ink-soft); }
 /* aşamalı bölümler */
 .cat { position: relative; }
-.bolum-no { position: absolute; top: 8px; left: 10px; font: 800 11px/1 var(--font-body); letter-spacing: .02em; color: var(--ink-soft); }
+/* etiket akışta: ikon kutusunun üstünde kendi satırı olur, arkasında kalmaz */
+.bolum-no { align-self: flex-start; margin: -4px 0 2px 2px; font: 800 11px/1 var(--font-body); letter-spacing: .02em; color: var(--ink-soft); }
 .cat-ico, .sheet-head .cat-ico { position: relative; }
 .cat.kilitli { background: color-mix(in srgb, var(--surface) 80%, var(--paper)); box-shadow: inset 0 -6px 0 var(--line), var(--shadow); }
 .cat.kilitli .cat-ico > :not(.kilit-ico), .kilitli-ico > :not(.kilit-ico) { filter: grayscale(1); opacity: .35; }
