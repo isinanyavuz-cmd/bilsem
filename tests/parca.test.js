@@ -114,6 +114,10 @@ test('parça birleştirme (yarım kare): doğru şık parçalarla döşenir, çe
       assert.strictEqual(ts.length, area, where + ' şık ' + i);
       assert.strictEqual(qcanTile(ts, q.meta.pieces), i === q.answer, where + ' şık ' + i);
     });
+    // çözüm resmindeki yerleşim: parçalar üst üste binmez ve bütünü tam kaplar
+    const pl = q.meta.placed.flat().map((t) => t.join(','));
+    assert.strictEqual(new Set(pl).size, pl.length, where + ' çözümde parçalar üst üste');
+    assert.deepStrictEqual(pl.slice().sort(), q.meta.whole.map((t) => t.join(',')).sort(), where);
     // bütünde en az bir eğik kenar var
     assert.ok(q.options[q.answer].halves >= 1, where);
   }
