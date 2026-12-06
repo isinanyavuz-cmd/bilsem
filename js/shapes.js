@@ -382,7 +382,7 @@
       return x;
     },
     /* Tahta üstünde kil kareler. pal: renk adları ya da tonlar. m dikdörtgen de olabilir (size genişliktir).
-       o.glass: şeffaf kâğıt; o.zone(r, c): doldurulacak bölge (sarı); o.hole: { r, c, h } soru işaretli boşluk. */
+       o.glass: şeffaf kâğıt; o.halves: değerler çeyrek maskesi (15 tam kare, 3/6/12/9 köşegenden yarım kare); o.zone(r, c): doldurulacak bölge (sarı); o.hole: { r, c, h } soru işaretli boşluk. */
     draw(m, pal, x, y, size, o) {
       o = o || {};
       const rows = m.length, cols = m[0].length, g = Grid.geom(cols, size), pad = g.pad, c = g.c, H = rows * c + 2 * pad;
@@ -392,7 +392,13 @@
         for (let k = 0; k < cols; k++) {
           const cx = pad + k * c + gap / 2, cy = pad + r * c + gap / 2, w = c - gap;
           if (o.hole && r >= o.hole.r && r < o.hole.r + o.hole.h && k >= o.hole.c && k < o.hole.c + o.hole.h) continue;
-          if (m[r][k]) s += block(cx, cy, w, w, pal[m[r][k] - 1], { rx: rx, flat: true });
+          if (o.halves && m[r][k] && m[r][k] !== 15) {
+            // yarım kare (şeffaf kâğıt): değer çeyrek maskesi; 3 üst+sağ, 6 sağ+alt, 12 alt+sol, 9 sol+üst üçgeni
+            const TL = [cx, cy], TR = [cx + w, cy], BR = [cx + w, cy + w], BL = [cx, cy + w];
+            s += rect(cx, cy, w, w, rx, 'class="bz-cell" fill="' + (o.glass ? STIL.white : STIL.tile) + '"' + (o.glass ? ' fill-opacity=".7"' : '')) +
+              polyBlock({ 3: [TL, TR, BR], 6: [TR, BR, BL], 12: [BR, BL, TL], 9: [BL, TL, TR] }[m[r][k]], pal[0], { lip: Math.max(1.2, w * 0.07) });
+          } else if (o.halves && m[r][k]) s += block(cx, cy, w, w, pal[0], { rx: rx, flat: true });
+          else if (m[r][k]) s += block(cx, cy, w, w, pal[m[r][k] - 1], { rx: rx, flat: true });
           else if (o.zone && o.zone(r, k)) s += rect(cx, cy, w, w, rx, 'class="bz-q" fill="' + STIL.hi + '" stroke="' + STIL.hiLine + '" stroke-width="' + r1(Math.max(1, c * 0.035)) + '" stroke-dasharray="' + r1(c * 0.12) + ' ' + r1(c * 0.1) + '"');
           else s += rect(cx, cy, w, w, rx, 'class="bz-cell" fill="' + (o.glass ? STIL.white : STIL.tile) + '"' + (o.glass ? ' fill-opacity=".7"' : ''));
         }

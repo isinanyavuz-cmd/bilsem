@@ -379,7 +379,87 @@
   const countOf = (m) => m.reduce((a, row) => a + row.reduce((x, y) => x + y, 0), 0);
   const ORD3 = ['birinci', 'ikinci', 'üçüncü'];
 
+  /* Yarım kareli şeffaf kâğıt (dördüncü dalga, 2026-12-06): hücrede köşegenden kesik siyah yarım kare (çeyrek maskesi
+     3 üst+sağ, 6 sağ+alt, 12 alt+sol, 9 sol+üst; 15 tam kare). Karşılıklı iki yarım üst üste gelince tam kare olur,
+     aynı yarım iki kez gelince yarım kalır. Saymak yetmez: yarımların yönüne bakmak gerekir. Hücrede birbirini
+     tamamlamayan iki yarım hiç gelmez (üç çeyrekli şekil çıkmasın). */
+  const HALF4 = [3, 6, 12, 9], OPP = { 3: 12, 12: 3, 6: 9, 9: 6 }, HMIR = { 3: 9, 9: 3, 6: 12, 12: 6, 15: 15, 0: 0 };
+  const hkey = (m) => 'q' + m.map((row) => row.map((v) => v.toString(16)).join('')).join('/');
+  const halfOpt = (m) => ({ html: S.svg(100, 100, G.draw(m, ['black'], 8, 6, 84, { glass: true, halves: true }), { cls: 'opt-svg' }), key: hkey(m), tri: m.reduce((a, row) => a + row.filter((v) => v && v !== 15).length, 0) });
+  function halfOverlay(rng, level) {
+    const n = 3, ns = level >= 3 ? 3 : 2;
+    let sheets, result, joins;
+    for (let t = 0; ; t++) {
+      if (t > 500) throw new Error('yarım kareli kâğıtlar üretilemedi');
+      sheets = Array.from({ length: ns }, () => Array.from({ length: n }, () => Array(n).fill(0)));
+      result = Array.from({ length: n }, () => Array(n).fill(0));
+      joins = [];
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        const x = rng.next(), who = rng.shuffle(Array.from({ length: ns }, (_, i) => i));
+        if (x < 0.32) continue;
+        if (x < 0.66) {                                   // yarım: bir kâğıtta, bazen iki kâğıtta aynı yarım
+          const h = rng.pick(HALF4);
+          sheets[who[0]][r][c] = h;
+          if (rng.chance(0.2)) sheets[who[1]][r][c] = h;
+          result[r][c] = h;
+        } else {                                          // tam: çoğunlukla karşılıklı iki yarımdan
+          const y = rng.next(), h = rng.pick(HALF4);
+          if (y < 0.65) { sheets[who[0]][r][c] = h; sheets[who[1]][r][c] = OPP[h]; joins.push([r, c, h]); }
+          else if (y < 0.85) sheets[who[0]][r][c] = 15;
+          else { sheets[who[0]][r][c] = 15; sheets[who[1]][r][c] = h; }
+          result[r][c] = 15;
+        }
+      }
+      const nz = (m) => m.reduce((a, row) => a + row.filter(Boolean).length, 0);
+      if (joins.length < 2 || joins.length > 4 || sheets.some((m) => nz(m) < 2 || !m.some((row) => row.some((v) => v && v !== 15)))) continue;
+      if (n * n - nz(result) < 2 || !result.some((row) => row.some((v) => v && v !== 15))) continue;
+      break;
+    }
+    const sz = ns === 3 ? 92 : 112, gap = 34, W = ns * sz + (ns - 1) * gap + 16, H = sz + 40;
+    let inner = '';
+    sheets.forEach((m, i) => {
+      const x = 8 + i * (sz + gap);
+      inner += S.label(x + sz / 2, 14, 'Kâğıt ' + (i + 1), 15) + G.draw(m, ['black'], x, 28, sz, { glass: true, halves: true });
+      if (i) inner += S.label(x - gap / 2, 28 + sz / 2, '+', 28);
+    });
+    const q = { stem: S.svg(W, H, inner, { maxW: Math.min(W * 1.15, 400) }) };
+    q.prompt = 'Şeffaf kâğıtlar üst üste konuyor. Siyah kareler ve üçgenler nasıl görünür?';
+    q.meta = { mode: 'yarim', sheets: sheets, result: result, n: n };
+    q.sim = 'y' + ns + ':' + hkey(result);
+    q.explain = 'Üst üste koyunca her karede kâğıtlardaki siyahlar birleşir. İki üçgen karşılıklı gelince (biri sol alt, öbürü sağ üst gibi) karenin tamamı siyah olur; ' +
+      'aynı yönde iki üçgen gelirse üçgen olarak kalır. Bu soruda ' + joins.length + ' karede iki üçgen birleşip tam kare oluyor.';
+    const cp = (m) => m.map((row) => row.slice());
+    // yanlış anlamalar: birleşen üçgenlerden biri unutulmuş; ikinci kâğıt ters çevrilip konmuş; üçgen yerine tam kare
+    const forgot = cp(result); joins.forEach((j) => { forgot[j[0]][j[1]] = j[2]; });
+    const forgot1 = cp(result), j0 = rng.pick(joins); forgot1[j0[0]][j0[1]] = OPP[j0[2]];
+    const flipSheet = (m) => m.map((row) => row.slice().reverse().map((v) => HMIR[v]));
+    const orAll = (ms) => {
+      const x = Array.from({ length: n }, () => Array(n).fill(0));
+      ms.forEach((m) => m.forEach((row, r) => row.forEach((v, c) => { x[r][c] |= v; })));
+      return x;
+    };
+    const flipped = orAll(sheets.map((m, i) => (i === ns - 1 ? flipSheet(m) : m)));
+    const clean = (m) => m.every((row) => row.every((v) => !v || v === 15 || HALF4.indexOf(v) >= 0));
+    const allFull = result.map((row) => row.map((v) => (v ? 15 : 0)));
+    const mod = (m) => {
+      const x = cp(m), r = rng.int(0, n - 1), c = rng.int(0, n - 1), v = x[r][c];
+      if (!v) x[r][c] = rng.pick(HALF4);
+      else if (v === 15) x[r][c] = rng.pick(HALF4);
+      else x[r][c] = rng.chance(0.6) ? rng.pick(HALF4.filter((h) => h !== v)) : rng.chance(0.5) ? 15 : 0;
+      return x;
+    };
+    const pool = [forgot, forgot1, flipped, allFull].filter(clean);
+    const spread = Q.spread(rng, result, mod, hkey, { pool: pool });
+    const more = [];
+    for (let i = 0; i < 12; i++) more.push(mod(result));
+    // "en az üçgenli şık" doğruyu ele vermesin: üçgeni doğrudan az ya da eşit olan çeldirici de seçilsin
+    const right = halfOpt(result), ds = spread.concat(rng.shuffle(pool), more).map(halfOpt), few = (d) => d.tri <= right.tri;
+    return Q.finish(rng, q, right, ds, 4, { need: { ok: few, count: Math.min(ds.slice(0, 8).filter(few).length, rng.int(1, 2)) } });
+  }
+
   B.GEN.overlay = function (rng, level) {
+    // dördüncü dalga: Orta ve Zor'da %35 yarım kareli kâğıtlar
+    if ((level === 2 || level === 3) && rng.chance(0.35)) return halfOverlay(rng, level);
     // Zorluk çevirmeden değil kalabalıktan gelir (Sinan 2026-12-05): Kolay 3x3 iki kâğıt, Orta 4x4 iki kâğıt, Zor 4x4 üç kâğıt.
     const n = level === 1 ? 3 : 4, ns = level === 3 ? 3 : level === 4 ? rng.int(2, 3) : 2, p = n === 3 ? 0.3 : ns === 3 ? 0.2 : 0.24;
     let sheets, rots, result, plain;

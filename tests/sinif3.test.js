@@ -87,6 +87,7 @@ test('şeffaf kâğıt: cevap, çevrilmiş kâğıtların birleşimidir', () => 
   const rotCw = (m) => m[0].map((_, c) => m.map((row, r) => m[m.length - 1 - r][c]));   // saat yönü: üreticiden bağımsız yazım
   forEach('overlay', (q) => {
     const m = q.meta, n = m.n;
+    if (m.mode === 'yarim') return;   // yarım kareli kâğıtlar: ayrı testte
     const res = Array.from({ length: n }, () => Array(n).fill(0));
     m.sheets.forEach((s, i) => {
       let x = s;
@@ -100,6 +101,25 @@ test('şeffaf kâğıt: cevap, çevrilmiş kâğıtların birleşimidir', () => 
       assert.notStrictEqual(G.key(res), G.key(plain), 'çevirmek sonucu değiştirmeli');
     }
   });
+});
+
+test('şeffaf kâğıt (yarım kare): cevap çeyreklerin birleşimi; hücrede üç çeyrekli şekil yok', () => {
+  let n = 0;
+  forEach('overlay', (q, lv) => {
+    const m = q.meta;
+    if (m.mode !== 'yarim') return;
+    n++;
+    assert.ok(lv === 2 || lv === 3);
+    const res = m.result.map((row, r) => row.map((_, c) => m.sheets.reduce((a, s) => a | s[r][c], 0)));
+    res.flat().forEach((v) => assert.ok([0, 3, 6, 9, 12, 15].includes(v), 'hücre ' + v));
+    assert.strictEqual(correctKey(q), 'q' + res.map((row) => row.map((v) => v.toString(16)).join('')).join('/'));
+    // en az iki karede karşılıklı iki yarım tam kare oluyor
+    let joins = 0;
+    res.forEach((row, r) => row.forEach((v, c) => { if (v === 15 && m.sheets.every((s) => s[r][c] !== 15)) joins++; }));
+    assert.ok(joins >= 2, 'birleşen yarım yok');
+    q.options.forEach((o) => o.key.slice(1).replace(/\//g, '').split('').forEach((ch) => assert.ok('0369cf'.includes(ch), o.key)));
+  }, [2, 3]);
+  assert.ok(n > 60, 'yarım kareli soru az: ' + n);
 });
 
 test('küpün karşı yüzü: görünümler gerçek bir küpten, cevap tek', () => {

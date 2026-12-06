@@ -376,9 +376,152 @@
     return Q.finish(rng, q, opt(goal), ds);
   }
 
+  /* ---------- Tangram parçaları (dördüncü dalga, 2026-12-06) ----------
+     Parçalar yarım kare ızgarasında: küçük üçgen (yarım kare), kare, orta üçgen (iki yarım kare), paralelkenar ve büyük
+     üçgen. Oranlar gerçek tangramdaki gibi (küçük üçgen 1, kare/orta üçgen/paralelkenar 2, büyük üçgen 4 birim).
+     Parçalar rastgele ama derli toplu bir siluette birleştirilir; şıklar iç çizgisiz siluettir (tangram kartı gibi).
+     Orta'da büyük ve orta üçgen birlikte gelmez (boyları karışır). Çeldiriciler aynı büyüklükte ve bu parçalarla
+     döşenemediği çözücüyle (qtiles) denetlenmiş siluetler. */
+  const TAN = {
+    kucuk: { name: 'küçük üçgen', q: [[0, 0, 12]] },
+    kare: { name: 'kare', q: [[0, 0, 15]] },
+    orta: { name: 'orta üçgen', q: [[0, 0, 6], [0, 1, 12]] },
+    para: { name: 'paralelkenar', q: [[0, 0, 6], [0, 1, 9]] },
+    buyuk: { name: 'büyük üçgen', q: [[0, 0, 12], [1, 0, 15], [1, 1, 12]] },
+  };
+  const tanQ = (id) => qnorm([].concat.apply([], TAN[id].q.map((t) => halfOf(t[0], t[1], t[2]))));
+  /* Çeyrek kümesinin dış çizgisi (iç kenarlar silinir). Delik ya da tek noktada değen köşe varsa null. Birim: c */
+  function outline(ts, x, y, c) {
+    const P = (r, cc, k) => [[2 * cc, 2 * r], [2 * cc + 2, 2 * r], [2 * cc + 2, 2 * r + 2], [2 * cc, 2 * r + 2]][k];
+    const cnt = new Map(), dir = [];
+    ts.forEach((t) => {
+      const A = P(t[0], t[1], t[2]), Bp = P(t[0], t[1], (t[2] + 1) % 4), C = [2 * t[1] + 1, 2 * t[0] + 1];
+      [[A, Bp], [Bp, C], [C, A]].forEach((e) => {
+        const k1 = e[0] + '>' + e[1], k2 = e[1] + '>' + e[0];
+        cnt.set(k2, (cnt.get(k2) || 0) - 1); cnt.set(k1, (cnt.get(k1) || 0) + 1);
+        dir.push(e);
+      });
+    });
+    const next = new Map();
+    for (const e of dir) {
+      const k = e[0] + '>' + e[1];
+      if (cnt.get(k) !== 1) continue;
+      const a = String(e[0]);
+      if (next.has(a)) return null;                      // aynı köşeden iki kenar: tek noktada değme
+      next.set(a, e[1]);
+    }
+    if (!next.size) return null;
+    const start = next.keys().next().value, pts = [];
+    let cur = start;
+    for (let i = 0; i <= next.size; i++) {
+      pts.push(cur.split(',').map(Number));
+      cur = String(next.get(cur));
+      if (cur === start) break;
+    }
+    if (pts.length !== next.size) return null;          // birden çok halka: delik
+    // aynı doğrultudaki ara köşeleri at
+    const out = pts.filter((p, i) => {
+      const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length];
+      return (p[0] - a[0]) * (b[1] - p[1]) !== (p[1] - a[1]) * (b[0] - p[0]);
+    });
+    return 'M' + out.map((p) => r1(x + p[0] * c / 2) + ' ' + r1(y + p[1] * c / 2)).join('L') + 'Z';
+  }
+  /* parçaları sırayla, öncekilere bir kenarla değecek biçimde yerleştir */
+  function tanArrange(rng, ids, maxD) {
+    for (let t = 0; t < 300; t++) {
+      const used = new Set(), placed = [];
+      let ok = true;
+      for (const id of ids) {
+        const vs = qvariants(tanQ(id));
+        let done = false;
+        for (let k = 0; k < 60 && !done; k++) {
+          const v = rng.pick(vs), dr = placed.length ? rng.int(-2, 3) : 2, dc = placed.length ? rng.int(-2, 3) : 2;
+          const put = v.map((q) => [q[0] + dr + 2, q[1] + dc + 2, q[2]]);
+          if (put.some((q) => used.has(qk(q)))) continue;
+          if (placed.length && !qconnected([].concat.apply(put, placed))) continue;
+          put.forEach((q) => used.add(qk(q)));
+          placed.push(put);
+          done = true;
+        }
+        if (!done) { ok = false; break; }
+      }
+      if (!ok) continue;
+      const all = [].concat.apply([], placed), D = qdims(qnorm(all));
+      if (Math.max(D[0], D[1]) > maxD || all.length / 4 < D[0] * D[1] * 0.5 || !outline(qnorm(all), 0, 0, 1)) continue;
+      const r0 = Math.min.apply(null, all.map((q) => q[0])), c0 = Math.min.apply(null, all.map((q) => q[1]));
+      return { whole: qnorm(all), placed: placed.map((p) => p.map((q) => [q[0] - r0, q[1] - c0, q[2]])) };
+    }
+    return null;
+  }
+  const TAN_SETS = {
+    2: [['kucuk', 'kucuk', 'kare'], ['kucuk', 'kucuk', 'orta'], ['kare', 'kucuk', 'kucuk'], ['para', 'kucuk', 'kucuk'], ['orta', 'kare'], ['buyuk', 'kucuk', 'kucuk'], ['orta', 'para'], ['buyuk', 'kare'], ['kare', 'para', 'kucuk']],
+    3: [['buyuk', 'orta', 'kucuk', 'kucuk'], ['buyuk', 'kare', 'kucuk', 'kucuk'], ['buyuk', 'para', 'kucuk', 'kucuk'], ['orta', 'kare', 'para'], ['buyuk', 'orta', 'kare'], ['orta', 'kare', 'kucuk', 'kucuk'], ['para', 'kare', 'kucuk', 'kucuk'], ['buyuk', 'orta', 'para']],
+  };
+  function tanParts(rng, level) {
+    const M = 5, maxD = level === 2 ? 3 : 4;
+    let ids, Z, cands;
+    for (let t = 0; ; t++) {
+      if (t > 60) throw new Error('tangram bulmacası üretilemedi');
+      ids = rng.pick(TAN_SETS[level]);
+      Z = tanArrange(rng, ids, maxD);
+      if (!Z) continue;
+      const pv = ids.map((id) => qvariants(tanQ(id))), seen = new Set(qvariants(Z.whole).map(qsig));
+      cands = [];
+      const tryAdd = (x) => {
+        if (!x || !outline(x, 0, 0, 1)) return;
+        const D = qdims(x);
+        if (Math.max(D[0], D[1]) > M) return;
+        const vs = qvariants(x).map(qsig);
+        if (vs.some((sg) => seen.has(sg))) return;
+        vs.forEach((sg) => seen.add(sg));
+        if (qtiles(x, pv)) return;
+        cands.push(x);
+      };
+      // başka parça takımıyla kurulmuş aynı büyüklükte siluetler (tangram kartı gibi) ve doğrunun biraz bozulmuşu
+      const area = Z.whole.length, others = TAN_SETS[2].concat(TAN_SETS[3]).filter((o) => o.reduce((a, id) => a + tanQ(id).length, 0) === area && o.slice().sort().join() !== ids.slice().sort().join());
+      for (let i = 0; i < 12 && others.length && cands.length < 4; i++) { const o = tanArrange(rng, rng.pick(others), maxD); if (o) tryAdd(o.whole); }
+      for (let i = 0; i < 120 && cands.length < 8; i++) tryAdd(qnudge(rng, rng.chance(0.7) || !cands.length ? Z.whole : rng.pick(cands), M));
+      if (cands.length >= 4) break;
+    }
+    const turn = level >= 3;
+    const halves = (ts) => Array.from(qcells(ts).values()).filter((v) => v !== 15).length;
+    const opt = (ts, k) => {
+      let x = qnorm(ts);
+      for (let i = 0; i < k; i++) x = qrot(x);
+      const D = qdims(x), c = 84 / Math.max(4, D[0], D[1]), ox = 50 - (D[1] * c) / 2, oy = 48 - (D[0] * c) / 2;
+      return { html: S.svg(100, 100, S.pathBlock(outline(x, ox, oy, c), WHOLE, { lip: 3 }), { cls: 'opt-svg' }), key: 't' + qsig(x).replace(/;/g, '|'), halves: halves(x) };
+    };
+    const cs = 30, shown = Z.placed.map((p) => { let x = qnorm(p); if (turn) for (let i = rng.int(0, 3); i > 0; i--) x = qrot(x); return x; });
+    if (turn && shown.every((x, i) => qsig(x) === qsig(Z.placed[i]))) shown[0] = qrot(shown[0]);
+    const colors = S.pickColors(rng, ids.length, ['red', 'yellow', 'green', 'orange', 'blue']);
+    let x = 8, inner = '';
+    const H = Math.max.apply(null, shown.map((p) => qdims(p)[0])) * cs, y0 = 10;
+    shown.forEach((p, i) => {
+      const D = qdims(p);
+      if (i) { inner += S.label(x + 10, y0 + H / 2, '+', 26); x += 22; }
+      inner += S.pathBlock(outline(p, x, y0 + (H - D[0] * cs) / 2, cs), colors[i], { lip: 3 });
+      x += D[1] * cs + 4;
+    });
+    inner += S.label(x + 12, y0 + H / 2, '=', 26) + S.qtile(x + 26, y0 + H / 2 - 24, 48);
+    const W = x + 26 + 48 + 8;
+    const q = { stem: S.svg(W, H + 24, inner, { maxW: Math.min(W * 1.5, 480) }) };
+    q.prompt = 'Bu tangram parçaları' + (turn ? ' (döndürülebilir)' : '') + ' boşluk kalmadan birleşince hangi şekil olur?';
+    const c2 = 16, Dw = qdims(Z.whole);
+    const sol = S.svg(Dw[1] * c2 + 8, Dw[0] * c2 + 8, Z.placed.map((p, i) => S.pathBlock(outline(p, 4, 4, c2), colors[i], { lip: 2 })).join(''), { cls: 'ex-svg' });
+    const names = ids.map((id) => TAN[id].name);
+    q.explain = 'Parçalar şöyle yerleşir: ' + sol + 'Parçalar: ' + names.join(', ').replace(/, ([^,]*)$/, ' ve $1') + '. İki küçük üçgen bir kare kadar, bir büyük üçgen iki kare kadar yer kaplar. ' +
+      'Öbür şekiller de aynı büyüklükte ama bu parçalar' + (turn ? ', döndürülse bile,' : '') + ' onları boşluksuz dolduramaz.';
+    q.meta = { mode: 'tangram', ids: ids, whole: Z.whole, placed: Z.placed, turn: turn };
+    q.sim = 't' + qvariants(Z.whole).map(qsig).sort()[0];
+    const right = opt(Z.whole, turn ? rng.int(0, 3) : 0), few = (d) => d.halves <= right.halves;
+    const ds = rng.shuffle(cands).map((cl) => opt(cl, turn ? rng.int(0, 3) : 0));
+    return Q.finish(rng, q, right, ds, 4, { need: { ok: few, count: Math.min(ds.filter(few).length, rng.int(1, 2)) } });
+  }
+
   B.GEN.parts = function (rng, level) {
     if (level === 1 && rng.chance(0.3)) return arcParts(rng);
-    // üçüncü dalga: Orta ve Zor'da yarım kareli parçalar (%35)
+    // dördüncü dalga: Orta ve Zor'da %30 tangram; üçüncü dalga: kalanın bir kısmında yarım kareli parçalar
+    if ((level === 2 || level === 3) && rng.chance(0.3)) return tanParts(rng, level);
     if (level >= 2 && level <= 3 && rng.chance(0.35)) return halfParts(rng, level);
     // Sinan 2026-12-05: her kademede iki parça; Orta'da kare sayısı artar, Zor'da parçalar döndürülmüş verilir
     let P = [null, { N: 3, area: [5, 6], k: 2, turn: false }, { N: 4, area: [7, 8], k: 2, turn: false },

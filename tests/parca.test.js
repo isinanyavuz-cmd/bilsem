@@ -124,6 +124,30 @@ test('parça birleştirme (yarım kare): doğru şık parçalarla döşenir, çe
   assert.ok(n > 80, 'yarım kareli soru çıkmıyor');
 });
 
+test('parça birleştirme (tangram): doğru şık parçalarla döşenir, çeldiriciler döşenmez, parça boyları tangram oranında', () => {
+  let n = 0;
+  const AREA = { kucuk: 2, kare: 4, orta: 4, para: 4, buyuk: 8 };   // çeyrek sayısı
+  for (const lv of [2, 3]) for (let seed = 1; seed <= 200; seed++) {
+    const q = B.generate('parts', lv, new B.RNG(seed)), where = 's' + lv + ' #' + seed;
+    if (q.meta.mode !== 'tangram') continue;
+    n++;
+    const m = q.meta;
+    m.placed.forEach((p, i) => assert.strictEqual(p.length, AREA[m.ids[i]], where + ' parça ' + m.ids[i]));
+    if (lv === 2) assert.ok(!(m.ids.includes('buyuk') && m.ids.includes('orta')), where + ' Orta: büyük ve orta üçgen birlikte');
+    const area = m.placed.reduce((a, p) => a + p.length, 0);
+    q.options.forEach((o, i) => {
+      const ts = o.key.slice(1).split('|').map((t) => t.split(',').map(Number));
+      assert.strictEqual(ts.length, area, where + ' şık ' + i);
+      assert.strictEqual(qcanTile(ts, m.placed), i === q.answer, where + ' şık ' + i);
+      assert.ok(!/<line|stroke-dasharray/.test(o.html), where + ' şık iç çizgisiz siluet');
+    });
+    const pl = m.placed.flat().map((t) => t.join(','));
+    assert.strictEqual(new Set(pl).size, pl.length, where + ' çözümde parçalar üst üste');
+    assert.deepStrictEqual(pl.slice().sort(), m.whole.map((t) => t.join(',')).sort(), where);
+  }
+  assert.ok(n > 80, 'tangram sorusu çıkmıyor');
+});
+
 test('parça birleştirme (daire dilimi): Kolay, bütünün parçaları doğru, şıklar farklı', () => {
   let n = 0;
   for (let seed = 1; seed <= 200; seed++) {
