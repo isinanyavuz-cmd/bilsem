@@ -43,8 +43,17 @@
   const TONE_INK = { fill: STIL.ink, edge: STIL.ink, tint: '#cfc8dc', flat: true };       // gölge resmi: düz, tek renk
   const TONE_BLACK = { fill: STIL.ink, edge: STIL.inkDeep, tint: '#cfc8dc' };            // siyah kare
   const TONE_PAPER = { fill: STIL.paper, edge: STIL.paperLine, tint: '#fff3c9' };
+  /* Kil nesnelerin (js/nesne.js) malzeme tonları: soru renkleri (COLORS) değildir, şıklar bunlarla ayrılmaz. */
+  const MAT = {
+    brown: { fill: '#b8743f', edge: '#7a4520', tint: '#ecd2b8' },     // sap, gövde, ayı
+    cream: { fill: '#ffe3b3', edge: '#c99a55', tint: '#fff3dc' },     // ağız, karın, duvar
+    white: { fill: '#fbf8f2', edge: '#9d93ad', tint: '#ffffff' },     // tavşan, bulut, yelken
+    gray: { fill: '#aab3c6', edge: '#5f6a85', tint: '#e3e7ef' },      // fare, fil, tekerlek göbeği
+    pink: { fill: '#ff9ec4', edge: '#c9568a', tint: '#ffe0ec' },      // kulak içi, burun
+    dark: { fill: '#4a3f5c', edge: '#231a33', tint: '#bdb5c9' },      // panda kulağı, tekerlek, şapka
+  };
   /* renk adı ya da hazır ton nesnesi -> ton */
-  const tone = (c) => (typeof c === 'object' ? c : c === 'ink' ? TONE_INK : c === 'black' ? TONE_BLACK : c === 'paper' ? TONE_PAPER : COLORS[c]);
+  const tone = (c) => (typeof c === 'object' ? c : c === 'ink' ? TONE_INK : c === 'black' ? TONE_BLACK : c === 'paper' ? TONE_PAPER : COLORS[c] || MAT[c]);
 
   function polyPts(n, R, rot) {
     const pts = [];
@@ -497,7 +506,7 @@
   }
 
   Bilsem.Shapes = {
-    STIL, INK, COLORS, COLOR_IDS, SHAPES, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
+    STIL, INK, COLORS, COLOR_IDS, MAT, UP, SHAPES, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
     fig, figAt, figSvg, key, name, svg, text, label, mark, emoji, badge, tile, qtile, ghost, board, block, swatch, swatchOpt, markOpt, MARKS, MARK_NAMES, colorMark,
     arrow, dash, rope, turn, mirrorLine, waterLine, eye, Grid, randObj, objKey, objDraw, objSvg, objTile, gridSvg, cubes, isoCube, defs, r1,
   };

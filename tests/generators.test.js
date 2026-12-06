@@ -127,7 +127,7 @@ test('ok yolu: oklar ve robot komutları hedefe götürür, yanlış şıklar g�
         const end = B.LogicUtil.walk(m.n, m.start, o.steps);
         assert.strictEqual(!!end && end[0] === m.target[0] && end[1] === m.target[1], i === q.answer, 'yalnız doğru şık hedefe varmalı');
       });
-    } else assert.strictEqual(q.options[q.answer].key, 'e' + m.cells[0].e);
+    } else assert.strictEqual(q.options[q.answer].key, 'o' + m.cells[0].e);
   });
 });
 
