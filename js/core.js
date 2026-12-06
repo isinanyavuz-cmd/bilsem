@@ -261,10 +261,26 @@
   };
 
   /* Alıştırma turu (Sinan, 2026-12-05): kademe seçilmez, zorluk turun içine dağıtılır ve kolaydan zora sıralanır.
-     5 soruda 1 Kolay, 2 Orta, 2 Zor; 7 soruda 1-3-3; 10 soruda 2-4-4 (yaklaşık %20 Kolay, kalanı Orta ve Zor yarı yarıya). */
+     5 soruda 1 Kolay, 2 Orta, 2 Zor; 7 soruda 1-3-3; 10 soruda 2-4-4 (yaklaşık %20 Kolay, kalanı Orta ve Zor yarı yarıya).
+     Uyarlanır tur (2026-12-06, oyun mekaniği önerisi 3): türdeki son cevaplar (recent, 1/0, en çok son 10) verilirse dağılım
+     hedef bandı (%70-85 doğru) tutturmak için kayar: en az 5 cevapta doğru oranı %60'ın altındaysa 2 Kolay 2 Orta 1 Zor
+     ("kolay"), %85'in üstündeyse 1 Kolay 1 Orta 3 Zor ("zor"), arada bugünkü 1-2-2 ("denge"). Her kademe en az bir kez gelir,
+     kademe tur boyunca düşmez; geçme kuralı (5'te 3) değişmez. recent verilmezse dağılım her zaman 1-2-2'dir. */
   Bilsem.MIX_EASY = 0.2;
-  Bilsem.practiceSpecs = function (type, n) {
-    const kolay = Math.max(1, Math.round(n * Bilsem.MIX_EASY)), zor = Math.floor((n - kolay) / 2), orta = n - kolay - zor;
+  Bilsem.MIX = { kolay: [0.4, 0.2], denge: null, zor: [0.2, 0.6] };   // [Kolay payı, Zor payı]
+  Bilsem.MIX_LOW = 0.6; Bilsem.MIX_HIGH = 0.85; Bilsem.MIX_MIN = 5;
+  Bilsem.mixFor = function (recent) {
+    const r = Array.isArray(recent) ? recent.slice(-10) : [];
+    if (r.length < Bilsem.MIX_MIN) return 'denge';
+    const acc = r.reduce((a, b) => a + (b ? 1 : 0), 0) / r.length;
+    return acc < Bilsem.MIX_LOW - 1e-9 ? 'kolay' : acc > Bilsem.MIX_HIGH + 1e-9 ? 'zor' : 'denge';
+  };
+  Bilsem.practiceSpecs = function (type, n, recent) {
+    const m = Bilsem.MIX[Bilsem.mixFor(recent)];
+    let kolay, zor;
+    if (m) { kolay = Math.max(1, Math.round(n * m[0])); zor = Math.max(1, Math.round(n * m[1])); }
+    else { kolay = Math.max(1, Math.round(n * Bilsem.MIX_EASY)); zor = Math.floor((n - kolay) / 2); }
+    const orta = n - kolay - zor;
     return Array.from({ length: n }, (_, i) => ({ type: type, level: i < kolay ? 1 : i < kolay + orta ? 2 : 3 }));
   };
 

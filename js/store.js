@@ -14,7 +14,7 @@
   /* settings.pin: eski veli şifresinin özeti. Veli paneli artık şifresiz; alan yalnızca eski kayıtlar ve
      cihazlar arası birleştirme bozulmasın diye durur, hiçbir yerde okunmaz. */
   function blank() {
-    return { v: 3, settings: { sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: 1, ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: 1, tekrar: {}, tanit: {}, ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -73,6 +73,31 @@
   function addDays(key, n) {
     const p = key.split('-').map(Number);
     return dayKey(new Date(p[0], p[1] - 1, p[2] + n));
+  }
+
+
+  /* Planlı tekrar (2026-12-06, oyun mekaniği önerisi 2): yanlış yapılan tür, yanlışın yapıldığı günden 1, 3 ve 7 gün sonra
+     Günün Görevi'ne "tekrar" sorusu olarak döner (aynı soru değil, aynı türden yeni soru). Tekrar doğru çözülünce bir
+     sonraki adıma geçer; üçüncü tekrar da doğruysa tür listeden çıkar (bitti). Tekrarda yanlış olursa sayaç baştan başlar.
+     Kayıt: tekrar[tür] = { from: 'YYYY-MM-DD' (son yanlış günü), step: 0-3, at: zaman damgası }. step 3 = bitti; kayıt
+     silinmez ki iki cihaz birleşirken eski kayıt geri gelmesin (merge en yeni `at`'ı alır). */
+  const TEKRAR_GUN = [1, 3, 7];
+  function normTekrar(t) {
+    const out = {};
+    if (!t || typeof t !== 'object' || Array.isArray(t)) return out;
+    Object.keys(t).forEach((k) => {
+      const e = t[k];
+      if (!Bilsem.catById(k) || !e || typeof e.from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.from)) return;
+      out[k] = { from: e.from, step: Math.max(0, Math.min(TEKRAR_GUN.length, Math.floor(Number(e.step) || 0))), at: Number(e.at) || 0 };
+    });
+    return out;
+  }
+  const tekrarDue = (e) => (e.step >= TEKRAR_GUN.length ? null : addDays(e.from, TEKRAR_GUN[e.step]));
+  /* İlk kez görülen türde çözümlü örnek gösterildi mi (önerisi 1): tanit[tür] = 1 */
+  function normTanit(t) {
+    const out = {};
+    if (t && typeof t === 'object' && !Array.isArray(t)) Object.keys(t).forEach((k) => { if (Bilsem.catById(k) && t[k]) out[k] = 1; });
+    return out;
   }
 
   /* Yeterlilik dilimleri (Sinan, 2026-12-05): hepsi doğru 3 yıldız, %70+ 2 yıldız, %60+ (Bilsem.PASS) 1 yıldız.
@@ -149,6 +174,8 @@
         out.shash = typeof out.shash === 'string' ? out.shash : '';
         out.epoch = Number(out.epoch) || 0;
         out.badges = out.badges && typeof out.badges === 'object' && !Array.isArray(out.badges) ? out.badges : {};
+        out.tekrar = normTekrar(out.tekrar);
+        out.tanit = normTanit(out.tanit);
         return out;
       }
     } catch (e) { /* bozuk kayıt */ }
@@ -194,6 +221,8 @@
       base.daily = !!(o.daily || n.daily);
       const st = Math.max(o.stars || 0, n.stars || 0);
       if (st || 'stars' in o || 'stars' in n) base.stars = st;
+      const sure = Math.max(o.sure || 0, n.sure || 0);
+      if (sure) base.sure = sure;
       out.days[k] = base;
     });
     // denemeler
@@ -213,6 +242,13 @@
       out.badges[k] = n && String(n) < String(o) ? n : o;
     });
     out.zorTam = Math.max(out.zorTam || 0, older.zorTam || 0);
+    // planlı tekrar: her türde en son değişen kayıt; çözümlü örnek: iki cihazda gösterilenlerin birleşimi
+    out.tekrar = Object.assign({}, out.tekrar || {});
+    Object.keys(older.tekrar || {}).forEach((k) => {
+      const o = older.tekrar[k], n = out.tekrar[k];
+      if (!n || (o.at || 0) > (n.at || 0)) out.tekrar[k] = Object.assign({}, o);
+    });
+    out.tanit = Object.assign({}, older.tanit || {}, out.tanit || {});
     out.ts = Math.max(a.ts || 0, b.ts || 0);
     return out;
   }
@@ -376,15 +412,53 @@
       return false;
     },
     spanPlayed() { this.data.span.plays++; },
-    /* Günün görevi: az çalışılan ve zorlanılan kategoriler daha sık gelir. */
+    /* Planlı tekrar: türde yanlış yapıldı; tekrar sayacı bugünden başlar (1, 3, 7 gün sonra). */
+    miss(id, today) {
+      if (!Bilsem.catById(id)) return;
+      this.data.tekrar = this.data.tekrar || {};
+      this.data.tekrar[id] = { from: today || dayKey(), step: 0, at: Date.now() };
+    },
+    /* Günün Görevi'ndeki tekrar sorusu cevaplandı: doğruysa sonraki adım (üçüncüden sonra bitti), yanlışsa baştan. */
+    reviewAnswer(id, ok, today) {
+      const t = this.data.tekrar = this.data.tekrar || {}, e = t[id];
+      if (!ok) { this.miss(id, today); return; }
+      if (!e || e.step >= TEKRAR_GUN.length) return;
+      t[id] = { from: e.from, step: e.step + 1, at: Date.now() };
+    },
+    /* Bugün (ya da daha önce) tekrar zamanı gelmiş türler, en eskisi önce. */
+    dueReviews(today) {
+      today = today || dayKey();
+      const t = this.data.tekrar || {};
+      return Object.keys(t).map((k) => ({ id: k, due: tekrarDue(t[k]) })).filter((x) => x.due && x.due <= today && Bilsem.catById(x.id))
+        .sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id)).map((x) => x.id);
+    },
+    /* Tekrar listesinde bekleyen (henüz bitmemiş) türler ve sıradaki tekrar günleri */
+    pendingReviews() {
+      const t = this.data.tekrar || {};
+      return Object.keys(t).filter((k) => tekrarDue(t[k])).map((k) => ({ id: k, due: tekrarDue(t[k]), step: t[k].step }));
+    },
+    /* Çözümlü örnek: tür ilk kez çıkıyorsa (hiç çözülmemiş ve örneği gösterilmemiş) true */
+    needsIntro(id) { const c = this.data.cats[id]; return !(this.data.tanit || {})[id] && !(c && c.seen > 0); },
+    introSeen(id) { this.data.tanit = this.data.tanit || {}; this.data.tanit[id] = 1; },
+    /* Günlük çalışma süresi (saniye): biten ya da yarıda bırakılan her turun süresi (tur başına en çok 30 dk) eklenir. */
+    addTime(sec) {
+      const d = this.day();
+      d.sure = (d.sure || 0) + Math.max(0, Math.min(1800, Math.round(sec || 0)));
+      return d.sure;
+    },
+    todayTime() { const d = this.data.days[dayKey()]; return (d && d.sure) || 0; },
+    /* Günün görevi: az çalışılan ve zorlanılan kategoriler daha sık gelir. Tekrar zamanı gelen türler (planlı tekrar)
+       önce yerleşir: n sorunun en çok %40'ı (5 soruda 2), `tekrar: true` işaretli. Kalan yerler ağırlıklı çekilir. */
     dailyPlan(rng, n) {
-      const pool = Bilsem.CATS.map((c) => {
+      const due = this.dueReviews().slice(0, Math.max(1, Math.floor(n * 0.4)));
+      const plan0 = due.map((id) => ({ type: id, level: this.workLevel(id), tekrar: true }));
+      const pool = Bilsem.CATS.filter((c) => due.indexOf(c.id) < 0).map((c) => {
         const s = this.cat(c.id);
         const recent = s.recent.slice(-10);
         const acc = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0.5;
         return { id: c.id, w: (1 + (1 - acc) * 2 + (s.seen < 5 ? 1 : 0)) * (c.core ? 2 : 1) };   // asıl konular iki kat ağırlıklı
       });
-      const plan = [];
+      const plan = plan0;
       while (plan.length < n && pool.length) {
         let r = rng.next() * pool.reduce((a, p) => a + p.w, 0), i = 0;
         while (i < pool.length - 1 && r >= pool[i].w) { r -= pool[i].w; i++; }
@@ -419,7 +493,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
+  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);

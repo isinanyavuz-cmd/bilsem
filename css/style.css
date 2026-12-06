@@ -1081,3 +1081,28 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
   .an-rec li { grid-template-columns: 18px 1fr; }
   .an-rec li span { grid-column: 2; }
 }
+
+/* ---------- oyun mekaniği (2026-12-06): günlük hedef, tekrar, çözümlü örnek, mola, doğru kullanım ---------- */
+.hedef {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  padding: 10px clamp(14px, 2.4vw, 22px); border-radius: var(--r);
+  background: var(--grain) center / 160px, var(--surface); box-shadow: var(--shadow);
+}
+.hedef > b { font: 800 17px/1.1 var(--font-display); }
+.hedef-adim { display: inline-flex; align-items: center; gap: 6px; font: 700 15px/1.2 var(--font-body); color: var(--ink-soft); }
+.hedef-adim i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-style: normal; font-weight: 900; background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--line-strong); }
+.hedef-adim.on { color: var(--ink); }
+.hedef-adim.on i { background: var(--good); color: #fff; box-shadow: inset 0 0 0 2px var(--good-dark); }
+.hedef-not { margin-left: auto; font-size: 14px; color: var(--ink-soft); }
+.tekrar-not { display: block; margin-top: 8px; font: 800 15px/1.2 var(--font-body); color: #ffe2b0; }
+.q-head .tekrar-tag { background: var(--a-hafiza); color: #fff; box-shadow: inset 0 -2px 2px #0005; }
+.tanitim .tanit-head { display: flex; align-items: center; gap: 14px; }
+.tanitim .tanit-head .enes { flex: none; width: clamp(80px, 14vw, 120px); height: auto; }
+.tanitim .tanit-head h1 { font: 800 clamp(22px, 3.4vw, 30px)/1.15 var(--font-display); margin: 6px 0 4px; }
+.tanitim .tanit-head p { font-size: 16px; }
+.ornek-soru { display: grid; gap: 12px; }
+.ornek-baslik { font-size: 17px; }
+.card.mola { background: var(--good-soft); box-shadow: inset 0 0 0 2px var(--good); }
+.card.mola h2 { color: var(--good-ink); }
+.kullanim-list { display: grid; gap: 8px; margin: 0 0 10px; padding-left: 20px; font-size: 15px; line-height: 1.4; }
+@media (max-width: 520px) { .hedef-not { flex-basis: 100%; margin-left: 0; } }
