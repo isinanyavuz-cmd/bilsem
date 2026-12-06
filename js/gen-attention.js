@@ -31,13 +31,13 @@
       return Q.finish(rng, q, mk(m), wrong);
     }
     // şekil dizisi; en zor düzeyde şekillerin yönü de değişir
-    const len = [0, 5, 6, 8, 9][level], turning = level === 4;
+    const len = [0, 4, 6, 8, 9][level], turning = level === 4;
     const shapes = rng.sample(turning ? ['arrow', 'triangle', 'heart', 'drop'] : ['circle', 'square', 'triangle', 'star', 'heart', 'plus'], level < 3 ? 3 : 4);
     const cols = rng.sample(COL, 3);
     let seq;
     do {
       seq = Array.from({ length: len }, () => ({ shape: rng.pick(shapes), color: rng.pick(cols), rot: turning ? rng.pick([0, 90, 180, 270]) : 0 }));
-    } while (new Set(seq.map(S.key)).size < 4);
+    } while (new Set(seq.map(S.key)).size < Math.min(4, len - 1));
     const mutate = (from) => {
       const x = (from || seq).map((f) => Object.assign({}, f)), i = rng.int(0, len - 1);
       const kind = rng.pick(turning ? ['swap', 'color', 'rot', 'rot'] : ['swap', 'color', 'shape']);
