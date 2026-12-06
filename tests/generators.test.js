@@ -402,3 +402,71 @@ test('mini sudoku (Zor): kutu kuralı olmadan çözülmez', () => {
     assert.ok(m.n - seen.size > 1, 'tohum ' + seed);
   }
 });
+
+/* ---------- Soru hata denetimi (2026-12-05) ---------- */
+test('eşitlik: verilen her satır gerekli (aynı ya da fazladan satır yok)', () => {
+  for (const lv of [2, 3]) for (let seed = 1; seed <= 300; seed++) {
+    const m = gen('equiv', lv, seed).meta, keys = m.rows.map((r) => [JSON.stringify(r.left), JSON.stringify(r.right)].sort().join('='));
+    assert.strictEqual(new Set(keys).size, keys.length, 'iki satır aynı: kademe ' + lv + ' tohum ' + seed);
+  }
+});
+
+test('sayı örüntüsü: iç içe dizide katlanan dizinin son terimi sorulmaz', () => {
+  // 2, 4, 8, ? hem 16 (iki katı) hem 14 (artış 2, 4, 6) ile savunulur
+  let n = 0;
+  for (let seed = 1; seed <= 3000; seed++) {
+    const m = gen('numseq', 3, seed).meta;
+    if (m.kind !== 'inter2') continue;
+    n++;
+    assert.ok(m.hole < m.seq.length - 1, 'tohum ' + seed);
+  }
+  assert.ok(n > 50);
+});
+
+test('şekil benzetmesi: sayı kuralında örnek 1 → 2 iken soru 2 → ? olmaz', () => {
+  for (const lv of [1, 2, 3]) for (let seed = 1; seed <= 1500; seed++) {
+    const m = gen('analogy', lv, seed).meta;
+    if (m && m.A && m.C && m.ids && m.ids.indexOf('count') >= 0) assert.ok(!(m.A.count === 1 && m.C.count === 2), 'kademe ' + lv + ' tohum ' + seed);
+  }
+});
+
+test('sayısal şıklar: doğru cevabın yeri mümkün yerler arasında eşit dağılır', () => {
+  const at = [0, 0, 0, 0];
+  for (let seed = 1; seed <= 4000; seed++) { const q = B.Q.finishNum(new B.RNG(seed), {}, 2, { min: 1 }); at[q.answer]++; }
+  assert.strictEqual(at[2] + at[3], 0);                       // 2'nin altında yalnız 1 var
+  assert.ok(Math.abs(at[0] - at[1]) < 400, 'A ' + at[0] + ', B ' + at[1]);
+  const mid = [0, 0, 0, 0];
+  for (let seed = 1; seed <= 4000; seed++) mid[B.Q.finishNum(new B.RNG(seed), {}, 12, { min: 0 }).answer]++;
+  mid.forEach((c) => assert.ok(c > 800 && c < 1200, mid.join(',')));
+});
+
+test('şekil örüntüsü (Zor): 135°lik adım yok', () => {
+  for (let seed = 1; seed <= 600; seed++) assert.ok(!/bir buçuk çeyrek/.test(gen('pattern', 3, seed).explain), 'tohum ' + seed);
+});
+
+test('gölge: gölgesi ayırt edilemeyen nesne çiftleri birlikte yok', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'gen-extra.js'), 'utf8');
+  for (const pair of [['🐫', '🐪'], ['🐎', '🦓'], ['🌷', '🌹']]) assert.ok(!(src.includes(pair[0]) && src.includes(pair[1])), pair.join(' '));
+});
+
+test('ayna saati: yönerge turuncu noktayı açıklar, şıklar yalnız noktadan elenmez', () => {
+  let n = 0;
+  for (let seed = 1; seed <= 1500; seed++) {
+    const q = gen('mirror', 2, seed);
+    if (!q.meta || q.meta.kind !== 'clock') continue;
+    n++;
+    assert.ok(/Turuncu nokta/.test(q.prompt));
+    // şık anahtarı 'k<tepe açısı>,…': doğru şıkla aynı tepeye sahip en az iki yanlış şık olmalı
+    const top = (o) => o.key.slice(1).split(',')[0], right = top(q.options[q.answer]);
+    assert.ok(q.options.filter((o) => top(o) === right).length >= 3, 'tohum ' + seed);
+  }
+  assert.ok(n > 100);
+});
+
+test('katlama: yönerge delmeyi ve açmayı ayrı söyler', () => {
+  for (const lv of [1, 2, 3]) assert.ok(/katlıyken delindi\. Kâğıt açılınca/.test(gen('fold', lv, 5).prompt));
+});
+
+test('desen tamamlama (Zor): döner desen yok', () => {
+  for (let seed = 1; seed <= 300; seed++) assert.ok(['mirror', 'half'].includes(gen('fillgap', 3, seed).meta.kind));
+});

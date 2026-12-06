@@ -50,6 +50,7 @@ test('desen tamamlama: parça desenin kuralından gelir, yanlış şıklar farkl
       if (m.kind === 'tile3') assert.strictEqual(g[r][c], g[r % 3][c % 3]);
       if (/^mirror/.test(m.kind)) { assert.strictEqual(g[r][c], g[r][N - 1 - c]); assert.strictEqual(g[r][c], g[N - 1 - r][c]); }
       if (/^rot/.test(m.kind)) assert.strictEqual(g[r][c], g[c][N - 1 - r]);
+      if (m.kind === 'half') assert.strictEqual(g[r][c], m.dir === 1 ? g[r][N - 1 - c] : g[N - 1 - r][c]);
     }
     if (m.kind === 'diag') for (let r = 0; r + 1 < N; r++) for (let c = 0; c < N; c++) {
       const cc = c + m.dir;                          // (r+dir*c) sabit olan hücreler aynı renkte
@@ -92,7 +93,7 @@ test('küpün karşı yüzü: görünümler gerçek bir küpten, cevap tek', () 
     [['T', 'B'], ['E', 'W'], ['S', 'N']].forEach((p) => { opp[m.faces[p[0]]] = m.faces[p[1]]; opp[m.faces[p[1]]] = m.faces[p[0]]; });
     assert.strictEqual(m.answer, opp[m.target]);
     assert.strictEqual(correctKey(q), 'c' + m.answer);
-    assert.strictEqual(m.views.length, lv === 1 ? 2 : 3);
+    assert.strictEqual(m.views.length, 3);
     const adj = new Set(), nb = new Set();
     for (const v of m.views) {
       const c = [v.T, v.E, v.S];
@@ -108,7 +109,8 @@ test('küpün karşı yüzü: görünümler gerçek bir küpten, cevap tek', () 
     rec(cols, []);
     assert.deepStrictEqual(Array.from(cand), [m.answer], 'tek çözüm');
     const shown = new Set([].concat(...m.views.map((v) => [v.T, v.E, v.S])));
-    if (lv === 1) { assert.ok(m.views.every((v) => v.T === m.target)); assert.strictEqual(nb.size, 4); assert.ok(!shown.has(m.answer)); }
+    // Kolay: sorulan yüz göründüğü iki resimde de üstte; cevap da resimde var ("resimde olmayan renk" kestirmesi yok)
+    if (lv === 1) { assert.strictEqual(m.views.filter((v) => v.T === m.target).length, 2); assert.strictEqual(nb.size, 4); assert.ok(shown.has(m.answer)); }
     else if (lv === 2) { assert.strictEqual(nb.size, 4); assert.ok(shown.has(m.answer)); }
     else assert.ok(nb.size >= 2 && nb.size <= 3, 'Zor: komşuların hepsi görünmez');
     assert.ok(!q.options.some((o) => o.key === 'c' + m.target), 'sorulan renk şıklarda olmaz');

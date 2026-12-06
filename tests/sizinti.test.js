@@ -161,7 +161,7 @@ test('katlama: istem doğru çekimlenir', () => {
   for (const lv of B.LEVELS) for (let seed = 1; seed <= 40; seed++) {
     const q = B.generate('fold', lv, new B.RNG(seed));
     assert.ok(!/çizgidenler/.test(q.prompt), q.prompt);
-    assert.ok(lv >= 3 ? q.prompt.includes('çizgilerden sırayla') : /çizgiden katlan/.test(q.prompt), 'düzey ' + lv + ': ' + q.prompt);
+    assert.ok(lv >= 3 ? q.prompt.includes('önce 1, sonra 2 numaralı okla katlandı') : /ok yönünde katlandı/.test(q.prompt), 'düzey ' + lv + ': ' + q.prompt);
   }
 });
 

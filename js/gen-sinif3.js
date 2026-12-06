@@ -29,8 +29,9 @@
 
   function buildPattern(rng, level) {
     // 1. kademede yalnız 2x2 kalıp vardı: iki renkle 7 farklı desen, turda tekrar kaçınılmazdı
+    // Zor'da çeyrek tur dönen desen ('rot') gözle fark edilmiyordu; yerine tek eksenli ayna ('half') geldi (2026-12-05 denetimi).
     // Kolay: 2 renkli küçük kalıp. Orta: 3 renkli 3x3 kalıp ya da çapraz. Zor: aynalı ve döner desen (eskiden Kolay ile Orta aynı kalıplardı).
-    const kinds = level === 1 ? ['tile', 'tile', 'tile3'] : level === 2 ? ['tile3', 'diag'] : level === 3 ? ['mirror', 'rot'] : ['rot', 'mirror8', 'rot8'];
+    const kinds = level === 1 ? ['tile', 'tile', 'tile3'] : level === 2 ? ['tile3', 'diag'] : level === 3 ? ['mirror', 'half'] : ['rot', 'mirror8', 'rot8'];
     const kind = rng.pick(kinds), k = level === 1 ? 2 : 3, pal = rng.sample(PAL, k);
     let N = 6, g, hole = 2, p = 0, dir = 1, free = true, quad = 0;
     if (kind === 'tile' || kind === 'tile3') {
@@ -45,6 +46,13 @@
       do { seq = Array.from({ length: p }, () => rng.int(1, 3)); } while (colorsUsed([seq]) < 3 && !(p === 4 && colorsUsed([seq]) >= 2));
       dir = rng.pick([1, -1]);
       g = Array.from({ length: N }, (_, r) => Array.from({ length: N }, (__, c) => seq[(((r + dir * c) % p) + p) % p]));
+    } else if (kind === 'half') {
+      // tek eksenli ayna: bir yarı rastgele, öbür yarı onun yansıması (dir 1: sol-sağ, -1: üst-alt)
+      free = false;
+      dir = rng.pick([1, -1]);
+      let m;
+      do { m = Array.from({ length: N }, () => Array.from({ length: N / 2 }, () => rng.int(1, 3))); } while (colorsUsed(m) < 3);
+      g = Array.from({ length: N }, (_, r) => Array.from({ length: N }, (__, c) => (dir === 1 ? m[r][Math.min(c, N - 1 - c)] : m[c][Math.min(r, N - 1 - r)])));
     } else {
       free = false;
       N = kind.endsWith('8') ? 8 : 6;
@@ -56,7 +64,10 @@
     }
     let r0, c0;
     if (free) { r0 = rng.int(0, N - hole); c0 = rng.int(0, N - hole); }
-    else {
+    else if (kind === 'half') {          // boşluk tek bir yarının içinde kalır
+      const a = rng.int(0, N - hole), b = rng.int(0, 1) * (N / 2) + rng.int(0, N / 2 - hole);
+      r0 = dir === 1 ? a : b; c0 = dir === 1 ? b : a;
+    } else {
       const h = N / 2, qr = rng.int(0, 1), qc = rng.int(0, 1);
       r0 = qr * h + rng.int(0, h - hole); c0 = qc * h + rng.int(0, h - hole);
     }
@@ -69,6 +80,7 @@
     diag: 'Renkler çapraz çizgiler hâlinde hep aynı sırayla tekrar ediyor. Boşluğun çevresindeki çaprazları devam ettirince doğru parça çıkar.',
     mirror: 'Desen ortadan hem yatay hem dikey aynalanmış gibi simetrik. Boşluğun aynadaki karşılığı olan parçaya bakınca doğru parçayı buluruz.',
     mirror8: 'Desen ortadan hem yatay hem dikey aynalanmış gibi simetrik. Boşluğun aynadaki karşılığı olan parçaya bakınca doğru parçayı buluruz.',
+    half: 'Desenin bir yarısı öbür yarısının ayna görüntüsü. Boşluğun öbür yarıdaki karşılığına bakınca doğru parçayı buluruz.',
     rot: 'Desenin dört köşesi aynı parçanın çeyrek tur çevrilmiş hâli. Boşluk hangi köşedeyse, başka bir köşedeki parçayı çevirerek doğru parçayı buluruz.',
     rot8: 'Desenin dört köşesi aynı parçanın çeyrek tur çevrilmiş hâli. Boşluk hangi köşedeyse, başka bir köşedeki parçayı çevirerek doğru parçayı buluruz.',
   };
@@ -220,9 +232,11 @@
     for (let t = 0; ; t++) {
       if (t > 2000) throw new Error('küp görünümü üretilemedi');
       if (level === 1) {
-        // Kolay: iki görünüm, sorulan yüz ikisinde de üstte; dört komşu görünür, karşı yüz hiç görünmez
+        // Kolay: sorulan yüz iki görünümde de üstte, dört komşusu görünür; üçüncü görünümde karşı yüz de vardır
+        // (eskiden iki görünüm vardı ve cevap hep "resimde olmayan renk"ti: küpü düşünmeden bulunuyordu)
         views = rng.sample(all.filter((v) => v.T === target), 2);
         if (nbrs(views).length !== 4) continue;
+        views = rng.shuffle(views.concat([rng.pick(all.filter((v) => !has(v)))]));
       } else if (level === 2) {
         // Orta: üç görünüm; ikisinde sorulan yüz (yeri değişir) ve dört komşusu, üçüncüde karşı yüz de görünür
         views = rng.sample(all.filter(has), 2).concat([rng.pick(all.filter((v) => !has(v)))]);

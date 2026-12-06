@@ -186,8 +186,8 @@
     const min = o.min == null ? 0 : o.min, max = o.max == null ? Infinity : o.max;
     if (max - min < 3) throw new Error('sayı aralığı dar');
     // doğru cevaptan küçük kaç şık olacağı baştan seçilir; böylece yeri tahmin edilemez
-    let below = Math.min(rng.int(0, 3), correct - min);
-    if (3 - below > max - correct) below = 3 - (max - correct);
+    // yer, mümkün olanlar arasından eşit olasılıkla seçilir (eskiden küçük cevaplarda sınıra yığılıyordu: 2 için dörtte üç B)
+    const below = rng.int(Math.max(0, 3 - (max - correct)), Math.min(3, correct - min));
     const lows = [], highs = [];
     rng.shuffle(o.prefer || []).forEach((v) => {
       if (!Number.isInteger(v) || v < min || v > max || v === correct) return;
