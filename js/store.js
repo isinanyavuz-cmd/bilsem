@@ -249,6 +249,8 @@
       if (st || 'stars' in o || 'stars' in n) base.stars = st;
       const sure = Math.max(o.sure || 0, n.sure || 0);
       if (sure) base.sure = sure;
+      const tur = Math.max(o.tur || 0, n.tur || 0);
+      if (tur) base.tur = tur;
       out.days[k] = base;
     });
     // denemeler
