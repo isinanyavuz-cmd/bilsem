@@ -89,3 +89,11 @@ test('kil nesne seti: her nesne çizilir, gölgede ayrıntı yok, renk kodu nesn
   }
   assert.deepStrictEqual(read('nesne.js').match(HEX) || [], []);
 });
+
+test('sayfalarda birleştirme çakışması işareti kalmadı', () => {
+  // 2026-12-06: denetim.html main'e çakışma işaretleriyle girmişti
+  for (const f of ['index.html', 'denetim.html', 'yonetici.html', 'tools/galeri.html']) {
+    const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    assert.ok(!/^(<{7}|={7}|>{7})( |$)/m.test(src), f);
+  }
+});

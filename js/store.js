@@ -14,7 +14,7 @@
   /* settings.pin: eski veli şifresinin özeti. Veli paneli artık şifresiz; alan yalnızca eski kayıtlar ve
      cihazlar arası birleştirme bozulmasın diye durur, hiçbir yerde okunmaz. */
   function blank() {
-    return { v: 3, settings: { sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: 1, ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { denemeSinir: true, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: 1, tekrar: {}, tanit: {}, bilet: { n: 0, ids: [] }, ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -75,6 +75,33 @@
     return dayKey(new Date(p[0], p[1] - 1, p[2] + n));
   }
 
+
+  /* Planlı tekrar (2026-12-06, oyun mekaniği önerisi 2): yanlış yapılan tür, yanlışın yapıldığı günden 1, 3 ve 7 gün sonra
+     Günün Görevi'ne "tekrar" sorusu olarak döner (aynı soru değil, aynı türden yeni soru). Tekrar doğru çözülünce bir
+     sonraki adıma geçer; üçüncü tekrar da doğruysa tür listeden çıkar (bitti). Tekrarda yanlış olursa sayaç baştan başlar.
+     Kayıt: tekrar[tür] = { from: 'YYYY-MM-DD' (son yanlış günü), step: 0-3, at: zaman damgası }. step 3 = bitti; kayıt
+     silinmez ki iki cihaz birleşirken eski kayıt geri gelmesin (merge en yeni `at`'ı alır). */
+  const TEKRAR_GUN = [1, 3, 7];
+  const BILET_HER = 3;          // keşif bileti: her 3 geçilen bölümde 1
+  const DENEME_ILK_GUN = 14;    // deneme sınavı ilk çalışma gününden bu kadar gün sonra açılır
+  function normTekrar(t) {
+    const out = {};
+    if (!t || typeof t !== 'object' || Array.isArray(t)) return out;
+    Object.keys(t).forEach((k) => {
+      const e = t[k];
+      if (!Bilsem.catById(k) || !e || typeof e.from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.from)) return;
+      out[k] = { from: e.from, step: Math.max(0, Math.min(TEKRAR_GUN.length, Math.floor(Number(e.step) || 0))), at: Number(e.at) || 0 };
+    });
+    return out;
+  }
+  const tekrarDue = (e) => (e.step >= TEKRAR_GUN.length ? null : addDays(e.from, TEKRAR_GUN[e.step]));
+  /* İlk kez görülen türde çözümlü örnek gösterildi mi (önerisi 1): tanit[tür] = 1 */
+  function normTanit(t) {
+    const out = {};
+    if (t && typeof t === 'object' && !Array.isArray(t)) Object.keys(t).forEach((k) => { if (Bilsem.catById(k) && t[k]) out[k] = 1; });
+    return out;
+  }
+
   /* Yeterlilik dilimleri (Sinan, 2026-12-05): hepsi doğru 3 yıldız, %70+ 2 yıldız, %60+ (Bilsem.PASS) 1 yıldız.
      5 soruda: 5 doğru 3, 4 doğru 2, 3 doğru 1 yıldız (ve sıradaki bölüm açılır), 2 ve altı yıldız yok. */
   function starsFor(correct, total) {
@@ -98,6 +125,28 @@
     let n = 0;
     while (days[k] && days[k].n > 0) { n++; k = addDays(k, -1); }
     return n;
+  }
+
+  /* Haftalık hedef (2026-12-06, oyun mekaniği önerisi 5): gün serisi yerine "bu hafta kaç gün çalıştın". Hafta pazartesi başlar.
+     Bir gün boş geçerse kayıp yoktur; hedef HAFTA_HEDEF gün (raporun önerisi haftada 4-5 gün). */
+  const HAFTA_HEDEF = 4;
+  function weekStart(key) {
+    const p = key.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2]);
+    return addDays(key, -((d.getDay() + 6) % 7));
+  }
+  const worked = (days, k) => !!(days[k] && days[k].n > 0);
+  /* Bu haftanın (today'i içeren haftanın) çalışılan gün sayısı */
+  function weekCount(days, today) {
+    const w = weekStart(today);
+    let n = 0;
+    for (let i = 0; i < 7; i++) if (worked(days, addDays(w, i))) n++;
+    return n;
+  }
+  /* Haftalık hedefin tutturulduğu hafta sayısı (bütün kayıt) */
+  function weeksMet(days, target) {
+    const per = {};
+    Object.keys(days || {}).forEach((k) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && worked(days, k)) { const w = weekStart(k); per[w] = (per[w] || 0) + 1; } });
+    return Object.keys(per).filter((w) => per[w] >= (target || HAFTA_HEDEF)).length;
   }
 
   function textHash(s) {
@@ -149,6 +198,10 @@
         out.shash = typeof out.shash === 'string' ? out.shash : '';
         out.epoch = Number(out.epoch) || 0;
         out.badges = out.badges && typeof out.badges === 'object' && !Array.isArray(out.badges) ? out.badges : {};
+        out.tekrar = normTekrar(out.tekrar);
+        out.tanit = normTanit(out.tanit);
+        const bl = out.bilet && typeof out.bilet === 'object' ? out.bilet : {};
+        out.bilet = { n: Math.max(0, Math.floor(Number(bl.n) || 0)), ids: (Array.isArray(bl.ids) ? bl.ids : []).filter((k, i, a) => Bilsem.catById(k) && a.indexOf(k) === i) };
         return out;
       }
     } catch (e) { /* bozuk kayıt */ }
@@ -194,6 +247,8 @@
       base.daily = !!(o.daily || n.daily);
       const st = Math.max(o.stars || 0, n.stars || 0);
       if (st || 'stars' in o || 'stars' in n) base.stars = st;
+      const sure = Math.max(o.sure || 0, n.sure || 0);
+      if (sure) base.sure = sure;
       out.days[k] = base;
     });
     // denemeler
@@ -213,6 +268,16 @@
       out.badges[k] = n && String(n) < String(o) ? n : o;
     });
     out.zorTam = Math.max(out.zorTam || 0, older.zorTam || 0);
+    // planlı tekrar: her türde en son değişen kayıt; çözümlü örnek: iki cihazda gösterilenlerin birleşimi
+    out.tekrar = Object.assign({}, out.tekrar || {});
+    Object.keys(older.tekrar || {}).forEach((k) => {
+      const o = older.tekrar[k], n = out.tekrar[k];
+      if (!n || (o.at || 0) > (n.at || 0)) out.tekrar[k] = Object.assign({}, o);
+    });
+    out.tanit = Object.assign({}, older.tanit || {}, out.tanit || {});
+    // keşif bileti: kullanılan bilet sayısı büyük olan, keşfedilen bölümlerin birleşimi
+    const ob = older.bilet || { n: 0, ids: [] }, nb = out.bilet || { n: 0, ids: [] };
+    out.bilet = { n: Math.max(ob.n || 0, nb.n || 0), ids: (nb.ids || []).concat((ob.ids || []).filter((k) => (nb.ids || []).indexOf(k) < 0)) };
     out.ts = Math.max(a.ts || 0, b.ts || 0);
     return out;
   }
@@ -305,7 +370,7 @@
     },
     /* Her cevap konunun geçmişine yazılır (kademe, doğru mu, saniye); beceri puanı (skill) bu geçmişten
        Bilsem.Seviye ile yeniden hesaplanır. Geçmiş tutulmadan önce çözülmüş konularda eski beceri puanı ön kabul olur. */
-    recordAnswer(id, level, ok, ms) {
+    recordAnswer(id, level, ok, ms, hint) {
       const c = this.cat(id);
       if (!Array.isArray(c.hist)) { c.hist = []; c.base = c.seen ? c.skill : null; }
       c.seen++;
@@ -313,7 +378,9 @@
       c.ms += Math.max(0, Math.min(ms || 0, 120000));
       c.recent.push(ok ? 1 : 0);
       if (c.recent.length > 20) c.recent.shift();
-      c.hist.push([level, ok ? 1 : 0, Math.round(Math.max(0, Math.min(ms || 0, 120000)) / 100) / 10]);
+      const h = [level, ok ? 1 : 0, Math.round(Math.max(0, Math.min(ms || 0, 120000)) / 100) / 10];
+      if (hint) h.push(1);   // ipucuyla verilen cevap: seviye modeli doğruyu yarım sayar (js/seviye.js)
+      c.hist.push(h);
       if (c.hist.length > Bilsem.Seviye.KEEP) c.hist.splice(0, c.hist.length - Bilsem.Seviye.KEEP);
       c.skill = this.level(id).theta;
       const d = this.day();
@@ -359,6 +426,30 @@
     /* Yeni kazanılan rozetleri kayda yazar ve kimliklerini döndürür (Bilsem.Odul). */
     award() { return Bilsem.Odul ? Bilsem.Odul.award(this.data, dayKey()) : []; },
     streak() { return streak(this.data.days, dayKey()); },
+    weekCount() { return weekCount(this.data.days, dayKey()); },
+    /* Keşif bileti (önerisi 7): geçilen her 3 bölüm 1 bilet kazandırır; bilet kilitli bir bölümün tek turunu açar.
+       Keşif turu yıldız vermez ve kilidi açmaz (bölüm sırası aynı kalır). */
+    biletKazanilan() { return Math.floor(Object.keys(this.data.cats).filter((k) => (this.data.cats[k].yz || 0) > 0).length / BILET_HER); },
+    biletVar() { return Math.max(0, this.biletKazanilan() - ((this.data.bilet && this.data.bilet.n) || 0)); },
+    biletKullan(id) {
+      if (this.biletVar() < 1) return false;
+      const b = this.data.bilet = this.data.bilet || { n: 0, ids: [] };
+      b.n = (b.n || 0) + 1;
+      if (b.ids.indexOf(id) < 0) b.ids.push(id);
+      return true;
+    },
+    /* Deneme sıklığı (önerisi 8): ilk çalışma gününden 14 gün sonra açılır, sonra 7 günde bir kısa deneme.
+       Veli panelinden kapatılabilir (settings.denemeSinir = false). Dönen: { ok, kisa: yalnız kısa mı, acilis: gün, sonraki: gün } */
+    denemeDurum(today) {
+      today = today || dayKey();
+      if (this.data.settings.denemeSinir === false) return { ok: true, kisa: false };
+      const ks = Object.keys(this.data.days).filter((k) => worked(this.data.days, k)).sort();
+      const ilk = ks[0] && ks[0] < today ? ks[0] : today, acilis = addDays(ilk, DENEME_ILK_GUN);
+      if (today < acilis) return { ok: false, kisa: true, acilis: acilis };
+      const son = (this.data.exams || []).map((e) => e.date).filter(Boolean).sort().pop();
+      if (son && addDays(son, 7) > today) return { ok: false, kisa: true, sonraki: addDays(son, 7) };
+      return { ok: true, kisa: true };
+    },
     dailyDone() { const d = this.data.days[dayKey()]; return !!(d && d.daily); },
     addExam(sum) {
       this.data.exams.push(sum);
@@ -376,15 +467,53 @@
       return false;
     },
     spanPlayed() { this.data.span.plays++; },
-    /* Günün görevi: az çalışılan ve zorlanılan kategoriler daha sık gelir. */
+    /* Planlı tekrar: türde yanlış yapıldı; tekrar sayacı bugünden başlar (1, 3, 7 gün sonra). */
+    miss(id, today) {
+      if (!Bilsem.catById(id)) return;
+      this.data.tekrar = this.data.tekrar || {};
+      this.data.tekrar[id] = { from: today || dayKey(), step: 0, at: Date.now() };
+    },
+    /* Günün Görevi'ndeki tekrar sorusu cevaplandı: doğruysa sonraki adım (üçüncüden sonra bitti), yanlışsa baştan. */
+    reviewAnswer(id, ok, today) {
+      const t = this.data.tekrar = this.data.tekrar || {}, e = t[id];
+      if (!ok) { this.miss(id, today); return; }
+      if (!e || e.step >= TEKRAR_GUN.length) return;
+      t[id] = { from: e.from, step: e.step + 1, at: Date.now() };
+    },
+    /* Bugün (ya da daha önce) tekrar zamanı gelmiş türler, en eskisi önce. */
+    dueReviews(today) {
+      today = today || dayKey();
+      const t = this.data.tekrar || {};
+      return Object.keys(t).map((k) => ({ id: k, due: tekrarDue(t[k]) })).filter((x) => x.due && x.due <= today && Bilsem.catById(x.id))
+        .sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id)).map((x) => x.id);
+    },
+    /* Tekrar listesinde bekleyen (henüz bitmemiş) türler ve sıradaki tekrar günleri */
+    pendingReviews() {
+      const t = this.data.tekrar || {};
+      return Object.keys(t).filter((k) => tekrarDue(t[k])).map((k) => ({ id: k, due: tekrarDue(t[k]), step: t[k].step }));
+    },
+    /* Çözümlü örnek: tür ilk kez çıkıyorsa (hiç çözülmemiş ve örneği gösterilmemiş) true */
+    needsIntro(id) { const c = this.data.cats[id]; return !(this.data.tanit || {})[id] && !(c && c.seen > 0); },
+    introSeen(id) { this.data.tanit = this.data.tanit || {}; this.data.tanit[id] = 1; },
+    /* Günlük çalışma süresi (saniye): biten ya da yarıda bırakılan her turun süresi (tur başına en çok 30 dk) eklenir. */
+    addTime(sec) {
+      const d = this.day();
+      d.sure = (d.sure || 0) + Math.max(0, Math.min(1800, Math.round(sec || 0)));
+      return d.sure;
+    },
+    todayTime() { const d = this.data.days[dayKey()]; return (d && d.sure) || 0; },
+    /* Günün görevi: az çalışılan ve zorlanılan kategoriler daha sık gelir. Tekrar zamanı gelen türler (planlı tekrar)
+       önce yerleşir: n sorunun en çok %40'ı (5 soruda 2), `tekrar: true` işaretli. Kalan yerler ağırlıklı çekilir. */
     dailyPlan(rng, n) {
-      const pool = Bilsem.CATS.map((c) => {
+      const due = this.dueReviews().slice(0, Math.max(1, Math.floor(n * 0.4)));
+      const plan0 = due.map((id) => ({ type: id, level: this.workLevel(id), tekrar: true }));
+      const pool = Bilsem.CATS.filter((c) => due.indexOf(c.id) < 0).map((c) => {
         const s = this.cat(c.id);
         const recent = s.recent.slice(-10);
         const acc = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0.5;
         return { id: c.id, w: (1 + (1 - acc) * 2 + (s.seen < 5 ? 1 : 0)) * (c.core ? 2 : 1) };   // asıl konular iki kat ağırlıklı
       });
-      const plan = [];
+      const plan = plan0;
       while (plan.length < n && pool.length) {
         let r = rng.next() * pool.reduce((a, p) => a + p.w, 0), i = 0;
         while (i < pool.length - 1 && r >= pool[i].w) { r -= pool[i].w; i++; }
@@ -419,7 +548,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
+  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);

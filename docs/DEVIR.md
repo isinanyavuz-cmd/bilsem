@@ -2,7 +2,7 @@
 
 Bu belge, projeyi Sinan'la birlikte yürütecek kişinin (ve onun kullandığı yapay zekâ yardımcısının)
 kodu tanıması, doğru çalıştırması ve aynı kurallarla değişiklik yapması için yazıldı.
-Son güncelleme: 2026-12-05 (sürüm kodu `848e0f5`).
+Son güncelleme: 2026-12-06 (oyun mekaniği).
 
 > Bu belgede şifre, anahtar, hesap kimliği ya da çocukla ilgili kişisel bilgi yoktur ve olmamalıdır.
 > Böyle bir bilgi gerekirse Sinan'dan doğrudan iste; depoya yazma.
@@ -188,14 +188,43 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
   `B.catOpen(cats, id, eskiAcik)`.
 - Kademe seçimi yok: her bölüm tek tur ve zorluk tura dağıtılır
   (`B.practiceSpecs`): 5 soru = 1 Kolay + 2 Orta + 2 Zor (7 soru 1-3-3, 10 soru 2-4-4).
+- Uyarlanır tur (2026-12-06): türdeki son 10 cevapta (en az 5 cevap) doğru oranı %60 altıysa 2-2-1, %85 üstüyse 1-1-3
+  (`B.mixFor`, `B.MIX`). Hedef bant %70-85. Geçme kuralı (5'te 3) değişmez.
 - Yıldız: 5 soruda 3/4/5 doğru = 1/2/3 yıldız (`B.PASS = 0.6`). 5'te 3 doğru sıradaki bölümü açar
   (`B.catStar`, `B.catPassed`, `B.catOpen`); açılan bölüm bir daha kilitlenmez.
 - Kayıt: bölümün tek yıldızı `cats[id].yz` (0-3, `Store.setStar`). Eski sürümlerden kalan kademe yıldızları (`stars`)
   ve `bk`, `acik` alanları kayıtta durur ama yazılmaz; okurken `yz` bunların en büyüğüyle tamamlanır.
 - Günün Görevi, deneme ve seviye tespiti kilitten etkilenmez.
 
+### Oyun mekaniği (2026-12-06, araştırma raporundaki 10 öneri)
+
+- **Planlı tekrar:** alıştırma, Günün Görevi ya da denemede yanlış yapılan tür kayıtta `tekrar[tür] = {from, step, at}`
+  olur; yanlış gününden 1, 3 ve 7 gün sonra Günün Görevi'ne "Tekrar" etiketli soru olarak döner (aynı tür, yeni soru;
+  5 soruda en çok 2). Tekrarda doğru bir sonraki adıma, üçüncü doğrudan sonra bitti (`step 3`, kayıt silinmez); yanlış
+  sayacı o günden baştan başlatır. Birleştirmede en yeni `at` kazanır. `Store.miss/reviewAnswer/dueReviews/pendingReviews`.
+- **Çözümlü örnek:** hiç çözülmemiş ve örneği gösterilmemiş türün ilk sorusundan önce tek ekran: tür açıklaması, ipucu,
+  bir Kolay örnek soru doğru şıkkıyla ve açıklamasıyla (`introView`). "Anladım, başla" ya da "Atla"; kayıtta `tanit[tür]=1`.
+  Denemede çıkmaz. Eski hesapta çözülmüş türlerde çıkmaz.
+- **Süreç övgüsü:** doğruda "Kuralı yakaladın!", "Dikkatli baktın!"; zor soruda "Zor soruydu, vazgeçmedin!".
+  Yanlışta ceza dili yok. Sonuç başlıkları "Emeğine sağlık!", "Dikkatli çalıştın!" vb.
+- **Günlük hedef ve mola:** ana sayfada "Bugünkü hedef: Günün Görevi + 1 bölüm turu" şeridi (`days[gün].tur`).
+  Her turun süresi `days[gün].sure`'ye (saniye, tur başına en çok 30 dk) eklenir; gün 20 dakikanın katını geçince sonuç
+  ekranında nazik "Mola zamanı!" kartı. Engel yok.
+- **Haftalık hedef:** gün serisi yerine "bu hafta N / 4 gün" (hafta pazartesi başlar, `U.HAFTA_HEDEF`, `U.weekCount`,
+  `U.weeksMet`). Ana sayfadaki 7 gün şeridi bu haftayı gösterir. Seri rozetleri (`seri3/7/14`, kimlikler aynı) artık
+  "haftalık hedefi 1/4/8 kez tuttur"; eskiden kazanılanlar durur. `Store.streak()` hâlâ var ama arayüzde kullanılmıyor.
+- **Keşif bileti:** geçilen her 3 bölüm 1 bilet (`Store.biletKazanilan/biletVar/biletKullan`, kayıt `bilet {n, ids}`).
+  Kilitli bölüm penceresinden biletle o bölümün bir turu oynanır; keşif turu yıldız vermez, kilidi açmaz, sırayı değiştirmez.
+- **Deneme sıklığı:** `Store.denemeDurum()`: ilk çalışma gününden 14 gün sonra açılır, sonra 7 günde bir yalnız kısa
+  deneme. Veli panelinde "Deneme sınırı: Açık/Kapalı" (`settings.denemeSinir`, varsayılan açık); kapalıyken eski davranış.
+- **İpucu:** alıştırma ve Günün Görevi'nde soru altında "İpucu" düğmesi türün `tip` metnini açar. Yıldızı düşürmez;
+  cevap geçmişine 4. öğe `1` yazılır ve seviye modeli o doğruyu yarım puan sayar (`js/seviye.js credit`). Denemede yok.
+- **Veli paneli:** en üstte "Doğru kullanım" kartı (günde 15-20 dk, haftada 4-5 gün, amaç biçimi tanımak, somut ödüle
+  bağlamama, kaygı işaretleri), bugünkü süre ve tekrar bekleyen türler.
+
 ## 8. Deneme sınavı
 
+- Sıklık sınırı (veli kapatabilir): ilk 2 hafta kapalı, sonra haftada 1 kısa deneme (yukarıda, oyun mekaniği).
 - 20/40/60 soru, soru başına 60 sn (son 10 sn geri sayım), süre bitince otomatik geçiş, geri dönüş yok.
 - Süre bitince seçili şık geçerli sayılır. X ile çıkış onay ister; o ana kadarki cevaplar tür istatistiğine yazılır
   ama deneme tamamlanmış sayılmaz.
