@@ -73,8 +73,8 @@
      Bölümün yıldızı (kayıtta `yz`, 0-3) kalıcıdır. Kademe başına yıldız tutulan eski kayıtlarda bölümün yıldızı
      en iyi kademesindeki yıldızdır (store.js). Günün Görevi, deneme ve seviye tespiti kilitten etkilenmez.
      B.ORDER her alanın kendi içindeki kolaydan zora sırasıdır (alan sayfaları ve analiz kullanır).
-     B.SEQ bu alan sıralarını dönüşümlü serpiştiren tek sıradır; her alanın kendi içindeki sırası korunur
-     (tests/bolum.test.js denetler). Yeni tür eklenirse hem ORDER'a hem SEQ'e eklenmeli. */
+     B.SEQ alan alan düz sıradır (Sinan, 2026-12-06): önce Şekil'in bütün bölümleri, sonra Yön, Sayı, Dikkat, Mantık.
+     ORDER'dan türetilir; yeni tür yalnız ORDER'a eklenir (tests/bolum.test.js denetler). */
   Bilsem.ORDER = {
     gorsel: ['pattern', 'odd', 'sym', 'fillgap', 'matrix', 'analogy', 'overlay', 'stack', 'parts'],
     uzamsal: ['mirror', 'rotate', 'cubes', 'view', 'fold', 'roll', 'net'],
@@ -82,14 +82,7 @@
     dikkat: ['same', 'count', 'shadow', 'diff', 'memory'],
     sozel: ['path', 'balance', 'sudoku', 'cipher'],
   };
-  Bilsem.SEQ = [
-    'pattern', 'mirror', 'numseq', 'same', 'path',
-    'odd', 'rotate', 'sym', 'code', 'count',
-    'cubes', 'balance', 'fillgap', 'matrix', 'view',
-    'machine', 'shadow', 'analogy', 'sudoku', 'fold',
-    'fruit', 'diff', 'overlay', 'roll', 'stack',
-    'cipher', 'equiv', 'memory', 'net', 'parts',
-  ];
+  Bilsem.SEQ = Object.keys(Bilsem.ORDER).reduce((a, k) => a.concat(Bilsem.ORDER[k]), []);
   Bilsem.PASS = 0.6;   // sıradaki bölümün açılması için gereken doğru oranı (5 soruda 3)
   /* Alanın türleri bölüm sırasıyla */
   Bilsem.areaCats = function (area) { return (Bilsem.ORDER[area] || []).map(Bilsem.catById).filter(Boolean); };
