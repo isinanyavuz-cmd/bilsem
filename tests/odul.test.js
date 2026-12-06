@@ -16,16 +16,16 @@ test('unvan toplam yıldızla yükselir, sonraki unvana kalan doğru', () => {
   for (let i = 1; i < O.RANKS.length; i++) assert.ok(O.RANKS[i].min > O.RANKS[i - 1].min);
 });
 
-test('rozetler bir kez verilir ve seri bozulsa da kalır', () => {
+test('rozetler bir kez verilir ve kalır (haftalık hedef: haftada 4 gün)', () => {
   const d = U.blank();
   d.cats.pattern = { stars: [0, 0, 0], yz: 3, seen: 12, ok: 10, ms: 0, recent: [], skill: 1 };
-  d.days = { '2026-12-01': { n: 5, ok: 4, daily: true }, '2026-12-02': { n: 3, ok: 3 }, '2026-12-03': { n: 2, ok: 2 } };
-  const first = O.award(d, '2026-12-03');
+  d.days = { '2026-12-01': { n: 5, ok: 4, daily: true }, '2026-12-02': { n: 3, ok: 3 }, '2026-12-03': { n: 2, ok: 2 }, '2026-12-04': { n: 1, ok: 1 } };
+  const first = O.award(d, '2026-12-04');
   for (const id of ['ilk', 'gorev1', 'seri3', 'tam']) assert.ok(first.includes(id), id);
   assert.ok(!first.includes('zor') && !first.includes('dogru50'));
-  assert.deepStrictEqual(O.award(d, '2026-12-03'), [], 'ikinci kez verilmez');
-  assert.deepStrictEqual(O.award(d, '2026-12-20'), [], 'seri bozulunca yeni rozet yok');
-  assert.strictEqual(d.badges.seri3, '2026-12-03', 'kazanılan rozet kalır');
+  assert.deepStrictEqual(O.award(d, '2026-12-04'), [], 'ikinci kez verilmez');
+  assert.deepStrictEqual(O.award(d, '2026-12-20'), [], 'çalışılmayan haftada yeni rozet yok');
+  assert.strictEqual(d.badges.seri3, '2026-12-04', 'kazanılan rozet kalır');
 });
 
 test('alan rozeti: alandaki her konudan yıldız gerekir', () => {

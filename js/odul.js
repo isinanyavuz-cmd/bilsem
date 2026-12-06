@@ -1,5 +1,5 @@
 /* Ödüller: yıldızlarla yükselen unvanlar ve rozetler (saf; kayıt Bilsem.Store'da durur).
-   İlke: ödül çalışmaya ve emeğe verilir, ceza yoktur. Kazanılan rozet geri alınmaz (gün serisi bozulsa da).
+   İlke: ödül çalışmaya ve emeğe verilir, ceza yoktur. Kazanılan rozet geri alınmaz.
    Deneme sınavı akışı ödül göstermez; denemeden gelen rozetler ana sayfaya dönünce açılır. */
 (function (root) {
   'use strict';
@@ -30,9 +30,10 @@
     { id: 'ilk', name: 'İlk Adım', how: 'İlk soruyu çöz', art: 'roket', ok: (c) => c.seen >= 1 },
     { id: 'gorev1', name: 'Görev Başında', how: 'İlk Günün Görevi\'ni bitir', art: 'yildiz', ok: (c) => c.dailies >= 1 },
     { id: 'gorev10', name: 'Görev Ustası', how: '10 gün Günün Görevi\'ni bitir', art: 'kupa', ok: (c) => c.dailies >= 10 },
-    { id: 'seri3', name: '3 Gün Ateş', how: '3 gün üst üste çalış', art: 'flame', ok: (c) => c.streak >= 3 },
-    { id: 'seri7', name: 'Bir Hafta Ateş', how: '7 gün üst üste çalış', art: 'flame', ok: (c) => c.streak >= 7 },
-    { id: 'seri14', name: 'İki Hafta Ateş', how: '14 gün üst üste çalış', art: 'flame', ok: (c) => c.streak >= 14 },
+    // Gün serisi yerine haftalık hedef (2026-12-06): kimlikler aynı, eskiden kazanılanlar durur
+    { id: 'seri3', name: 'Hafta Tamam', how: 'Haftalık hedefi (haftada 4 gün) bir kez tuttur', art: 'flame', ok: (c) => c.weeks >= 1 },
+    { id: 'seri7', name: 'Dört Hafta', how: 'Haftalık hedefi 4 kez tuttur', art: 'flame', ok: (c) => c.weeks >= 4 },
+    { id: 'seri14', name: 'Sekiz Hafta', how: 'Haftalık hedefi 8 kez tuttur', art: 'flame', ok: (c) => c.weeks >= 8 },
     { id: 'tam', name: 'Üç Yıldız', how: 'Bir alıştırmada 3 yıldız al', art: 'yildiz', ok: (c) => c.maxStars >= 3 },
     // Kademe seçimi kalkınca (2026-12-05) iki rozetin tarifi değişti; kimlikler aynı, kazanılmışsa durur
     { id: 'zor', name: 'Zorlu Tırmanış', how: 'Bir turda zor soruların hepsini doğru yap', art: 'kup-kirmizi', ok: (c) => c.hardClears >= 1 },
@@ -49,7 +50,7 @@
 
   /* Kayıttan rozetlerin baktığı özet. today: 'YYYY-AA-GG' (seri için). */
   function summary(d, today) {
-    const U = Bilsem.StoreUtil, c = { seen: 0, ok: 0, maxStars: 0, full3: 0, hardClears: d.zorTam || 0, areaDone: {}, dailies: 0, streak: 0, spanBest: 0, exams: (d.exams || []).length };
+    const U = Bilsem.StoreUtil, c = { seen: 0, ok: 0, maxStars: 0, full3: 0, hardClears: d.zorTam || 0, areaDone: {}, dailies: 0, streak: 0, weeks: 0, spanBest: 0, exams: (d.exams || []).length };
     const cats = d.cats || {};
     Object.keys(cats).forEach((k) => {
       const s = cats[k];
@@ -64,6 +65,7 @@
     });
     Object.keys(d.days || {}).forEach((k) => { if (d.days[k].daily) c.dailies++; });
     if (U && today) c.streak = U.streak(d.days || {}, today);
+    if (U) c.weeks = U.weeksMet(d.days || {}, U.HAFTA_HEDEF);
     const best = (d.span && d.span.best) || {};
     Object.keys(best).forEach((l) => Object.keys(best[l]).forEach((m) => { if (best[l][m] > c.spanBest) c.spanBest = best[l][m]; }));
     return c;

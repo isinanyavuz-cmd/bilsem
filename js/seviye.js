@@ -31,6 +31,7 @@
   /* Bir cevabın puanı (0..1) ve ağırlığı. h = [kademe, doğru(1/0), saniye] */
   function credit(h) {
     if (!h[1]) return 0;
+    if (h[3]) return 0.5;                            // ipucuyla doğru: yarım puan
     const s = h[2];
     if (!(s > FAST)) return 1;                       // süre bilinmiyorsa da tam puan
     if (s >= SLOW) return SLOW_CREDIT;

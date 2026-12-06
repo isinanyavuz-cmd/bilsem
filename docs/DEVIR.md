@@ -210,11 +210,21 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
 - **Günlük hedef ve mola:** ana sayfada "Bugünkü hedef: Günün Görevi + 1 bölüm turu" şeridi (`days[gün].tur`).
   Her turun süresi `days[gün].sure`'ye (saniye, tur başına en çok 30 dk) eklenir; gün 20 dakikanın katını geçince sonuç
   ekranında nazik "Mola zamanı!" kartı. Engel yok.
+- **Haftalık hedef:** gün serisi yerine "bu hafta N / 4 gün" (hafta pazartesi başlar, `U.HAFTA_HEDEF`, `U.weekCount`,
+  `U.weeksMet`). Ana sayfadaki 7 gün şeridi bu haftayı gösterir. Seri rozetleri (`seri3/7/14`, kimlikler aynı) artık
+  "haftalık hedefi 1/4/8 kez tuttur"; eskiden kazanılanlar durur. `Store.streak()` hâlâ var ama arayüzde kullanılmıyor.
+- **Keşif bileti:** geçilen her 3 bölüm 1 bilet (`Store.biletKazanilan/biletVar/biletKullan`, kayıt `bilet {n, ids}`).
+  Kilitli bölüm penceresinden biletle o bölümün bir turu oynanır; keşif turu yıldız vermez, kilidi açmaz, sırayı değiştirmez.
+- **Deneme sıklığı:** `Store.denemeDurum()`: ilk çalışma gününden 14 gün sonra açılır, sonra 7 günde bir yalnız kısa
+  deneme. Veli panelinde "Deneme sınırı: Açık/Kapalı" (`settings.denemeSinir`, varsayılan açık); kapalıyken eski davranış.
+- **İpucu:** alıştırma ve Günün Görevi'nde soru altında "İpucu" düğmesi türün `tip` metnini açar. Yıldızı düşürmez;
+  cevap geçmişine 4. öğe `1` yazılır ve seviye modeli o doğruyu yarım puan sayar (`js/seviye.js credit`). Denemede yok.
 - **Veli paneli:** en üstte "Doğru kullanım" kartı (günde 15-20 dk, haftada 4-5 gün, amaç biçimi tanımak, somut ödüle
   bağlamama, kaygı işaretleri), bugünkü süre ve tekrar bekleyen türler.
 
 ## 8. Deneme sınavı
 
+- Sıklık sınırı (veli kapatabilir): ilk 2 hafta kapalı, sonra haftada 1 kısa deneme (yukarıda, oyun mekaniği).
 - 20/40/60 soru, soru başına 60 sn (son 10 sn geri sayım), süre bitince otomatik geçiş, geri dönüş yok.
 - Süre bitince seçili şık geçerli sayılır. X ile çıkış onay ister; o ana kadarki cevaplar tür istatistiğine yazılır
   ama deneme tamamlanmış sayılmaz.

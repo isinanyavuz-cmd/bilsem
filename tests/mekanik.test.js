@@ -116,3 +116,74 @@ test('günlük süre: tur başına en çok 30 dk eklenir, cihazlar birleşince b
   const b = U.parse(JSON.stringify(Object.assign(U.blank(), { ts: 1, days: { [k]: { n: 3, ok: 3, sure: 900 } } })));
   assert.strictEqual(U.merge(a, b).days[k].sure, 900);
 });
+
+/* ---------- ikinci kısım: haftalık hedef, keşif bileti, deneme sıklığı, ipucu ---------- */
+
+test('haftalık hedef: hafta pazartesi başlar, boş gün kayıp değildir', () => {
+  assert.strictEqual(U.weekStart('2026-12-06'), '2026-11-30', 'pazar → önceki pazartesi');
+  assert.strictEqual(U.weekStart('2026-11-30'), '2026-11-30');
+  const days = { '2026-11-30': { n: 3 }, '2026-12-02': { n: 5 }, '2026-12-04': { n: 0 }, '2026-12-06': { n: 1 }, '2026-11-29': { n: 9 } };
+  assert.strictEqual(U.weekCount(days, '2026-12-06'), 3);
+  assert.strictEqual(U.weekCount(days, '2026-12-07'), 0, 'yeni hafta sıfırdan, ceza yok');
+  const four = { '2026-11-23': { n: 1 }, '2026-11-24': { n: 1 }, '2026-11-26': { n: 1 }, '2026-11-29': { n: 1 } };
+  assert.strictEqual(U.weeksMet(four, 4), 1);
+  assert.strictEqual(U.weeksMet(days, 4), 0);
+});
+
+test('haftalık rozetler: eski seri rozetleri durur, yenileri haftalık hedefle gelir', () => {
+  const d = U.blank();
+  d.badges = { seri7: '2026-11-20' };
+  ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26'].forEach((k) => { d.days[k] = { n: 2, ok: 1 }; });
+  const got = B.Odul.award(d, '2026-11-26');
+  assert.ok(got.includes('seri3'), 'bir hafta hedef → Hafta Tamam');
+  assert.ok(!got.includes('seri14'));
+  assert.strictEqual(d.badges.seri7, '2026-11-20', 'kazanılmış rozet geri alınmaz');
+});
+
+test('keşif bileti: her 3 geçilen bölümde 1; kullanılınca düşer; birleştirmede kaybolmaz', () => {
+  fresh();
+  ['pattern', 'odd'].forEach((k) => S.setStar(k, 1));
+  assert.strictEqual(S.biletVar(), 0);
+  S.setStar('sym', 2);
+  assert.strictEqual(S.biletVar(), 1);
+  assert.strictEqual(S.biletKullan('net'), true);
+  assert.strictEqual(S.biletVar(), 0);
+  assert.strictEqual(S.biletKullan('cubes'), false, 'bilet yokken kullanılamaz');
+  assert.strictEqual(B.catOpen(S.data.cats, 'net', S.data.eskiAcik), false, 'bilet bölümü açmaz');
+  const a = U.parse(JSON.stringify(S.data)), b = U.parse(JSON.stringify(Object.assign(U.blank(), { ts: 9, bilet: { n: 0, ids: [] } })));
+  assert.strictEqual(U.merge(b, a).bilet.n, 1);
+  assert.deepStrictEqual(U.merge(b, a).bilet.ids, ['net']);
+  assert.deepStrictEqual(U.parse(JSON.stringify({ v: 3, cats: {}, days: {}, exams: [] })).bilet, { n: 0, ids: [] });
+});
+
+test('deneme sıklığı: ilk 14 gün kapalı, sonra 7 günde bir kısa; veli kapatabilir', () => {
+  fresh();
+  S.data.days = { '2026-12-01': { n: 3 } };
+  let d = S.denemeDurum('2026-12-10');
+  assert.strictEqual(d.ok, false);
+  assert.strictEqual(d.acilis, '2026-12-15');
+  d = S.denemeDurum('2026-12-15');
+  assert.deepStrictEqual([d.ok, d.kisa], [true, true]);
+  S.data.exams = [{ date: '2026-12-15', n: 20, ok: 15 }];
+  d = S.denemeDurum('2026-12-20');
+  assert.strictEqual(d.ok, false);
+  assert.strictEqual(d.sonraki, '2026-12-22');
+  assert.strictEqual(S.denemeDurum('2026-12-22').ok, true);
+  S.data.settings.denemeSinir = false;
+  d = S.denemeDurum('2026-12-02');
+  assert.deepStrictEqual([d.ok, d.kisa], [true, false]);
+  fresh();
+  assert.strictEqual(S.denemeDurum('2026-12-06').acilis, '2026-12-20', 'hiç çalışmamış hesapta bugünden 14 gün');
+  assert.strictEqual(U.parse(JSON.stringify({ v: 3, settings: { qn: 5 }, cats: {}, days: {}, exams: [] })).settings.denemeSinir, true);
+});
+
+test('ipucu: ipucuyla doğru cevap istatistikte doğru, seviye modelinde yarım puan', () => {
+  fresh();
+  S.recordAnswer('pattern', 2, true, 5000, true);
+  const c = S.cat('pattern');
+  assert.strictEqual(c.ok, 1);
+  assert.deepStrictEqual(c.hist[0], [2, 1, 5, 1]);
+  const full = B.Seviye.estimate([[2, 1, 5], [2, 1, 5], [2, 1, 5], [2, 1, 5]]).theta;
+  const half = B.Seviye.estimate([[2, 1, 5, 1], [2, 1, 5, 1], [2, 1, 5, 1], [2, 1, 5, 1]]).theta;
+  assert.ok(half < full, 'ipucuyla doğru tam doğrudan düşük: ' + half + ' < ' + full);
+});

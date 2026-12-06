@@ -1106,3 +1106,11 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .card.mola h2 { color: var(--good-ink); }
 .kullanim-list { display: grid; gap: 8px; margin: 0 0 10px; padding-left: 20px; font-size: 15px; line-height: 1.4; }
 @media (max-width: 520px) { .hedef-not { flex-basis: 100%; margin-left: 0; } }
+.bilet-ico { width: 24px; height: 24px; flex: none; }
+.hedef-bilet { display: inline-flex; align-items: center; gap: 6px; font: 800 15px/1.2 var(--font-body); }
+.bilet-btn { display: flex; align-items: center; gap: 10px; }
+.bilet-btn .bilet-ico { width: 36px; height: 36px; }
+.kazanc-bilet { display: inline-flex; align-items: center; gap: 6px; }
+.ipucu-row { display: flex; justify-content: center; }
+.tip.ipucu { text-align: center; }
+.set-not { display: block; font-size: 13px; color: var(--ink-soft); }
