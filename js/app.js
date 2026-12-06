@@ -8,8 +8,13 @@
   const EXAM_Q_SEC = 60;   // denemede her sorunun kendi süresi (saniye)
   const EXAM_LOW = 10;     // son kaç saniyede geri sayım görünür
   const EXAMS = [{ n: 20, name: 'Kısa deneme' }, { n: 40, name: 'Orta deneme' }, { n: 60, name: 'Uzun deneme' }];   // en fazla n × 60 sn = n dakika
-  const PRAISE = ['Harika!', 'Süpersin!', 'Aferin!', 'Tam isabet!', 'Çok iyi!', 'Bravo!'];
-  const CHEER = ['Olsun, birlikte bakalım.', 'Az kaldı!', 'Bir dahakine olacak.'];
+  /* Süreç övgüsü (2026-12-06, oyun mekaniği önerisi 6): kişiyi değil çabayı ve yolu över ("Süpersin" yerine "Kuralı yakaladın").
+     Yanlışta ceza dili yok; açıklamaya yönlendirir. Zor soruda doğruya ayrı cümle. */
+  const PRAISE = ['Kuralı yakaladın!', 'Dikkatli baktın!', 'Sabırla düşündün!', 'Adım adım çözdün!', 'İyi düşündün!', 'Her parçaya tek tek baktın!'];
+  const PRAISE_ZOR = ['Zor soruydu, vazgeçmedin!', 'Zor soruda sabırla düşündün!'];
+  const CHEER = ['Olsun, birlikte bakalım.', 'Yanlışlar da öğretir, açıklamaya bak.', 'Güzel denedin, şimdi kuralı görelim.'];
+  const SPAN_PRAISE = ['Dikkatle baktın!', 'Aklında tuttun!', 'Sırayı korudun!'];
+  const MOLA_DK = 20;   // günlük çalışma bu kadar dakikayı her geçtiğinde nazik mola önerisi (engel yok)
   const DAYS = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 
   let view = 'home';     // home | quiz | result | parent | span
@@ -201,18 +206,25 @@
   /* ---------- oturum kurma ---------- */
   function makeItems(specs) {
     // tekrar engeli ve benzer soruları aralama core.js'de (B.makeRound); testler de aynı yolu kullanır
-    return B.makeRound(specs, rng).map((q) => ({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '' }));
+    // tekrar: Günün Görevi'nde planlı tekrar sorusu (planda her tür bir kez geçer, türüne göre eşlenir)
+    const rev = specs.filter((sp) => sp.tekrar).map((sp) => sp.type);
+    return B.makeRound(specs, rng).map((q) => ({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '', tekrar: rev.indexOf(q.type) >= 0 }));
   }
   function begin(s) {
     stopTimers();
     ses = Object.assign({ idx: 0, startedAt: Date.now(), result: null }, s);
+    /* İlk kez görülen tür (önerisi 1): sorusundan önce tek ekranlık çözümlü örnek. Denemede gösterilmez (gerçek sınav gibi). */
+    if (ses.mode !== 'exam') {
+      const shown = {};
+      ses.items.forEach((it) => { if (!shown[it.q.type] && Store.needsIntro(it.q.type)) { shown[it.q.type] = 1; it.intro = true; } });
+    }
     sheet = null;
     view = 'quiz';
     enter();
   }
   function startPractice(id) {
     const n = Store.data.settings.qn;
-    begin({ mode: 'practice', cat: id, items: makeItems(B.practiceSpecs(id, n)) });   // kademe seçilmez: 1 Kolay, 2 Orta, 2 Zor
+    begin({ mode: 'practice', cat: id, items: makeItems(practiceSpecs(id, n)) });   // kademe seçilmez: 1-2-2, son başarıya göre kayar
   }
   function startDaily(level) {
     const plan = rng.shuffle(Store.dailyPlan(rng, Store.data.settings.qn));
@@ -224,6 +236,16 @@
     const specs = types.map((t, k) => ({ type: t, level: level || B.Exam.examLevel(k, ex.n) }));   // seçilmediyse kolaydan zora
     begin({ mode: 'exam', exam: i, fixed: level || 0, deadline: 0, left: EXAM_Q_SEC, items: makeItems(specs) });
   }
+  /* Uyarlanır tur: türdeki son 10 cevaba göre 2-2-1 / 1-2-2 / 1-1-3 (B.practiceSpecs) */
+  const catRecent = (id) => (Store.data.cats[id] && Store.data.cats[id].recent) || [];
+  const practiceSpecs = (id, n) => B.practiceSpecs(id, n, catRecent(id));
+  /* Turun süresini günlük süreye ekler (mola önerisi ve veli paneli); bir oturum bir kez sayılır. */
+  function logTime() {
+    if (!ses || ses.timed) return 0;
+    ses.timed = true;
+    const before = Store.todayTime(), after = Store.addTime((Date.now() - ses.startedAt) / 1000);
+    return Math.floor(after / (MOLA_DK * 60)) > Math.floor(before / (MOLA_DK * 60)) ? Math.floor(after / 60) : 0;
+  }
   function stopTimers() { clearInterval(clock); clearTimeout(memoT); clock = null; memoT = null; }
 
   function enter() {
@@ -231,6 +253,7 @@
     clearInterval(clock); clock = null;   // önceki sorunun süresi; yenisi soru görününce başlar
     if (ses.mode === 'exam') ses.left = EXAM_Q_SEC;
     const it = cur();
+    if (it.intro) { it.example = it.example || introExample(it.q.type); render(); window.scrollTo(0, 0); return; }   // süre örnekten sonra başlar
     if (it.q.memo && !it.memoSeen) memoT = setTimeout(memoDone, it.q.memo.seconds * 1000);
     else { it.t0 = performance.now(); qClock(); }
     render();
@@ -284,10 +307,12 @@
     it.chosen = i;
     it.ms = performance.now() - it.t0;
     const ok = i === it.q.answer;
-    it.msg = rng.pick(ok ? PRAISE : CHEER);
+    it.msg = rng.pick(ok ? (it.q.level >= B.TOP ? PRAISE_ZOR : PRAISE) : CHEER);
     ses.combo = ok ? (ses.combo || 0) + 1 : 0;   // yanlışta sessizce sıfırlanır, "seri bozuldu" denmez
     it.combo = ok ? Odul.comboText(ses.combo) : '';
     Store.recordAnswer(it.q.type, it.q.level, ok, it.ms);
+    if (it.tekrar) Store.reviewAnswer(it.q.type, ok);   // planlı tekrar: doğruysa sonraki adım, yanlışsa baştan
+    else if (!ok) Store.miss(it.q.type);                 // yanlış yapılan tür 1, 3, 7 gün sonra tekrar gelir
     Store.save();
     beep(ok ? SND.ok : SND.no);
     render();
@@ -311,8 +336,12 @@
       const good = it.chosen === it.q.answer;
       if (good) ok++;
       if (it.chosen == null) blank++;
-      if (ses.mode === 'exam' && it.chosen != null) Store.recordAnswer(it.q.type, it.q.level, good, it.ms);
+      if (ses.mode === 'exam' && it.chosen != null) {
+        Store.recordAnswer(it.q.type, it.q.level, good, it.ms);
+        if (!good) Store.miss(it.q.type);
+      }
     });
+    const mola = logTime();
     const total = ses.items.length, stars = U.starsFor(ok, total);
     const sec = Math.round((Date.now() - ses.startedAt) / 1000);
     const rank0 = Odul.rankFor(Store.totalStars()).i;
@@ -321,6 +350,7 @@
     const prac = ses.mode === 'practice';
     const nx = prac ? B.nextCat(ses.cat) : null, wasOpen = nx ? catOpen(nx.id) : true;
     if (prac) {
+      Store.day().tur = (Store.day().tur || 0) + 1;   // günlük hedef: bugün en az bir bölüm turu
       gained = Store.setStar(ses.cat, stars);
       const zor = ses.items.filter((it) => it.q.level >= B.TOP);
       if (zor.length && zor.every((it) => it.chosen === it.q.answer)) Store.hardClear();
@@ -331,7 +361,7 @@
     else badges = Store.award();   // denemenin sonucu sade kalır; denemeden gelen rozet ana sayfada açılır
     Store.save();
     const rank1 = Odul.rankFor(Store.totalStars());
-    ses.result = { ok: ok, total: total, blank: blank, stars: stars, sec: sec, gained: gained, badges: badges, unlocked: unlocked, rankUp: rank1.i > rank0 ? rank1.name : '' };
+    ses.result = { ok: ok, total: total, blank: blank, stars: stars, sec: sec, gained: gained, badges: badges, unlocked: unlocked, rankUp: rank1.i > rank0 ? rank1.name : '', mola: mola };
     sheet = null;
     view = 'result';
     render();
@@ -348,9 +378,11 @@
     ses.items.forEach((it) => {
       if (it.chosen == null) return;
       Store.recordAnswer(it.q.type, it.q.level, it.chosen === it.q.answer, it.ms);
+      if (it.chosen !== it.q.answer) Store.miss(it.q.type);
       n++;
     });
-    if (n) Store.save();
+    logTime();
+    Store.save();
     ses.result = { abandoned: true, answered: n };
     return n;
   }
@@ -394,8 +426,15 @@
       '<button type="button" class="rozet-btn" data-act="badges"><img src="assets/kil/kupa.webp" alt=""><span><b>' + nb + ' / ' + Odul.BADGES.length + '</b><small>rozet</small></span>' + I.back + '</button>' +
       '</section>';
   }
+  /* Günlük hedef (önerisi 4): Günün Görevi + 1 bölüm turu; 20 dakikayı geçince nazik mola notu */
+  function goalStrip() {
+    const d = Store.data.days[U.dayKey()] || {}, g1 = !!d.daily, g2 = (d.tur || 0) > 0, dk = Math.floor((d.sure || 0) / 60);
+    const ok = (on, txt) => '<span class="hedef-adim' + (on ? ' on' : '') + '"><i aria-hidden="true">' + (on ? '✓' : '') + '</i>' + txt + '</span>';
+    return '<section class="hedef" aria-label="Bugünkü hedef"><b>Bugünkü hedef</b>' + ok(g1, 'Günün Görevi') + ok(g2, '1 bölüm turu') +
+      '<span class="hedef-not">' + (dk >= MOLA_DK ? 'Bugün ' + dk + ' dakika çalıştın. Mola iyi gelir!' : g1 && g2 ? 'Bugünkü hedef tamam, aferin emeğine!' : 'Günde 15-20 dakika yeter.') + '</span></section>';
+  }
   function homeView() {
-    const done = Store.dailyDone(), seri = Store.streak(), bugun = !!(Store.data.days[U.dayKey()] && Store.data.days[U.dayKey()].n > 0);
+    const done = Store.dailyDone(), seri = Store.streak(), bugun = !!(Store.data.days[U.dayKey()] && Store.data.days[U.dayKey()].n > 0), tekrar = Store.dueReviews().length;
     const pname = user && user.name ? esc(user.name) : 'Enes';
     return '<div class="page home">' +
       '<header class="top"><div class="brand">' +
@@ -405,11 +444,12 @@
       '<span class="chip">' + I.flame + '<b>' + Store.streak() + '</b><small>gün üst üste</small></span></span></div>' +
       '<span class="brand-sub">2. ve 3. sınıf genel yetenek alıştırmaları</span></div></div>' +
       '<button type="button" class="btn btn-ghost btn-sm parent-corner" data-act="parent">Veli paneli</button></header>' +
-      progressCard() +
+      progressCard() + goalStrip() +
       '<section class="hero">' +
       '<button type="button" class="hero-card hero-daily" data-act="daily">' +
       '<span class="hc"><span class="hc-title">Günün Görevi</span><span class="hc-text">' +
       (done ? 'Bugünkü görev tamam.' : Store.data.settings.qn + ' soru · ' + Store.data.settings.qn + ' dakika') +
+      (tekrar ? '<span class="tekrar-not">' + tekrar + ' türde tekrar zamanı' + (done ? '; görevi bir daha oyna' : '') + '</span>' : '') +
       (seri && !bugun ? '<span class="seri-not">' + I.flame + 'Bugün de çalış, serin ' + (seri + 1) + '. güne çıksın!</span>' : '') +
       '</span><span class="hero-go">' + (done ? 'Tekrar oyna' : 'Başla') + I.back + '</span></span></button>' +
       '<button type="button" class="hero-card hero-exam" data-act="exam-pick">' + I.exam +
@@ -448,6 +488,7 @@
   }
   function quizView() {
     const it = cur(), q = it.q, cat = B.catById(q.type), exam = ses.mode === 'exam';
+    if (it.intro && !exam) return introView(it);
     const area = ' style="--area: var(--a-' + cat.area + ')"';
     if (q.memo && !it.memoSeen) {
       return '<div class="page quiz memo"' + area + '>' + quizTop() + '<h1>Resimlere iyi bak!</h1>' +
@@ -456,7 +497,7 @@
         (exam ? '' : '<button type="button" class="btn btn-ghost" data-act="memo-done">Hazırım</button>') + '</div>';
     }
     const answered = it.chosen != null && !exam, last = ses.idx === ses.items.length - 1;
-    const tag = exam ? '' : '<span class="q-tag">' + cat.name + ' · ' + B.LEVEL_NAMES[q.level] + '</span>';   // gerçek sınavda tür ve kademe yazmaz
+    const tag = exam ? '' : '<span class="q-tag' + (it.tekrar ? ' tekrar-tag' : '') + '">' + (it.tekrar ? 'Tekrar · ' : '') + cat.name + ' · ' + B.LEVEL_NAMES[q.level] + '</span>';   // gerçek sınavda tür ve kademe yazmaz
     const prompt = '<div class="q-prompt"><h1>' + q.prompt + '</h1>' +
       (trVoice ? '<button type="button" class="icon-btn" data-act="speak" aria-label="Soruyu sesli oku">' + I.sound + '</button>' : '') + '</div>';
     const stem = q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '';
@@ -473,6 +514,31 @@
       html += '<div class="exam-nav"><button type="button" class="btn btn-sun" data-act="next">' + (last ? 'Bitir' : 'Sonraki') + '</button></div>';
     }
     return html + '</div>';
+  }
+
+  /* ---------- çözümlü örnek (ilk kez görülen tür) ---------- */
+  /* Türden bir Kolay soru üretir; cevabı ve açıklamasıyla gösterilir. Turun sorusu değildir, sayılmaz. */
+  function introExample(type) {
+    for (let t = 0; t < 8; t++) { try { return B.generate(type, 1, rng); } catch (e) { /* yeniden dene */ } }
+    return null;
+  }
+  function introView(it) {
+    const q = it.example, cat = B.catById(it.q.type);
+    const area = ' style="--area: var(--a-' + cat.area + ')"';
+    const ex = q ? '<div class="ornek-soru"><p class="ornek-baslik">Örnek soru: <b>' + q.prompt + '</b></p>' +
+      (q.memo ? '<div class="paper stem">' + q.memo.html + '</div><p class="note">Bu resim birkaç saniye görünür, sonra kapanır ve soru gelir.</p>' : '') +
+      (q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '') + optsHtml(q, { chosen: q.answer }, 'done') +
+      '<p class="tip"><b>Doğru cevap ' + LETTERS[q.answer] + ' şıkkı.</b> ' + q.explain + '</p></div>' : '';
+    return '<div class="page quiz tanitim"' + area + '>' + quizTop() +
+      '<div class="tanit-head">' + enes('dusun') + '<div><span class="q-tag">Yeni soru türü</span><h1>' + cat.name + ': nasıl çözülür?</h1>' +
+      '<p>' + cat.desc + '. <b>İpucu:</b> ' + cat.tip + '</p></div></div>' + ex +
+      '<div class="result-actions"><button type="button" class="btn btn-sun" data-act="intro-ok">Anladım, başla</button>' +
+      '<button type="button" class="btn btn-ghost" data-act="intro-ok">Atla</button></div></div>';
+  }
+  /* Nazik mola önerisi (önerisi 4): engellemez, yalnızca söyler */
+  function molaCard(dk) {
+    return '<div class="card mola" role="status"><h2>Mola zamanı!</h2><p>Bugün ' + dk + ' dakikadır çalışıyorsun. Kısa bir mola beynine iyi gelir: kalk, su iç, 10 kez zıpla. ' +
+      'İstersen sonra devam edersin.</p></div>';
   }
 
   /* ---------- sayı hafızası ---------- */
@@ -608,7 +674,7 @@
       : span.ok ? 'Sıradaki sayı ' + g.len + ' basamaklı.' : 'Aynı uzunlukta yeni bir sayı gelecek. Kalan can: ' + g.lives + '.';
     return open + '<div class="paper span-result">' + rows + '</div>' +
       '<div class="fb ' + (span.ok ? 'fb-ok' : 'fb-no') + '" role="status">' + enes(span.ok ? 'sevinc' : 'selam') +
-      '<div class="fb-msg"><b>' + (span.ok ? rng.pick(PRAISE) : 'Olmadı, bir daha deneyelim.') + '</b>' + nextInfo + '</div>' +
+      '<div class="fb-msg"><b>' + (span.ok ? rng.pick(SPAN_PRAISE) : 'Olmadı, bir daha deneyelim.') + '</b>' + nextInfo + '</div>' +
       '<button type="button" class="btn btn-sun" data-act="span-next">' + (g.over ? 'Bitir' : 'Devam') + '</button></div></div>';
   }
 
@@ -641,15 +707,16 @@
   }
   function resultView() {
     const r = ses.result, exam = ses.mode === 'exam', p = r.ok / r.total;
-    const title = p >= 0.9 ? 'Harikasın!' : p >= 0.7 ? 'Çok iyi gidiyorsun!' : p >= 0.5 ? 'Güzel çalıştın!' : 'Denemeye devam!';
+    const title = p >= 0.9 ? 'Emeğine sağlık!' : p >= 0.7 ? 'Dikkatli çalıştın!' : p >= 0.5 ? 'Güzel çalıştın!' : 'Her deneme öğretir!';
     let sub;
     if (ses.mode === 'practice') {
       const best = catStar(ses.cat), nx = B.nextCat(ses.cat);
-      sub = B.catById(ses.cat).name + (r.stars ? '' : ' · Yıldız için ' + r.total + ' sorudan en az ' + passNeed(r.total) + ' tanesini doğru yapmalısın' +
+      sub = B.catById(ses.cat).name + (r.stars ? '' : ' · Açıklamalara bakıp bir daha dene. Yıldız için ' + r.total + ' sorudan ' + passNeed(r.total) + ' doğru yeterli' +
         (nx && !catOpen(nx.id) ? '; o zaman sıradaki bölüm de açılır' : '')) +
         (r.stars && !r.gained && best ? ' · Bu bölümdeki en iyin ' + best + ' yıldız' + (best < 3 ? '; geçersen yeni yıldız kazanırsın' : '') : '');
     } else if (ses.mode === 'daily') {
-      sub = 'Günün görevi' + (ses.fixed ? ' (' + B.LEVEL_NAMES[ses.fixed] + ')' : '') + ' tamamlandı. ' + Store.streak() + ' gündür üst üste çalışıyorsun.';
+      const tk = ses.items.filter((it) => it.tekrar).length;
+      sub = 'Günün görevi' + (ses.fixed ? ' (' + B.LEVEL_NAMES[ses.fixed] + ')' : '') + ' tamamlandı.' + (tk ? ' ' + tk + ' tekrar sorusu vardı.' : '') + ' ' + Store.streak() + ' gündür üst üste çalışıyorsun.';
     } else {
       sub = EXAMS[ses.exam].name + ' · ' + (ses.fixed ? B.LEVEL_NAMES[ses.fixed] : 'karışık kademe') + ' · ' + r.blank + ' boş · süre ' + fmtTime(r.sec);
     }
@@ -657,6 +724,7 @@
     if (!exam) html += '<div class="big-stars">' + [0, 1, 2].map((i) => star(i < r.stars)).join('') + '</div>';
     if (!exam && (r.gained || (r.badges && r.badges.length) || r.rankUp || r.unlocked)) html = CONFETTI + html;
     html += '<div class="score">' + r.ok + '<small> / ' + r.total + ' doğru</small></div><p class="result-sub">' + sub + '</p></div><div class="res-side">';
+    if (r.mola) html += molaCard(r.mola);
     if (!exam) html += rewardCard(r);
     if (ses.mode !== 'practice') html += '<div class="card"><h2>Konulara göre</h2>' + areaBars(ses.items) + '</div>';
     html += '<div class="card card-review"><div class="review-head"><h2>Sorulara tekrar bak</h2><p class="qchip-key"><span class="qchip ok">✓</span>doğru <span class="qchip no">✗</span>yanlış <span class="qchip blank">–</span>boş</p></div><div class="qchips">' + ses.items.map((it, i) => {
@@ -707,6 +775,20 @@
       '<p class="note">Nasıl hesaplanır: her konuda son 40 cevaba bakılır; hangi kademede çözüldüğü, doğru olup olmadığı ve ne kadar sürdüğü birlikte değerlendirilir. Bir kademedeki soruların yaklaşık %70\'ini doğru yapıyorsa o kademededir. Hızlı doğru cevaplar seviyeyi daha çok yükseltir; uzun süren doğrular da sayılır ama biraz daha az. Son cevaplar daha ağır basar. Az veride tahmin temkinlidir, birkaç cevapla birden değişmez. Alıştırmadaki "Sana uygun seviye" ve Günün Görevi\'ndeki "Bana uygun" seçeneği bu seviyeyi kullanır.</p></div>';
   }
 
+  /* Veliye "doğru kullanım" kartı (önerisi 10) ve bu cihazdaki planlı tekrar durumu */
+  function usageCard() {
+    const dk = Math.floor(Store.todayTime() / 60), pend = Store.pendingReviews().sort((a, b) => a.due.localeCompare(b.due));
+    const fmtD = (k) => k.split('-').reverse().slice(0, 2).join('.');
+    return '<div class="card kullanim"><h2>Doğru kullanım</h2><ul class="kullanim-list">' +
+      '<li><b>Günde 15-20 dakika, haftada 4-5 gün</b> yeterli. Uzun ve yoğun çalışma ek kazanç getirmez, isteksizlik yapabilir. Uygulama 20 dakikada mola önerir.</li>' +
+      '<li><b>Amaç soru biçimlerini tanımak ve sınavda rahat olmak.</b> MEB\'e göre hazırlıkla zekâ artmaz ve BİLSEM seçmesi bir sınav değil, bir değerlendirmedir.</li>' +
+      '<li><b>Sonuca değil çabaya övgü:</b> "Ne kadar dikkatli baktın" deyin. Yıldızları ekran süresi ya da oyuncak gibi ödüllere bağlamayın.</li>' +
+      '<li><b>Deneme sınavını seyrek kullanın:</b> ilk iki hafta gerekmez, sonra haftada en çok bir kısa deneme yeterli. İncelemeyi birlikte yapın.</li>' +
+      '<li><b>Kaygı işaretlerinde ara verin:</b> ağlama, oynamaktan kaçınma, uyku sorunu görürseniz birkaç gün bırakın.</li>' +
+      '<li>Yanlış yapılan türler 1, 3 ve 7 gün sonra Günün Görevi\'nde tekrar sorusu olarak gelir; ilk kez çıkan türde önce çözümlü bir örnek gösterilir.</li></ul>' +
+      '<div class="set-row"><span>Bugünkü çalışma süresi</span><b>' + dk + ' dk</b></div>' +
+      '<div class="set-row"><span>Tekrar bekleyen türler</span><b>' + (pend.length ? pend.map((x) => B.catById(x.id).name + ' (' + fmtD(x.due) + ')').join(', ') : 'yok') + '</b></div></div>';
+  }
   function parentView() {
     const rows = B.CATS.map((c) => ({ c: c, s: Store.cat(c.id), e: Store.level(c.id) }));
     const seen = rows.reduce((a, r) => a + r.s.seen, 0), ok = rows.reduce((a, r) => a + r.s.ok, 0), ms = rows.reduce((a, r) => a + r.s.ms, 0);
@@ -753,6 +835,7 @@
       '<div class="tile"><b>' + Math.round(ms / 60000) + ' dk</b><span>soru başında geçen süre</span></div>' +
       '<div class="tile"><b>' + Store.streak() + '</b><span>gün üst üste çalışma</span></div></div>' +
       '<button type="button" class="card an-open" data-act="analiz"><span><b>Grafik analizi ve ' + esc(user && user.name ? user.name : 'çocuğun') + ' haritası</b><small>Soru türlerine göre doğruluk ve süre, güçlü ve zayıf türler, sıradaki çalışma önerisi</small></span>' + I.back + '</button>' +
+      usageCard() +
       levelCard(rows) +
       '<div class="card"><h2>Son 7 gün: çözülen soru sayısı</h2>' + week + '</div>' +
       '<div class="card"><h2>Öneriler</h2>' + advice + '</div>' +
@@ -791,8 +874,15 @@
   function starNeed(n, s) { for (let k = 0; k <= n; k++) if (U.starsFor(k, n) >= s) return k; return n; }
   /* Turdaki kademe dağılımı: "1 kolay, 2 orta, 2 zor" */
   function mixText(id) {
-    const sp = B.practiceSpecs(id, Store.data.settings.qn);
+    const sp = practiceSpecs(id, Store.data.settings.qn);
     return B.LEVELS.map((lv) => sp.filter((x) => x.level === lv).length + ' ' + B.LEVEL_NAMES[lv].toLocaleLowerCase('tr')).join(', ');
+  }
+  /* Uyarlanır turun açıklaması: dağılım kaydıysa çocuğa nedenini söyler */
+  function mixNote(id) {
+    const m = B.mixFor(catRecent(id));
+    if (m === 'kolay') return '<p class="note">Son cevaplarına göre bu turda biraz daha çok kolay soru var. Kuralı oturtunca zor sorular artar.</p>';
+    if (m === 'zor') return '<p class="note">Bu türde çok iyisin! Bu turda daha çok zor soru var.</p>';
+    return '';
   }
   function dilimNote(id) {
     const n = Store.data.settings.qn, nx = B.nextCat(id), a = passNeed(n), b = starNeed(n, 2);
@@ -810,7 +900,7 @@
         '<p class="tip"><b>İpucu:</b> ' + c.tip + '</p><div class="levels">' +
         '<button type="button" class="level rec" data-act="start" data-id="' + c.id + '"><span>' + (yz ? 'Tekrar oyna' : 'Başla') +
         '<small>' + n + ' soru: ' + mixText(c.id) + '</small></span>' + starsRow(yz) + '</button>' +
-        '</div>' + dilimNote(c.id);
+        '</div>' + dilimNote(c.id) + mixNote(c.id);
     } else if (sheet.kind === 'kilit') {
       const c = B.catById(sheet.id), p = B.prevCat(c.id), n = Store.data.settings.qn, t = B.nextToPlay(Store.data.cats, Store.data.eskiAcik);
       body = '<div class="sheet-head"><span class="cat-ico kilitli-ico">' + icon(c.id) + '<span class="kilit-ico">' + I.lock + '</span></span><div><h2>' + c.name + '</h2><p>Bu bölüm henüz kilitli.</p></div>' + closeBtn + '</div>' +
@@ -992,7 +1082,7 @@
 
   /* ---------- olaylar ---------- */
   const actions = {
-    home() { abandonExam(); stopTimers(); ses = null; span = null; sheet = null; view = 'home'; homeBadges(); render(); window.scrollTo(0, 0); },
+    home() { abandonExam(); if (ses && !ses.result && view === 'quiz') { logTime(); Store.save(); } stopTimers(); ses = null; span = null; sheet = null; view = 'home'; homeBadges(); render(); window.scrollTo(0, 0); },
     badges() { sheet = { kind: 'badges' }; render(); },
     'span-pick'() { sheet = { kind: 'span' }; render(); },
     'span-go'(el) { spanStart(el.dataset.mode); },
@@ -1022,6 +1112,14 @@
     exam(el) { startExam(Number(el.dataset.i), sheet.level || 0); },
     pick(el) { pick(Number(el.dataset.i)); },
     next: next,
+    'intro-ok'() {
+      const it = cur();
+      if (!it || !it.intro || view !== 'quiz') return;
+      it.intro = false;
+      Store.introSeen(it.q.type);
+      Store.save();
+      enter();
+    },
     'memo-done'() { if (ses && ses.mode !== 'exam') memoDone(); },
     quit() { sheet = { kind: 'quit' }; render(); },
     review(el) {
