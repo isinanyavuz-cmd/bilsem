@@ -291,15 +291,25 @@
   }
 
   /* Üstten görünüş: yapıyla aynı açıda duran eşkenar dörtgen ızgara, her karede o kulenin tepe küpünün rengi (boş: zemin). */
-  function topGrid(top, x0, y0, s) {
-    const W = top.length, D = top[0].length, a = s * 0.866, b = s * 0.5;
-    let o = '';
+  /* Üstten görünüş: düz kare ızgara (Sinan 2026-12-06: eğik çizim üstten bakış gibi görünmüyor). Satırlar y (alt satır sol yüz
+     tarafı), sütunlar x (sağ sütun sağ yüz tarafı). Her karede o kulenin tepe küpünün rengi; boş kule zemin rengi. */
+  function topGrid(top, x0, y0, c) {
+    const W = top.length, D = top[0].length, gap = c * 0.08;
+    let o = S.board(x0 - 4, y0 - 4, W * c + 8, D * c + 8, { rx: 8 });
     for (let x = 0; x < W; x++) for (let y = 0; y < D; y++) {
-      const cx = x0 + (x - y) * a, cy = y0 + (x + y) * b, t = top[x][y] < 0 ? null : S.CUBE_TONES[top[x][y]];
-      o += '<path d="M' + S.r1(cx) + ' ' + S.r1(cy) + 'l' + S.r1(a) + ' ' + S.r1(b) + 'l' + S.r1(-a) + ' ' + S.r1(b) + 'l' + S.r1(-a) + ' ' + S.r1(-b) + 'Z" fill="' + (t ? t.fill : S.STIL.tile) +
-        '" stroke="' + (t ? t.edge : S.STIL.boardLine) + '" stroke-width="' + S.STIL.W.thin + '" stroke-linejoin="round"/>';
+      const px = x0 + x * c + gap / 2, py = y0 + y * c + gap / 2, t = top[x][y] < 0 ? null : S.CUBE_TONES[top[x][y]];
+      o += t ? S.block(px, py, c - gap, c - gap, t, { rx: c * 0.16, flat: true })
+        : '<rect x="' + S.r1(px) + '" y="' + S.r1(py) + '" width="' + S.r1(c - gap) + '" height="' + S.r1(c - gap) + '" rx="' + S.r1(c * 0.16) + '" class="bz-cell" fill="' + S.STIL.tile + '"/>';
     }
     return o;
+  }
+  /* ızgaranın 8 dönüş/ayna hâli: şıklarda doğru cevabın döndürülmüşü olmasın (yön okumaya göre iki doğru çıkmasın) */
+  function gridForms(g) {
+    const rot = (m) => m[0].map((_, j) => m.map((r) => r[j]).reverse()), flip = (m) => m.map((r) => r.slice().reverse());
+    const out = [];
+    let m = g;
+    for (let i = 0; i < 4; i++) { out.push(m, flip(m)); m = rot(m); }
+    return out.map((x) => x.map((r) => r.join('')).join('/'));
   }
   function viewTop(rng, level) {
     const dims = level === 1 ? [2, 2] : [3, 3], maxH = level === 1 ? 2 : 3;
@@ -315,8 +325,9 @@
       const c = S.cubes(h, 40, null, null, (x, y, z) => col[x][y][z]), W = c.w + 40, H = c.h + 70;
       const stem = S.svg(W, H, '<g transform="translate(20 66)">' + c.inner + '</g>' + S.eye(W / 2, 22, 46, 1) +
         S.arrow(W / 2, 40, W / 2, 62, { color: S.STIL.accent }), { maxW: Math.min(W * 1.2, 360) });
-      const sc = 100 / (dims[0] + dims[1]) / 0.866 * 0.92;
-      const mk = (tp) => ({ html: S.svg(100, 100, topGrid(tp, 50 + (dims[1] - dims[0]) * sc * 0.866 / 2, 50 - (dims[0] + dims[1]) * sc * 0.5 / 2, sc), { cls: 'opt-svg' }), key: 't' + tp.map((r) => r.join('')).join('/') });
+      const cs = 80 / Math.max(dims[0], dims[1]);
+      const mk = (tp) => ({ html: S.svg(100, 100, topGrid(tp, 50 - dims[0] * cs / 2, 50 - dims[1] * cs / 2, cs), { cls: 'opt-svg' }), key: 't' + tp.map((r) => r.join('')).join('/') });
+      const forms = new Set(gridForms(top));
       const copy = () => top.map((r) => r.slice());
       const wrong = [];
       under.forEach((p) => { const w = copy(); w[p[0]][p[1]] = col[p[0]][p[1]][h[p[0]][p[1]] - 2]; wrong.push(w); });
@@ -327,13 +338,15 @@
         else { const x2 = rng.int(0, dims[0] - 1), y2 = rng.int(0, dims[1] - 1), v = w[x][y]; w[x][y] = w[x2][y2]; w[x2][y2] = v; }
         wrong.push(w);
       }
+      const wrongOk = wrong.filter((w) => !gridForms(w).some((k) => forms.has(k)));
+      if (wrongOk.length < 3) continue;
       const q = {
         prompt: 'Göz yapıya tam üstten bakıyor. Göz hangi renkleri görür?',
         stem: stem,
         meta: { heights: h, colors: col, top: top, kind: 'top' },
         explain: 'Üstten bakınca her kulenin yalnız en üstteki küpü görünür; alttaki küplerin rengi görünmez.',
       };
-      return Q.finish(rng, q, mk(top), wrong.map(mk));
+      return Q.finish(rng, q, mk(top), wrongOk.map(mk));
     }
     throw new Error('üstten görünüş üretilemedi');
   }
