@@ -277,25 +277,7 @@
         '. Üstteki basamakların altında görünmeyen küpler de var.';
       return Q.finishNum(rng, q, total, { min: 1, prefer: [steps.length * rows, total - 1, total + 1] });
     }
-    if (level >= 2 && rng.chance(0.3)) {
-      // renk sayma: her sütun tek renk, böylece gizli küplerin rengi de bellidir (tepe küpünden anlaşılır)
-      const dm = level === 2 ? [3, 3] : rng.pick([[4, 3], [3, 4]]), mh = level === 2 ? 3 : 4;
-      const st = heights(rng, dm[0], dm[1], mh, level === 2 ? [10, 17] : [16, 26]);
-      for (let t = 0; t < 200; t++) {
-        const col = st.h.map((r) => r.map(() => rng.int(0, 2))), target = rng.int(0, 2);
-        let ans = 0, vis = 0;
-        st.h.forEach((r, x) => r.forEach((v, y) => { if (col[x][y] === target) { ans += v; if (v) vis++; } }));
-        if (ans < 3 || ans === st.total || vis < 2) continue;
-        const nm = S.CUBE_TONES[target].name, c = S.cubes(st.h, level === 2 ? 44 : 36, tone, null, (x, y) => col[x][y]);
-        q.prompt = 'Her kuledeki küplerin hepsi aynı renkte. Bu yapıda kaç tane ' + nm + ' küp var?';
-        q.stem = S.svg(c.w, c.h, c.inner, { maxW: Math.min(360, c.w * 1.25) });
-        q.meta = { heights: st.h, colors: col, target: target, answer: ans, kind: 'color' };
-        const tops = [];
-        st.h.forEach((r, x) => r.forEach((v, y) => { if (v && col[x][y] === target) tops.push(v); }));
-        q.explain = 'Tepesi ' + nm + ' olan kulelerin hepsi ' + nm + '. Bu kulelerin yükseklikleri: ' + tops.join(' + ') + ' = ' + ans + '. Alttaki gizli küpleri de saymayı unutma.';
-        return Q.finishNum(rng, q, ans, { min: 1, prefer: [vis, ans - 1, ans + 1] });
-      }
-    }
+    // (renkli kule sayma 2026-12-06'da kaldırıldı, Sinan: görünmeyen küplerin rengi hakkında yorum yapılamaz)
     const dims = rng.pick([null, [[3, 2], [2, 3], [3, 3]], [[3, 3]], [[4, 3], [3, 4], [4, 4]], [[4, 4], [4, 4], [5, 4]]][level]);
     const maxH = level < 3 ? 3 : 4, range = [null, [5, 9], [11, 17], [18, 26], [26, 40]][level];
     const st = heights(rng, dims[0], dims[1], maxH, range), c = S.cubes(st.h, level < 3 ? 44 : 36, tone, null, true), lt = layerText(st.h, maxH);
