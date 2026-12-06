@@ -267,6 +267,8 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
   harf ya da bayrak/L; Ayna'da 'animal' türü (yöne bakan 1-3 resim, `FACING` listesi gen-spatial.js). Katlama'da biçimli delikler
   (Kolay kare/üçgen, Orta yarım daire, Zor ok; delik `[r, c, tür]`, açılınca aynalanır, "aynalanmadan kopyalanmış" çeldiricisi).
   Simetri Orta/Zor %40 iki renkli (renk de yansır).
+- Üçüncü dalga 3. kısım: Benzetme Orta/Zor'da şekli değiştiren kural ('corner': köşe sayısı bir artar, üçgen -> kare -> beşgen -> altıgen);
+  Terazi Zor'da dengeli zincirde şekil grubu şıkları ("hangi grup bir A kadar ağır", `meta.groups`, anahtar 'g' + B sayısı + '|' + C sayısı).
 - Yapılmadı (sonraki dalga): küp sayma "önce-sonra", üstten plan + sayılar, tangram siluetleri, desen blokları (üçgen ızgara).
 - Şekil seçimi (2026-12-06, yeni şekiller ilk dalga): havuzdan şekil `S.pickShapes(rng, havuz, n)` ile seçilir; karışan çiftler
   (`S.CLASH`: beşgen-altıgen, daire-dilimli daire, ay-yarım daire, damla-kalp) aynı soruya girmez.

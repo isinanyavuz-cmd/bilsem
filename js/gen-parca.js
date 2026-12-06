@@ -249,7 +249,10 @@
       const forms = P.map((p) => qvariants(p).map(qsig).sort()[0]);
       if (forms[0] === forms[1]) continue;
       const whole = qnorm(P[0].concat(P[1]));
-      return { whole: whole, pieces: P.map(qnorm) };
+      // çözüm resmi için parçaların bütündeki yeri (ayrı ayrı normalleştirilince üst üste biniyordu)
+      const u = P[0].concat(P[1]), r0 = Math.min.apply(null, u.map((t) => t[0])), c0 = Math.min.apply(null, u.map((t) => t[1]));
+      const placed = P.map((p) => p.map((t) => [t[0] - r0, t[1] - c0, t[2]]));
+      return { whole: whole, pieces: P.map(qnorm), placed: placed };
     }
     throw new Error('yarım kareli bulmaca üretilemedi');
   }
@@ -324,10 +327,10 @@
     const q = { stem: S.svg(W, H + 24, inner, { maxW: Math.min(W * 1.6, 460) }) };
     q.prompt = 'Bu parçalar' + (turn ? ' (döndürülebilir)' : '') + ' boşluk kalmadan birleşince hangi şekil olur?';
     const c2 = 14, Dw = qdims(Z.whole);
-    const sol = S.svg(Dw[1] * c2 + 8, Dw[0] * c2 + 8, Z.pieces.map((p, i) => drawQ(p, colors[i], 4, 4, c2)).join(''), { cls: 'ex-svg' });
+    const sol = S.svg(Dw[1] * c2 + 8, Dw[0] * c2 + 8, Z.placed.map((p, i) => drawQ(p, colors[i], 4, 4, c2)).join(''), { cls: 'ex-svg' });
     q.explain = 'Parçalar şöyle yerleşir: ' + sol + 'Eğik kenarlar birbirine oturur: iki yarım kare yan yana gelince bir tam kare olur. ' +
       'Öbür şekillerin büyüklüğü aynı ama bir yarım kare başka yerde ya da başka yöne bakıyor; parçalar' + (turn ? ', döndürülse bile,' : '') + ' onları tam dolduramaz.';
-    q.meta = { mode: 'yarim', whole: Z.whole, pieces: Z.pieces, turn: turn };
+    q.meta = { mode: 'yarim', whole: Z.whole, pieces: Z.pieces, placed: Z.placed, turn: turn };
     q.sim = 'y' + qvariants(Z.whole).map(qsig).sort()[0];
     const right = opt(Z.whole, turn ? rng.int(0, 3) : 0), few = (d) => d.halves <= right.halves;
     const ds = rng.shuffle(cands).map((cl) => opt(cl, turn ? rng.int(0, 3) : 0));

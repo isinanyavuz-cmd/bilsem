@@ -300,6 +300,31 @@
         q.meta = { kind: kind, m: m, ans: ans };
       }
       q.meta.balanced = true;
+      // üçüncü dalga: şekil grubu şıkları (%40, zincirde). "Hangi grup tek bir A'yı dengeler?" Doğru grup karışık (B ve C);
+      // çeldiricilerin bir kısmı aynı sayıda şekilden oluşur, şekil saymak yetmez.
+      if (kind === 'chain' && rng.chance(0.4)) {
+        const k = q.meta.k, m = q.meta.m, wA = k * m, w = (g) => g[0] * m + g[1];
+        const goods = [];
+        for (let b = 1; b < k; b++) { const c = (k - b) * m; if (b + c <= 5) goods.push([b, c]); }
+        if (goods.length) {
+          const good = rng.pick(goods), n0 = good[0] + good[1], bad = [];
+          for (let b = 0; b <= 4; b++) for (let c = 0; c <= 5; c++) if (b + c >= 2 && b + c <= 5 && w([b, c]) !== wA && !(b === k && c === 0)) bad.push([b, c]);
+          const same = rng.shuffle(bad.filter((g) => g[0] + g[1] === n0)), near = rng.shuffle(bad.filter((g) => g[0] + g[1] !== n0 && Math.abs(w(g) - wA) <= m));
+          const gOpt = (g) => {
+            const items = Array(g[0]).fill(Bf).concat(Array(g[1]).fill(C)), per = items.length <= 2 ? 2 : 3, sz = items.length <= 2 ? 40 : 28;
+            const rows = Math.ceil(items.length / per);
+            return { html: S.svg(100, 100, items.map((f, i) => { const r = Math.floor(i / per), inRow = Math.min(per, items.length - r * per), c = i - r * per;
+              return S.figAt(f, 50 - inRow * sz / 2 + c * sz, 50 - rows * sz / 2 + r * sz, sz); }).join(''), { cls: 'opt-svg' }), key: 'g' + g[0] + '|' + g[1] };
+          };
+          const gl = [[[A], rep(Bf, k), 0], [[Bf], rep(C, m), 0]];
+          q.prompt = 'İki terazi de dengede. Hangi şekil grubu tek bir ' + S.name(A) + ' kadar ağırdır?';
+          q.stem = scalesSvg(gl);
+          q.explain = 'Bir ' + S.name(A) + ' ' + k + ' ' + S.name(Bf) + ' eder; her ' + S.name(Bf) + ' de ' + m + ' ' + S.name(C) + '. Doğru grupta ' + good[0] + ' ' + S.name(Bf) + ' ve ' +
+            good[1] + ' ' + S.name(C) + ' var: ' + good[0] + ' × ' + m + ' + ' + good[1] + ' = ' + wA + ' ' + S.name(C) + ' eder.';
+          q.meta.groups = true; q.meta.good = good;
+          return Q.finish(rng, q, gOpt(good), same.slice(0, 2).concat(near, same.slice(2), rng.shuffle(bad)).map(gOpt));
+        }
+      }
       q.prompt = 'İlk iki terazi dengede. Üçüncü teraziyi dengelemek için soru işaretli kefeye kaç tane ' + S.name(C) + ' konmalı?';
       q.stem = scalesSvg(list);
       q.explain = why;
