@@ -116,7 +116,9 @@ Node içinde soru üretmek: `const B = require('./tests/load.js'); B.generate('m
   çocuğun oturumu etkilenmez. Çocuk girişliyken adres çubuğuna `.../yonetici.html` yazmak da olur.
 - Yönetici sayfası merkezdir: Soru denetimi, Görsel galeri ve Uygulama kartları + giriş yapanlar listesi.
   Bütün yönetici sayfalarının üst çubuğunda "Uygulamaya dön" ve öbür sayfalar bulunur.
-- Grafik analizi veli panelinin içindedir (veli şifresi; çocuğun kendi verisi).
+- Veli paneli ve içindeki grafik analizi **şifresizdir** (2026-12-06, Sinan'ın isteği): ana ekrandaki "Veli paneli" düğmesi
+  doğrudan açar. Çocuk da girebildiği için "Bütün ilerlemeyi sil" kutuya SİL yazılmadan çalışmaz. Eski kayıtlardaki
+  `settings.pin` (şifre özeti) silinmez, sync bozulmasın diye durur ama hiçbir yerde okunmaz.
 - Sayfa listesi tek yerde: `js/kullanici.js` içindeki `PAGES`. Yeni sayfa eklenince oraya (ve `tools/galeri.html` üstündeki çubuğa) yaz;
   `tests/sayfa-baglanti.test.js` denetler.
 

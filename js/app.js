@@ -771,7 +771,6 @@
       '<div class="set-row"><span>Ses efektleri</span>' + seg('sound', [[true, 'Açık'], [false, 'Kapalı']], set.sound) + '</div>' +
       '<div class="set-row"><span>Sayı Hafızası\'nda yazarken süre</span>' + seg('spanTypeTimed', [[true, 'Süreli'], [false, 'Süresiz']], set.spanTypeTimed !== false) + '</div>' +
       '<div class="set-row"><span>Alıştırma ve Günün Görevi\'nde soru sayısı</span>' + seg('qn', B.ROUND_CHOICES.map((v) => [v, String(v)]), set.qn) + '</div>' +
-      '<div class="set-row"><span>Veli şifresi</span><button type="button" class="btn btn-ghost btn-sm" data-act="pin-change">Değiştir</button></div>' +
       '<div class="set-row"><span>Bütün ilerlemeyi sil</span><button type="button" class="btn btn-ghost btn-sm" data-act="reset-ask">Sıfırla</button></div>' +
       '</div>' +
       '<div class="card"><h2>Sınav hakkında</h2>' +
@@ -780,7 +779,7 @@
       '<p class="note">İlerleme hesabında saklanır; hangi cihazla girersen aynı ilerlemeyi görürsün.</p></div></div>';
   }
 
-  /* Analiz ekranı (js/analiz.js): veli panelinin içinden açılır, şifre arkasındadır */
+  /* Analiz ekranı (js/analiz.js): veli panelinin içinden açılır */
   function analizView() {
     return '<div class="page parent analiz">' +
       '<header class="parent-top"><button type="button" class="icon-btn" data-act="parent-back" aria-label="Veli paneline dön">' + I.back + '</button><h1>Grafik analizi</h1></header>' +
@@ -846,27 +845,6 @@
         '<div class="levels">' + Span.MODES.map((m) => '<button type="button" class="level' + (m.id === 'both' ? ' rec' : '') + '" data-act="span-go" data-mode="' + m.id + '"><span>' + m.name +
           '<small>' + (rec[m.id] ? lv.name + ' rekoru: ' + rec[m.id] + ' basamak' : lv.name + ' düzeyde henüz oynanmadı') + '</small></span></button>').join('') + '</div>' +
         '<p class="note">Doğru yazınca sayı bir basamak uzar, en çok ' + Span.MAX + ' basamak.' + (timed ? ' Süre bitince o ana kadar yazdığın sayılır.' : '') + ' Üç yanlışta oyun biter.</p>';
-    } else if (sheet.kind === 'pin') {
-      body = '<div class="sheet-head"><div><h2>Veli paneli</h2><p>Devam etmek için veli şifresini yaz.</p></div>' + closeBtn + '</div>' +
-        '<form class="pin-form" data-form="pin" autocomplete="off">' +
-        '<input id="pin" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" aria-label="Veli şifresi"' + (sheet.wrong ? ' aria-invalid="true"' : '') + '>' +
-        (sheet.wrong ? '<p class="pin-err" role="alert">Şifre yanlış. Tekrar dene.</p>' : '') +
-        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button><button type="submit" class="btn btn-sun">Giriş</button></div>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-act="pin-forgot">Şifremi unuttum</button></form>';
-    } else if (sheet.kind === 'pinset') {
-      const first = !Store.hasPin();
-      body = '<div class="sheet-head"><div><h2>' + (first ? 'Veli şifresi belirle' : 'Yeni veli şifresi') + '</h2><p>' +
-        (first ? 'Veli paneli bir şifreyle korunur. Çocuğunun bilmediği 4–12 rakamlı bir şifre seç.' : '4–12 rakamlı yeni şifreyi iki kez yaz.') + '</p></div>' + closeBtn + '</div>' +
-        '<form class="pin-form" data-form="pinset" autocomplete="off">' +
-        '<label class="field"><span>Şifre</span><input id="pin" name="a" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="new-password"></label>' +
-        '<label class="field"><span>Şifre (tekrar)</span><input name="b" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="new-password"></label>' +
-        (sheet.err ? '<p class="pin-err" role="alert">' + esc(sheet.err) + '</p>' : '') +
-        '<p class="note">Şifre hesabında saklanır; her cihazda aynıdır. Unutursan hesaptan çıkıp yeniden giriş yaparak yenisini belirleyebilirsin.</p>' +
-        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button><button type="submit" class="btn btn-sun">Kaydet</button></div></form>';
-    } else if (sheet.kind === 'pinforgot') {
-      body = '<div class="sheet-head"><div><h2>Veli şifresini mi unuttun?</h2><p>Yeni şifre belirlemek için önce hesabının şifresiyle (ya da Google veya Apple ile) yeniden giriş yapman gerekir.</p></div>' + closeBtn + '</div>' +
-        '<p class="tip">Çıkış yap, sonra yeniden giriş yap. Girişten sonraki ' + PIN_RESET_MIN + ' dakika içinde Veli paneli düğmesine basınca yeni şifre belirleyebilirsin. İlerleme hesabında saklı olduğu için kaybolmaz.</p>' +
-        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button>' + outBtn('btn-sun', 'logout', 'Çıkış yap') + '</div>';
     } else if (sheet.kind === 'badges' || sheet.kind === 'badges-new') {
       const got = Store.data.badges || {}, fresh = sheet.kind === 'badges-new';
       const list = fresh ? sheet.ids.map(Odul.badge).filter(Boolean) : Odul.BADGES.slice().sort((a, b) => (got[b.id] ? 1 : 0) - (got[a.id] ? 1 : 0));
@@ -914,8 +892,12 @@
         '<p class="tip">İnternete bağlanınca ilerleme kendiliğinden gönderilir. Sonra çıkış yapabilirsin.</p>' +
         '<div class="sheet-actions">' + outBtn('btn-bad', 'logout-force', 'Yine de çık') + '<button type="button" class="btn btn-sun" data-act="close">Vazgeç</button></div>';
     } else if (sheet.kind === 'reset') {
+      /* Veli paneli şifresiz: çocuk da açabilir. Bu yüzden silme, kutuya SİL yazılmadan yapılmaz. */
       body = '<div class="sheet-head"><div><h2>İlerleme silinsin mi?</h2><p>Bütün yıldızlar, gün serisi ve istatistikler silinir. Bu işlem geri alınamaz.</p></div></div>' +
-        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button><button type="button" class="btn btn-bad" data-act="reset">Sil</button></div>';
+        '<form class="pin-form" data-form="reset" autocomplete="off" novalidate>' +
+        '<label class="field"><span>Onaylamak için kutuya <b>SİL</b> yaz</span><input name="w" class="pin-input login-input" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="10"' + (sheet.err ? ' aria-invalid="true"' : '') + '></label>' +
+        (sheet.err ? '<p class="pin-err" role="alert">' + esc(sheet.err) + '</p>' : '') +
+        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button><button type="submit" class="btn btn-bad">Sil</button></div></form>';
     } else if (sheet.kind === 'review') {
       wide = true;
       const i = sheet.i, it = ses.items[i], q = it.q, cat = B.catById(q.type);
@@ -1026,20 +1008,9 @@
     'span-ok': spanOk,
     'span-next': spanNext,
     'span-again'() { sheet = { kind: 'span' }; render(); },
-    parent() {
-      // şifre yoksa ya da hesaba az önce yeniden giriş yapıldıysa yeni şifre belirlenir
-      sheet = !Store.hasPin() || pinResetOpen() ? { kind: 'pinset' } : { kind: 'pin', wrong: false };
-      render();
-      const inp = app.querySelector('#pin'); if (inp) inp.focus();
-    },
+    parent() { sheet = null; view = 'parent'; render(); window.scrollTo(0, 0); },   // veli paneli şifresiz açılır
     analiz() { if (view !== 'parent') return; view = 'analiz'; render(); window.scrollTo(0, 0); },
     'parent-back'() { if (view !== 'analiz') return; view = 'parent'; render(); window.scrollTo(0, 0); },
-    'pin-forgot'() { sheet = pinResetOpen() ? { kind: 'pinset' } : { kind: 'pinforgot' }; render(); },
-    'pin-change'() {
-      if (view !== 'parent') return;
-      sheet = { kind: 'pinset' }; render();
-      const inp = app.querySelector('#pin'); if (inp) inp.focus();
-    },
     cat(el) { sheet = { kind: catOpen(el.dataset.id) ? 'cat' : 'kilit', id: el.dataset.id }; render(); },
     'go-cat'(el) { const id = el.dataset.id; if (B.catById(id)) { sheet = { kind: catOpen(id) ? 'cat' : 'kilit', id: id }; render(); } },
     'exam-pick'() { sheet = { kind: 'exam', level: 0 }; render(); },
@@ -1070,8 +1041,11 @@
       Store.save();
       render();
     },
-    'reset-ask'() { sheet = { kind: 'reset' }; render(); },
-    reset() { Store.reset(); sheet = null; render(); },
+    'reset-ask'() {
+      if (view !== 'parent') return;
+      sheet = { kind: 'reset' }; render();
+      const inp = app.querySelector('[data-form=reset] [name=w]'); if (inp) inp.focus();
+    },
     account() { sheet = { kind: 'account' }; render(); },
     'rename-ask'() {
       sheet = { kind: 'rename' }; render();
@@ -1114,7 +1088,6 @@
 
   async function socialAuth(kind) {
     if (!window.BilsemAuth || authBusy) return;
-    markLoginTry();
     authBusy = true; authErr = ''; render();
     try { await BilsemAuth[kind](); } catch (err) { authErr = err.message || 'Giriş yapılamadı.'; }
     authBusy = false; render();
@@ -1131,7 +1104,7 @@
     const bad = authMode === 'in' ? window.BilsemLogin.checkSignIn(email, pw) : window.BilsemLogin.checkSignUp(shown, pw, pw2El ? pw2El.value : pw);
     const pw2 = pw2El ? pw2El.value : '';
     if (bad) { showAuthErr(bad.msg, bad.field, pw, pw2); return; }
-    markLoginTry(); authBusy = true; render();
+    authBusy = true; render();
     let err = null;
     try {
       if (authMode === 'in') await BilsemAuth.signIn(email, pw);
@@ -1240,7 +1213,6 @@
     }
     if (user && user.uid === d.user.uid) { user = d.user; render(); return; }   // yalnızca ad güncellendi (yeni hesap)
     Store.attach(d.user.uid, d.cloud, d.offline);   // bu cihazdaki kaydı hesabın kaydıyla birleştirir (internet yoksa yerel kayıtla devam)
-    takeLoginTry();
     user = d.user; clearAuthForm();
     view = 'home'; sheet = null;
     homeBadges();   // eski kayıtta hak edilmiş rozetler de ilk açılışta verilir
@@ -1248,7 +1220,7 @@
   });
   /* başka bir cihazdan gelen ilerleme birleşti: soru ya da oyun sürmüyorsa ekranı yenile */
   window.addEventListener('bilsem:synced', () => {
-    if (user && view !== 'quiz' && view !== 'span' && !(sheet && /^pin/.test(sheet.kind))) render();
+    if (user && view !== 'quiz' && view !== 'span' && !(sheet && sheet.kind === 'reset')) render();
   });
   setTimeout(() => { if (user === undefined) { loadFailed = true; render(); } }, 12000);
 
@@ -1265,23 +1237,6 @@
     fn(el);
     if (!had && sheet) opener = el.dataset.act;
   });
-
-  /* Veli şifresi: çocuğun ayarları ve ilerlemeyi kazara değiştirmesini önlemek için; gerçek bir güvenlik önlemi değildir.
-     Şifre hesabın kaydında durur (Store.setPin). Unutulursa: hesaptan çıkıp yeniden giriş yapılır; girişten sonraki
-     PIN_RESET_MIN dakika içinde eski şifre sorulmadan yenisi belirlenebilir. Yeniden giriş hesap şifresini (ya da
-     Google/Apple onayını) istediği için bu yol yalnızca hesabın sahibine açıktır. Açık kalan bir oturumun
-     kendiliğinden geri yüklenmesi sayılmaz; giriş düğmesine basılmış olmalı. */
-  const PIN_RESET_MIN = 10;
-  const LOGIN_TRY_KEY = 'bilsem.loginTry';
-  let pinResetUntil = 0;
-  function markLoginTry() { try { sessionStorage.setItem(LOGIN_TRY_KEY, String(Date.now())); } catch (e) { /* önemli değil */ } }
-  function takeLoginTry() {
-    let t = 0;
-    try { t = Number(sessionStorage.getItem(LOGIN_TRY_KEY)) || 0; sessionStorage.removeItem(LOGIN_TRY_KEY); } catch (e) { t = 0; }
-    // Google/Apple yönlendirmesi sayfayı yeniden yükler; giriş denemesi en çok 10 dakika önce başlamış olmalı
-    if (t && Date.now() - t < 10 * 60000) pinResetUntil = Date.now() + PIN_RESET_MIN * 60000;
-  }
-  function pinResetOpen() { return Date.now() < pinResetUntil; }
 
   /* Hesap aç: e-posta yazılınca ilk kutu artık giriş adı değil, ekranda görünen ad olur; etiket ona göre değişir. */
   document.addEventListener('input', (e) => {
@@ -1301,22 +1256,16 @@
     const f = e.target;
     if (f && f.dataset && f.dataset.form === 'auth') { e.preventDefault(); submitAuth(f); return; }
     if (f && f.dataset && f.dataset.form === 'rename') { e.preventDefault(); submitRename(f); return; }
-    if (f && f.dataset && f.dataset.form === 'pinset') {
-      e.preventDefault();
-      if (Store.hasPin() && view !== 'parent' && !pinResetOpen()) { sheet = { kind: 'pin', wrong: false }; render(); return; }
-      const a = f.querySelector('[name=a]').value.trim(), b = f.querySelector('[name=b]').value.trim();
-      const err = !Store.validPin(a) ? 'Şifre 4 ile 12 arasında rakamdan oluşmalı.' : a !== b ? 'İki şifre aynı değil. Tekrar yaz.' : '';
-      if (err) { sheet = { kind: 'pinset', err: err }; render(); const inp = app.querySelector('#pin'); if (inp) inp.focus(); return; }
-      Store.setPin(a);
-      pinResetUntil = 0;
-      sheet = null; view = 'parent'; render(); window.scrollTo(0, 0);
+    if (!f || !f.dataset || f.dataset.form !== 'reset') return;
+    e.preventDefault();
+    if (view !== 'parent') return;
+    const w = f.querySelector('[name=w]').value.trim().toLocaleUpperCase('tr');
+    if (w !== 'SİL') {
+      sheet = { kind: 'reset', err: 'Silmek için kutuya SİL yaz. Vazgeçmek için Vazgeç\'e bas.' }; render();
+      const inp = app.querySelector('[data-form=reset] [name=w]'); if (inp) inp.focus();
       return;
     }
-    if (!f || f.dataset.form !== 'pin') return;
-    e.preventDefault();
-    if (Store.checkPin(f.querySelector('#pin').value)) { sheet = null; view = 'parent'; render(); window.scrollTo(0, 0); return; }
-    sheet = { kind: 'pin', wrong: true }; render();
-    const inp = app.querySelector('#pin'); if (inp) inp.focus();
+    Store.reset(); sheet = null; render();
   });
   /* Fotoğraf seçme girdisi #app'in dışında durur: tablette galeri açılınca sayfa arka plana düşer, geri gelince
      eşitleme ekranı yeniden çizebilir. Girdi ekranla birlikte silinseydi seçilen fotoğrafın "change" olayı kaybolurdu.

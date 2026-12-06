@@ -194,7 +194,7 @@ test('mergeCloud: buluttaki ilerleme bu cihazdakine eklenir, bulut boşsa kayıt
   });
 });
 
-test('merge: bir cihazda veli şifresi belirlenince, öbür cihazda sonradan soru çözülmesi şifreyi geri almaz', () => {
+test('merge: bir cihazda ayar değişince, öbür cihazda sonradan soru çözülmesi ayarı geri almaz', () => {
   withEnv(() => {
     const realNow = Date.now;
     let now = 1000;
@@ -203,8 +203,8 @@ test('merge: bir cihazda veli şifresi belirlenince, öbür cihazda sonradan sor
       // iki cihaz aynı kayıtla başlar
       Store.data = U.parse(progressWith(1)); Store.save();
       const start = JSON.stringify(Store.data);
-      // A: veli şifresini belirler
-      now = 2000; Store.data = U.parse(start); Store.setPin('4826');
+      // A: sesi kapatır
+      now = 2000; Store.data = U.parse(start); Store.data.settings.sound = false; Store.save();
       const a = U.parse(JSON.stringify(Store.data));
       // B (internetsiz): daha sonra soru çözer, ayarlara dokunmaz
       now = 3000; Store.data = U.parse(start); Store.recordAnswer('cubes', 1, true, 500); Store.save();
@@ -212,14 +212,14 @@ test('merge: bir cihazda veli şifresi belirlenince, öbür cihazda sonradan sor
       for (const [x, y] of [[a, b], [b, a]]) {
         const m = U.merge(x, y);
         Store.data = m;
-        assert.equal(Store.checkPin('4826'), true, 'şifre korunur');
+        assert.equal(m.settings.sound, false, 'ayar korunur');
         assert.equal(m.cats.cubes.seen, 4, 'B\'nin ilerlemesi de gelir');
       }
-      // B sonra şifreyi değiştirirse o kazanır
-      now = 4000; Store.data = U.parse(JSON.stringify(b)); Store.setPin('1111');
+      // B sonra ayarı değiştirirse o kazanır
+      now = 4000; Store.data = U.parse(JSON.stringify(b)); Store.data.settings.qn = 10; Store.save();
       const m2 = U.merge(a, U.parse(JSON.stringify(Store.data)));
       Store.data = m2;
-      assert.equal(Store.checkPin('1111'), true);
+      assert.equal(m2.settings.qn, 10);
     } finally { Date.now = realNow; }
   });
 });
