@@ -21,7 +21,7 @@
     const q = { prompt: 'Üstteki şeklin tıpatıp aynısı hangisi?' };
     if (rng.chance(0.6)) {
       const n = level + 3, colors = level === 4 ? 4 : 3, k = [0, 7, 11, 15, 21][level];
-      const pal = rng.sample(COL, 4), m = randCells(rng, n, k, colors);
+      const pal = S.pickColors(rng, 4), m = randCells(rng, n, k, colors);   // yeniden boyanan kare renk körlüğünde de ayırt edilsin
       const mk = (g) => ({ html: S.gridSvg(g, pal), key: G.key(g) });
       const nud = (g) => G.nudge(rng, g, colors, ['move', 'recolor', 'move']);
       const wrong = Q.spread(rng, m, nud, G.key).map(mk);
@@ -32,8 +32,8 @@
     }
     // şekil dizisi; en zor düzeyde şekillerin yönü de değişir
     const len = [0, 4, 6, 8, 9][level], turning = level === 4;
-    const shapes = rng.sample(turning ? ['arrow', 'triangle', 'heart', 'drop'] : ['circle', 'square', 'triangle', 'star', 'heart', 'plus'], level < 3 ? 3 : 4);
-    const cols = rng.sample(COL, 3);
+    const shapes = S.pickShapes(rng, turning ? ['arrow', 'triangle', 'heart', 'drop'] : ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'diamond', 'moon', 'drop', 'arrow'], level < 3 ? 3 : 4);
+    const cols = S.pickColors(rng, 3);
     let seq;
     do {
       seq = Array.from({ length: len }, () => ({ shape: rng.pick(shapes), color: rng.pick(cols), rot: turning ? rng.pick([0, 90, 180, 270]) : 0 }));
@@ -57,12 +57,13 @@
   };
 
   /* ---------- Şekil Sayma ---------- */
-  const CNT = ['circle', 'square', 'triangle', 'star', 'heart', 'plus'];
+  const CNT = ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'diamond', 'moon', 'drop'];
 
   /* İç içe şekiller: tepeden yelpaze gibi açılan üçgenler, kareli alan, köşegenli kare */
   function nested(rng, tier) {
     const q = {}, INK = S.INK, PAPER = S.STIL.paper, LW = S.STIL.W.bold;
-    const kind = rng.pick(tier === 1 ? ['fan', 'grid'] : tier === 2 ? ['fan', 'fanline', 'grid'] : ['fanline', 'fanline', 'grid', 'diag']);
+    // köşegenli kare (8) En Zor kalkınca Orta'ya alındı; Zor'a köşegen + orta çizgili kare (16) eklendi
+    const kind = rng.pick(tier === 1 ? ['fan', 'grid', 'diag'] : tier === 2 ? ['fan', 'fanline', 'grid', 'diag16'] : ['fanline', 'fanline', 'grid', 'diag', 'diag16']);
     let total, why, inner, W, H, prefer, dims = {};
     if (kind === 'fan' || kind === 'fanline') {
       const lines = kind === 'fan' ? 0 : tier === 2 ? 1 : rng.pick([1, 2]);
@@ -106,6 +107,13 @@
       q.prompt = 'Bu şekilde toplam kaç kare var? Büyük küçük hepsini say.';
       why = 'Kareleri boyuna göre say: ' + parts.join(', ') + '. Toplam ' + total + ' kare.';
       prefer = [rows * cols, rows * cols + 1, total - 1];
+    } else if (kind === 'diag16') {
+      total = 16; W = 236; H = 236;
+      inner = '<rect x="8" y="8" width="220" height="220" fill="' + PAPER + '" stroke="' + INK + '" stroke-width="' + LW + '" stroke-linejoin="round"/>' +
+        '<path d="M8 8L228 228M228 8L8 228M118 8V228M8 118H228" stroke="' + INK + '" stroke-width="' + LW + '" stroke-linecap="round"/>';
+      q.prompt = 'Bu şekilde toplam kaç üçgen var? Büyük küçük hepsini say.';
+      why = 'Çizgiler kareyi 8 küçük üçgene böler. İki küçük üçgen kenar boyunca birleşince 4 orta üçgen olur. Köşegenler kareyi ikiye bölünce de 4 büyük üçgen çıkar. 8 + 4 + 4 = 16 üçgen.';
+      prefer = [8, 12, 14];
     } else {
       total = 8; W = 236; H = 236;
       inner = '<rect x="8" y="8" width="220" height="220" fill="' + PAPER + '" stroke="' + INK + '" stroke-width="' + LW + '" stroke-linejoin="round"/>' +
@@ -124,9 +132,9 @@
   B.GEN.count = function (rng, level) {
     if (level > 1 && rng.chance(0.5)) return nested(rng, level - 1);
     // dağınık şekiller: renk ve şekle (en zor düzeyde boya da) göre say
-    const cols = [0, 5, 6, 7, 7][level], rows = level === 1 ? 3 : 4, bySize = level === 4;
+    const cols = [0, 5, 6, 7, 7][level], rows = level === 1 ? 3 : 4, bySize = level === 4 || level === 3 && rng.chance(0.3);   // boya göre sayma En Zor'dan Zor'a taşındı
     const total = level === 1 ? rng.int(12, 14) : level === 2 ? rng.int(18, 21) : rng.int(23, 26), k = rng.int(level === 1 ? 2 : 3, level < 3 ? 6 : 7);
-    const shapes = rng.sample(CNT, level < 3 ? 4 : 5), colors = rng.sample(COL, 4);
+    const shapes = S.pickShapes(rng, CNT, level < 3 ? 4 : 5), colors = S.pickColors(rng, 4);   // renk ayırt edici: renk körlüğünde karışan çift yok
     const tShape = shapes[0], tColor = colors[0], tSmall = rng.chance(0.5);
     const isTarget = (f) => f.shape === tShape && f.color === tColor && (!bySize || f.small === tSmall);
     const items = [];

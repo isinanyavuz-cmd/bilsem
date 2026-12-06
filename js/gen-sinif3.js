@@ -211,12 +211,12 @@
   }
   function rollSvg(views) {
     const n = views.length, size = n === 2 ? 60 : 50, gap = n === 2 ? 34 : 20;
-    const cs = views.map((v) => S.isoCube(v, size)), W = n * cs[0].w + (n - 1) * gap + 8;
+    const cs = views.map((v) => S.isoCube(v, size, { marks: true })), W = n * cs[0].w + (n - 1) * gap + 8;
     let inner = '';
     cs.forEach((c, i) => { inner += '<g transform="translate(' + r1(4 + i * (c.w + gap)) + ' 2)">' + c.inner + '</g>'; });
     return S.svg(W, cs[0].h + 4, inner, { maxW: n === 2 ? 330 : 420 });
   }
-  const colorOpt = S.swatchOpt;
+  const colorOpt = S.markOpt;   // küp yüzlerindeki gibi renk + işaret (renk körlüğü)
   const cap = (s) => s[0].toLocaleUpperCase('tr') + s.slice(1);
   const listTr = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' ve ' + a[a.length - 1] : a[0]);
 
@@ -253,7 +253,7 @@
     }
     const n = views.length, nb = nbrs(views);
     const q = { stem: rollSvg(views) };
-    q.prompt = 'Aynı küpün ' + (n === 2 ? 'iki' : 'üç') + ' farklı görünümü var. ' + cap(nameOf(target)) + ' yüzün tam karşısındaki yüz hangi renk?';
+    q.prompt = 'Aynı küpün ' + (n === 2 ? 'iki' : 'üç') + ' farklı görünümü var. ' + cap(nameOf(target)) + ' (' + S.MARK_NAMES[target] + ') yüzün tam karşısındaki yüz hangi renk?';
     const pairs = [target].concat(PAL.filter((c) => c !== target && c !== answer && PAL.indexOf(c) < PAL.indexOf(opp[c]))).map((c) => nameOf(c) + ' ↔ ' + nameOf(opp[c]));
     q.explain = 'Aynı resimde yan yana görünen yüzler komşudur; komşu yüzler karşılıklı olamaz. ' +
       (nb.length === 4

@@ -73,15 +73,32 @@
     hexagon: { name: 'altıgen', gen: 'altıgenin', abl: 'altıgenden', sym: 180, d: '<polygon points="' + polyPts(6, 38) + '"/>' },
     star: { name: 'yıldız', gen: 'yıldızın', abl: 'yıldızdan', sym: 360, d: '<polygon points="' + starPts(40, 17) + '"/>' },
     heart: { name: 'kalp', gen: 'kalbin', abl: 'kalpten', sym: 360, d: '<path d="M0 33C-14 21-38 7-38-12C-38-26-27-34-16-34C-8-34-2-29 0-23C2-29 8-34 16-34C27-34 38-26 38-12C38 7 14 21 0 33Z"/>' },
-    plus: { name: 'artı', sym: 90, d: '<path d="M-12 -36H12V-12H36V12H12V36H-12V12H-36V-12H-12Z"/>' },
-    arrow: { name: 'ok', sym: 360, d: '<path d="M0 -40L32 -4H14V38H-14V-4H-32Z"/>' },
-    moon: { name: 'ay', sym: 360, d: '<path d="M18 -36A36 36 0 0 0 18 36A44 44 0 0 1 18 -36Z"/>' },
-    drop: { name: 'damla', sym: 360, d: '<path d="M0 -40C8 -24 26 -6 26 12A26 26 0 0 1 -26 12C-26 -6 -8 -24 0 -40Z"/>' },
-    semi: { name: 'yarım daire', sym: 360, d: '<path d="M-36 18A36 36 0 0 1 36 18Z"/>' },
-    pac: { name: 'dilimli daire', sym: 360, d: '<path d="M0 0L31 -18A36 36 0 1 0 31 18Z"/>' },
-    flag: { name: 'bayrak', sym: 360, chiral: true, d: '<path d="M-22 -40H-13V-36L26 -20L-13 -4V40H-22Z"/>' },
-    ell: { name: 'L şekli', sym: 360, chiral: true, d: '<path d="M-28 -38H-4V14H30V38H-28Z"/>' },
+    plus: { name: 'artı', gen: 'artının', abl: 'artıdan', sym: 90, d: '<path d="M-12 -36H12V-12H36V12H12V36H-12V12H-36V-12H-12Z"/>' },
+    arrow: { name: 'ok', gen: 'okun', abl: 'oktan', sym: 360, d: '<path d="M0 -40L32 -4H14V38H-14V-4H-32Z"/>' },
+    moon: { name: 'ay', gen: 'ayın', abl: 'aydan', sym: 360, d: '<path d="M18 -36A36 36 0 0 0 18 36A44 44 0 0 1 18 -36Z"/>' },
+    drop: { name: 'damla', gen: 'damlanın', abl: 'damladan', sym: 360, d: '<path d="M0 -40C8 -24 26 -6 26 12A26 26 0 0 1 -26 12C-26 -6 -8 -24 0 -40Z"/>' },
+    semi: { name: 'yarım daire', gen: 'yarım dairenin', abl: 'yarım daireden', sym: 360, d: '<path d="M-36 18A36 36 0 0 1 36 18Z"/>' },
+    pac: { name: 'dilimli daire', gen: 'dilimli dairenin', abl: 'dilimli daireden', sym: 360, d: '<path d="M0 0L31 -18A36 36 0 1 0 31 18Z"/>' },
+    flag: { name: 'bayrak', gen: 'bayrağın', abl: 'bayraktan', sym: 360, chiral: true, d: '<path d="M-22 -40H-13V-36L26 -20L-13 -4V40H-22Z"/>' },
+    ell: { name: 'L şekli', gen: 'L şeklinin', abl: 'L şeklinden', sym: 360, chiral: true, d: '<path d="M-28 -38H-4V14H30V38H-28Z"/>' },
   };
+
+  /* Küçük boyda birbirine karışan şekiller: aynı soruda birlikte kullanılmaz. */
+  const CLASH = [['pentagon', 'hexagon'], ['circle', 'pac'], ['moon', 'semi'], ['drop', 'heart']];
+  const clashes = (list) => CLASH.some((c) => list.indexOf(c[0]) >= 0 && list.indexOf(c[1]) >= 0);
+  /* Havuzdan n şekil: karışan çift birlikte gelmez. */
+  function pickShapes(rng, pool, n) {
+    for (let t = 0; t < 300; t++) { const s = rng.sample(pool, n); if (!clashes(s)) return s; }
+    throw new Error('karışmayan şekil seçilemedi');
+  }
+  /* Renk körlüğünde karışan renk çiftleri (kırmızı-yeşil, mavi-mor, kırmızı-turuncu). Renk tek ayırt edici
+     olduğunda bu çiftler aynı soruda kullanılmaz; en çok 4 renk böyle seçilebilir (daha çoğu için ikinci ipucu ekle). */
+  const CB_CLASH = [['red', 'green'], ['blue', 'purple'], ['red', 'orange']];
+  const cbClashes = (list) => CB_CLASH.some((c) => list.indexOf(c[0]) >= 0 && list.indexOf(c[1]) >= 0);
+  function pickColors(rng, n, pool) {
+    for (let t = 0; t < 300; t++) { const s = rng.sample(pool || COLOR_IDS, n); if (!cbClashes(s)) return s; }
+    throw new Error('renk körlüğüne uygun renk seçilemedi');
+  }
 
   const SIZE_NAMES = { 1: 'büyük', 0.72: 'orta boy', 0.46: 'küçük' };
   const FILL_NAMES = { solid: 'içi dolu', empty: 'içi boş', stripe: 'çizgili' };
@@ -116,7 +133,7 @@
     let inner = '';
     if (f.inner) {
       const ic = tone(f.inner.color);
-      inner = '<g transform="scale(0.36)" fill="' + ic.fill + '" stroke="' + ic.edge + '" stroke-width="9">' + SHAPES[f.inner.shape].d + '</g>';
+      inner = '<g transform="' + (f.inner.rot ? 'rotate(' + f.inner.rot + ') ' : '') + 'scale(0.36)" fill="' + ic.fill + '" stroke="' + ic.edge + '" stroke-width="9">' + SHAPES[f.inner.shape].d + '</g>';
     }
     return '<g' + (t.length ? ' transform="' + t.join(' ') + '"' : '') + ' stroke-linejoin="round" stroke-linecap="round">' + body + inner + '</g>';
   }
@@ -143,7 +160,7 @@
     const sym = SHAPES[f.shape].sym;
     const rot = (((f.rot || 0) % sym) + sym) % sym;
     return [f.shape, f.color, f.fill || 'solid', f.size || 1, rot, f.mirror ? 1 : 0, f.count || 1,
-      f.inner ? f.inner.shape + '.' + f.inner.color : '-'].join('|');
+      f.inner ? f.inner.shape + '.' + f.inner.color + (f.inner.rot ? '.' + ((f.inner.rot % SHAPES[f.inner.shape].sym) + SHAPES[f.inner.shape].sym) % SHAPES[f.inner.shape].sym : '') : '-'].join('|');
   }
 
   function name(f) {
@@ -221,10 +238,26 @@
       rect(x, y, w, bh, rx, 'class="bz-gloss" fill="' + UP + '"');
   }
   /* Renk örneği ve adı: renk soran şıklar (100x100). */
-  function swatch(id) {
-    return block(22, 6, 56, 56, id, { rx: 15, lip: 5, sw: STIL.W.line }) + text(50, 84, COLORS[id].name, 19);
+  /* Renk işareti: renkleri ayırt edemeyen çocuk için her renge sabit, 90° dönünce değişmeyen bir simge
+     (küp yüzü devrilince yönü bozulmaz). 100x100 kutuda, dolgunun koyu tonuyla çizilir. */
+  const MARKS = {
+    red: '<circle cx="50" cy="50" r="17"/>',
+    blue: '<rect x="33" y="33" width="34" height="34" rx="4"/>',
+    yellow: '<path d="M42 28H58V42H72V58H58V72H42V58H28V42H42Z"/>',
+    green: '<path transform="rotate(45 50 50)" d="M42 26H58V42H74V58H58V74H42V58H26V42H42Z"/>',
+    purple: '<circle cx="50" cy="50" r="15" fill="none" stroke-width="9"/>',
+    orange: '<circle cx="34" cy="34" r="8"/><circle cx="66" cy="34" r="8"/><circle cx="34" cy="66" r="8"/><circle cx="66" cy="66" r="8"/>',
+  };
+  const MARK_NAMES = { red: 'noktalı', blue: 'kareli', yellow: 'artılı', green: 'çarpılı', purple: 'halkalı', orange: 'dört noktalı' };
+  function colorMark(id, tf) {
+    const c = COLORS[id];
+    return c && MARKS[id] ? '<g class="bz-mark"' + (tf ? ' transform="' + tf + '"' : '') + ' fill="' + c.edge + '" stroke="' + c.edge + '" fill-opacity=".85" stroke-opacity=".85">' + MARKS[id] + '</g>' : '';
+  }
+  function swatch(id, o) {
+    return block(22, 6, 56, 56, id, { rx: 15, lip: 5, sw: STIL.W.line }) + (o && o.mark ? colorMark(id, 'translate(22 6) scale(.56)') : '') + text(50, 84, COLORS[id].name, 19);
   }
   const swatchOpt = (id) => ({ html: svg(100, 100, swatch(id), { cls: 'opt-svg' }), key: 'c' + id });
+  const markOpt = (id) => ({ html: svg(100, 100, swatch(id, { mark: true }), { cls: 'opt-svg' }), key: 'c' + id });
 
   /* ---------- oklar ve işaretler ---------- */
   /* Düz ok. o.color (varsayılan: yardımcı gri), o.w kalınlık, o.head uç boyu. */
@@ -429,11 +462,14 @@
     };
   }
   /* Yüzleri ayrı renkli tek küp (çizim): f = { T üst, S sol, E sağ } renk adı ya da ton. Dönen: { inner, w, h } */
-  function isoCube(f, s) {
-    const a = s * 0.866, b = s * 0.5, pad = 6, sw = STIL.W.thin;
+  /* o.marks: yüzlere renk işareti (MARKS) çizilir */
+  function isoCube(f, s, o) {
+    const a = s * 0.866, b = s * 0.5, pad = 6, sw = STIL.W.thin, marks = o && o.marks;
     const P = (pts) => pts.map((p) => r1(p[0]) + ',' + r1(p[1])).join(' ');
+    /* yüzün 100x100 yerel kutusu: köşe pts[0], bir kenar pts[1], öbür kenar pts[3] yönünde */
+    const M = (pts) => { const q = (v) => r1(v / 100 * 1000) / 1000; return 'matrix(' + [q(pts[1][0] - pts[0][0]), q(pts[1][1] - pts[0][1]), q(pts[3][0] - pts[0][0]), q(pts[3][1] - pts[0][1]), r1(pts[0][0]), r1(pts[0][1])].join(' ') + ')'; };
     /* her yüz kendi renginin koyusuyla çevrilir; yan yüzler ışık almadığı için gölgelenir */
-    const face = (pts, c, shade) => { const t = tone(c); return '<polygon points="' + P(pts) + '" fill="' + t.fill + '" stroke="' + t.edge + '" stroke-width="' + sw + '"/>' +
+    const face = (pts, c, shade) => { const t = tone(c); return '<polygon points="' + P(pts) + '" fill="' + t.fill + '" stroke="' + t.edge + '" stroke-width="' + sw + '"/>' + (marks ? colorMark(c, M(pts)) : '') +
       (shade ? '<polygon class="bz-shade" points="' + P(pts) + '" fill="' + STIL.inkDeep + '" fill-opacity="' + shade + '" stroke="none"/>' : '<polygon class="bz-gloss" points="' + P(pts) + '" fill="' + UP + '" stroke="none"/>'); };
     const top = [[0, 0], [a, b], [0, 2 * b], [-a, b]], left = [[-a, b], [0, 2 * b], [0, 2 * b + s], [-a, b + s]], right = [[0, 2 * b], [a, b], [a, b + s], [0, 2 * b + s]];
     const outline = [[0, 0], [a, b], [a, b + s], [0, 2 * b + s], [-a, b + s], [-a, b]];
@@ -461,8 +497,8 @@
   }
 
   Bilsem.Shapes = {
-    STIL, INK, COLORS, COLOR_IDS, SHAPES, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
-    fig, figAt, figSvg, key, name, svg, text, label, mark, emoji, badge, tile, qtile, ghost, board, block, swatch, swatchOpt,
+    STIL, INK, COLORS, COLOR_IDS, SHAPES, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
+    fig, figAt, figSvg, key, name, svg, text, label, mark, emoji, badge, tile, qtile, ghost, board, block, swatch, swatchOpt, markOpt, MARKS, MARK_NAMES, colorMark,
     arrow, dash, rope, turn, mirrorLine, waterLine, eye, Grid, randObj, objKey, objDraw, objSvg, objTile, gridSvg, cubes, isoCube, defs, r1,
   };
 

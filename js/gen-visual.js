@@ -2,7 +2,8 @@
 (function (root) {
   'use strict';
   const B = root.Bilsem, S = B.Shapes, Q = B.Q, G = S.Grid;
-  const BASE = ['circle', 'square', 'triangle', 'star', 'heart', 'pentagon', 'hexagon', 'plus', 'diamond'];
+  // beşgen-altıgen, damla-kalp gibi karışan çiftler aynı soruya girmez: örnekleme S.pickShapes ile
+  const BASE = ['circle', 'square', 'triangle', 'star', 'heart', 'pentagon', 'hexagon', 'plus', 'diamond', 'moon', 'drop'];
   const ROTS = ['arrow', 'triangle', 'heart', 'drop', 'moon', 'pac', 'semi'];
   const HOLDERS = ['circle', 'square', 'triangle', 'hexagon', 'pentagon', 'heart', 'diamond'];   // içine küçük şekil sığanlar
   const COL = S.COLOR_IDS;
@@ -155,7 +156,7 @@
     if (kind === 'unit') {
       // üç ya da dört şekillik birim yinelenir; boşluk ortalarda da olabilir
       const tpl = rng.pick(['ABC', 'AAB', 'ABB', 'ABAC', 'AABB']);
-      const sh = rng.sample(BASE, 3), co = rng.sample(COL, 3);
+      const sh = S.pickShapes(rng, BASE, 3), co = rng.sample(COL, 3);
       const F = { A: mk(sh[0], co[0]), B: mk(sh[1], co[1]), C: mk(sh[2], co[2]) };
       const p = tpl.length, len = p === 3 ? 7 : 8;
       for (let i = 0; i < len; i++) seq.push(F[tpl[i % p]]);
@@ -176,7 +177,7 @@
       const base = mk(rng.pick(BASE), rng.pick(COL)), vals = {}, pools = {}, parts = [];
       attrs.forEach((a, i) => {
         const p = periods[i];
-        const all = a === 'shape' ? rng.sample(BASE, 3) : a === 'color' ? rng.sample(COL, 3)
+        const all = a === 'shape' ? S.pickShapes(rng, BASE, 3) : a === 'color' ? S.pickColors(rng, 3)
           : a === 'size' ? (p === 2 ? rng.shuffle([1, 0.46]).concat([0.72]) : rng.shuffle(SIZES3)) : rng.shuffle(FILLS3);
         vals[a] = all.slice(0, p);
         pools[a] = all;
@@ -195,7 +196,7 @@
       const shape = rng.pick(kind === 'rot45x' ? ['arrow', 'pac'] : fine ? ['arrow', 'drop', 'heart', 'pac'] : ROTS);
       const step = fine ? rng.pick([45, 315]) : rng.pick([90, 270]);   // 135°'lik adım gözle izlenemiyordu (2026-12-05 denetimi)
       const start = rng.pick([0, 90, 180, 270]);
-      const cols = plain ? [rng.pick(COL)] : rng.sample(COL, kind === 'rotcol' ? rng.pick([2, 3]) : 3);
+      const cols = plain ? [rng.pick(COL)] : S.pickColors(rng, kind === 'rotcol' ? rng.pick([2, 3]) : 3);
       const sizes = (kind === 'three' || kind === 'rot45x') ? rng.shuffle([1, 0.6]) : [1];
       const len = plain ? 6 : 7;
       for (let i = 0; i < len; i++) seq.push(mk(shape, cols[i % cols.length], { rot: (start + i * step) % 360, size: sizes[i % sizes.length] }));
@@ -229,7 +230,7 @@
 
   function attrVals(rng, a, shapePool) {
     if (a === 'shape') return rng.sample(shapePool, 3);
-    if (a === 'color') return rng.sample(COL, 3);
+    if (a === 'color') return S.pickColors(rng, 3);   // renk izlenen özellikse renk körlüğünde karışan çift yok
     if (a === 'size') return rng.chance(0.5) ? SIZES3.slice() : SIZES3.slice().reverse();
     if (a === 'count') return rng.chance(0.5) ? [1, 2, 3] : [3, 2, 1];
     if (a === 'fill') return rng.shuffle(FILLS3);
@@ -288,7 +289,7 @@
     const cells = [];
     let hole = rng.int(0, 8), pools, why;
     if (kind === 'sum') {
-      const pairs = rng.sample([[1, 1], [1, 2], [2, 1], [1, 3], [3, 1], [2, 2]], 3), sh = rng.sample(BASE, 3), co = rng.sample(COL, 3);
+      const pairs = rng.sample([[1, 1], [1, 2], [2, 1], [1, 3], [3, 1], [2, 2]], 3), sh = S.pickShapes(rng, BASE, 3), co = rng.sample(COL, 3);
       pairs.forEach((p, r) => [p[0], p[1], p[0] + p[1]].forEach((n) => cells.push(mk(sh[r], co[r], { count: n }))));
       pools = { count: [1, 2, 3, 4], shape: sh };
       why = 'Her satırda birinci ve ikinci kutudaki şekillerin sayısı toplanınca üçüncü kutudaki sayı çıkıyor.';
@@ -306,7 +307,7 @@
     } else {
       // latin1: yalnız şekil; latin2: şekil + renk; latin3: + sütuna bağlı üçüncü özellik; latin4: + satıra bağlı dördüncü özellik
       const rows = rng.shuffle([0, 1, 2]), four = kind === 'latin4', one = kind === 'latin1';
-      const sh = rng.sample(four ? ROTS : BASE, 3), co = rng.sample(COL, 3);
+      const sh = S.pickShapes(rng, four ? ROTS : BASE, 3), co = rng.sample(COL, 3);
       const third = (one || kind === 'latin2') ? null : four ? 'rot' : rng.pick(['fill', 'size', 'count']);
       const tv = third ? attrVals(rng, third, ROTS) : null, fv = four ? rng.shuffle(FILLS3) : null;
       for (let r = 0; r < 3; r++) {
@@ -378,7 +379,7 @@
     }
     if (kind === 'inout') {
       // içteki şekil dışa, dıştaki içe geçiyor; renkleriyle birlikte
-      const sh = rng.sample(HOLDERS, 4), co = rng.sample(COL, 4);
+      const sh = S.pickShapes(rng, HOLDERS, 4), co = rng.sample(COL, 4);
       const make = (os, oc, is, ic) => mk(os, oc, { inner: { shape: is, color: ic } });
       const A = make(sh[0], co[0], sh[1], co[1]), Bf = make(sh[1], co[1], sh[0], co[0]);
       const C = make(sh[2], co[2], sh[3], co[3]), ans = make(sh[3], co[3], sh[2], co[2]);
@@ -457,7 +458,7 @@
   /* ---------- Farklı Olan ---------- */
   B.GEN.odd = function (rng, level) {
     const q = { prompt: 'Hangisi diğerlerinden farklı?', stem: '' };
-    const kind = rng.pick([null, ['size', 'fill', 'count', 'rot'], ['mirror', 'mirror', 'relation', 'noise2'], ['mirror4', 'curved', 'relcolor'], ['near', 'near', 'mirror5']][level]);
+    const kind = rng.pick([null, ['size', 'fill', 'count', 'rot'], ['mirror', 'mirror', 'relation', 'noise2'], ['mirror4', 'curved', 'relcolor', 'near', 'innerdir'], ['near', 'near', 'mirror5']][level]);
     const tf = (rot, mirror) => ({ rot: rot, mirror: !!mirror });
 
     if (kind === 'mirror' || kind === 'mirror4' || kind === 'mirror5') {
@@ -481,9 +482,20 @@
     }
 
     let odd, rest;
-    const colors = rng.sample(COL, 4);
+    // içteki rengin farkı tek ipucuysa (relcolor) renk körlüğünde karışan çiftler kullanılmaz
+    const colors = kind === 'relcolor' ? S.pickColors(rng, 4) : rng.sample(COL, 4);
+    if (kind === 'innerdir') {
+      // dıştaki ve içteki aynı şekil; üçünde içteki dıştakinin tersine bakıyor, farklı olanda aynı yöne
+      const sh = ['triangle', 'heart', 'arrow'], rots = [0, 90, 180, 270];
+      const fig = (i, same) => mk(rng.pick(sh), colors[i], { rot: rng.pick(rots), inner: { shape: null, color: colors[(i + 1) % 4], rot: same ? 0 : 180 } });
+      const all = [fig(0, true), fig(1), fig(2), fig(3)];
+      all.forEach((f) => { f.inner.shape = f.shape; });
+      odd = all[0]; rest = all.slice(1);
+      q.explain = 'Diğer üçünde içteki küçük şekil dıştakinin tersine bakıyor. Farklı olanda içteki şekil dıştakiyle aynı yöne bakıyor.';
+      return Q.finish(rng, q, opt(odd), rest.map(opt));
+    }
     if (kind === 'relation' || kind === 'relcolor') {
-      const sh = rng.sample(HOLDERS, 4);
+      const sh = S.pickShapes(rng, HOLDERS, 4);
       if (kind === 'relation') {
         const other = rng.pick(sh.filter((s) => s !== sh[0]));
         odd = mk(sh[0], colors[0], { inner: { shape: other, color: colors[1] } });
@@ -496,15 +508,15 @@
         q.explain = 'Diğerlerinde içteki şekil dıştakiyle aynı renkte. Farklı olanda içteki şeklin rengi başka.';
       }
     } else if (kind === 'curved') {
-      const straight = rng.sample(['triangle', 'square', 'pentagon', 'hexagon', 'diamond', 'star', 'plus', 'arrow'], 3);
-      const round = rng.sample(['circle', 'heart', 'moon', 'drop'], 3), inv = rng.chance(0.5);
+      const straight = S.pickShapes(rng, ['triangle', 'square', 'pentagon', 'hexagon', 'diamond', 'star', 'plus', 'arrow'], 3);
+      const round = S.pickShapes(rng, ['circle', 'heart', 'moon', 'drop'], 3), inv = rng.chance(0.5);
       odd = mk(inv ? straight[0] : round[0], colors[0]);
       rest = [1, 2, 3].map((i) => mk((inv ? round : straight)[i - 1], colors[i]));
       q.explain = inv ? 'Diğer üçünün kenarları eğri. Farklı olan düz kenarlı ve köşeli.' : 'Diğer üçünün kenarları düz ve köşeli. Farklı olanın kenarı eğri.';
     } else {
       // tek özellik farkı. size/fill/count/rot: şekil ya da renkten yalnız biri değişir; noise2: ikisi de dördünde farklıdır
       const single = kind !== 'noise2', target = single ? kind : rng.pick(['size', 'fill', 'count']);
-      const shapes = rng.sample(target === 'rot' ? ROTS : BASE, 4);
+      const shapes = S.pickShapes(rng, target === 'rot' ? ROTS : BASE, 4);
       const varyShape = !single || (target !== 'rot' && rng.chance(0.5)), varyColor = !single || !varyShape;
       const vals = target === 'size' ? rng.shuffle([1, 0.46]) : target === 'fill' ? rng.sample(FILLS3, 2)
         : target === 'count' ? rng.sample([1, 2, 3, 4], 2) : rng.sample([0, 90, 180, 270], 2);

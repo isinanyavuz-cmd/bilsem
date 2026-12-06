@@ -168,7 +168,7 @@ test('katlama: istem doğru çekimlenir', () => {
 test('mini sudoku: boş satır cümlesi düzgün', () => {
   for (const lv of B.LEVELS) for (let seed = 1; seed <= 150; seed++) {
     const q = B.generate('sudoku', lv, new B.RNG(seed));
-    assert.ok(!/hiçbir renk var/.test(q.explain), q.explain);
+    assert.ok(!/hiçbir (renk|şekil) var/.test(q.explain), q.explain);
   }
 });
 

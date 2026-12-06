@@ -175,6 +175,7 @@ test('şekil sayma: iç içe şekillerde toplam bağımsız sayımla aynı', () 
       assert.strictEqual(m.total, n);
     }
     if (m.kind === 'diag') assert.strictEqual(m.total, 8);
+    if (m.kind === 'diag16') assert.strictEqual(m.total, 16);
   });
 });
 
@@ -199,7 +200,7 @@ test('sayı makinesi: bütün satırlar kurala uyar; iki girişli örnekler tek 
 test('terazi: zincir eksiksiz; dengeli terazilerde cevap doğru', () => {
   forEach('balance', (q, lv) => {
     const m = q.meta;
-    if (lv === 4) { assert.strictEqual(value(q), m.kind === 'chain' ? m.k * m.m : m.m + 1); return; }
+    if (m.balanced) { assert.ok(lv >= 3); assert.strictEqual(value(q), m.kind === 'chain' ? m.k * m.m : m.m + 1); return; }
     assert.strictEqual(m.pairs.length, m.n - 1);
     assert.strictEqual(new Set(m.pairs.map((p) => Math.min(p[0], p[1]))).size, m.n - 1, 'her komşu çift bir kez karşılaştırılır');
     for (const p of m.pairs) assert.strictEqual(Math.abs(p[0] - p[1]), 1);

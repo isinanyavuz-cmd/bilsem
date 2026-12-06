@@ -9,7 +9,9 @@
      Okuma gerektirmez: örnekte her şeklin yerine hangi şeklin yazıldığına bakılır, aynı şifre yeni diziye uygulanır.
      Düzey 3'te şifre aynı şekiller arasında karışır; gizli ters yazma yalnızca (uygulamada kullanılmayan) düzey 4'te vardır, çünkü çocuğa tutarsız görünüyordu. Örnekte tekrar eden bir şekil bulunur; böylece "tersten mi
      yazılıyor" sorusunun tek cevabı olur (kural çıkarımı denetlenir). */
-  const SHAPE_POOL = ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'hexagon', 'diamond'];
+  /* 14 şekil; karışan çiftler (daire-dilimli daire, ay-yarım daire, damla-kalp) aynı soruya girmez (S.pickShapes).
+     Beşgen yok: altıgenle karışıyor. */
+  const SHAPE_POOL = ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'hexagon', 'diamond', 'moon', 'drop', 'arrow', 'semi', 'pac', 'flag'];
   /* örnek (ex) ile şifreli satır (coded) için hangi yönün (ters ya da düz) bir eşleme olarak tutarlı olduğu */
   function cipherFits(ex, coded, rev) {
     const m = {};
@@ -25,7 +27,7 @@
     const m = [0, 3, 4, 5, 5][level], rev = level >= 4, within = level >= 3;   // within: şifre aynı şekiller arasında dönüşür
     const exLen = m + 1, tLen = m;
     // tüm şekiller: 0..m-1 giriş, (within ise aynıları) yoksa m..2m-1 çıkış
-    const nSym = within ? m : 2 * m, shapes = rng.sample(SHAPE_POOL, nSym), colors = S.COLOR_IDS;
+    const nSym = within ? m : 2 * m, shapes = S.pickShapes(rng, SHAPE_POOL, nSym), colors = S.COLOR_IDS;
     const cols = rng.shuffle(colors.slice());
     const all = shapes.map((sh, i) => ({ shape: sh, color: cols[i % cols.length] }));
     let f, ex, target;
@@ -97,7 +99,8 @@
   B.GEN.equiv = function (rng, level) {
     const nT = level <= 1 ? 2 : 3,   /* Orta'da da üç şekil: iki şekille ikinci satır ilkinin tekrarı oluyordu */
       nRows = [0, 1, 2, 2, 3][level], hi = [0, 4, 6, 8, 9][level];
-    const shapes = rng.sample(['circle', 'square', 'triangle', 'star', 'heart', 'hexagon'], nT), colors = rng.sample(PAL, nT);
+    // artı yok (toplama işaretiyle karışır), yarım daire yok ("iki yarım bir daire" sezgisi); beşgen-altıgen, damla-kalp birlikte gelmez
+    const shapes = S.pickShapes(rng, ['circle', 'square', 'triangle', 'star', 'heart', 'hexagon', 'diamond', 'pentagon', 'moon', 'drop'], nT), colors = rng.sample(PAL, nT);
     const figs = shapes.map((s, i) => ({ shape: s, color: colors[i] }));
     const all = multisets(nT, 4);
     let v, rows, ask, T, unit, n, consistent;
