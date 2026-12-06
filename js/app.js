@@ -299,7 +299,7 @@
 
   function pick(i) {
     const it = cur();
-    if (!it || view !== 'quiz' || (it.q.memo && !it.memoSeen) || i >= it.q.options.length) return;
+    if (!it || view !== 'quiz' || it.intro || (it.q.memo && !it.memoSeen) || i >= it.q.options.length) return;   // çözümlü örnek açıkken (klavyeyle de) cevap verilmez
     if (ses.mode === 'exam') {
       it.chosen = it.chosen === i ? null : i;
       render();
