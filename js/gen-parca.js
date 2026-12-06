@@ -136,7 +136,7 @@
 
   B.GEN.parts = function (rng, level) {
     // Sinan 2026-12-05: her kademede iki parça; Orta'da kare sayısı artar, Zor'da parçalar döndürülmüş verilir
-    const P = [null, { N: 3, area: [5, 6], k: 2, turn: false }, { N: 4, area: [7, 8], k: 2, turn: false },
+    let P = [null, { N: 3, area: [5, 6], k: 2, turn: false }, { N: 4, area: [7, 8], k: 2, turn: false },
       { N: 4, area: [8, 10], k: 2, turn: true }, { N: 5, area: [10, 12], k: 4, turn: true }][level];
     const M = P.N + 1;   // şıkların tuvali: oynatılan kare bir sıra taşabilir
     // doğru şıktan büyük olmayan kutuya sığan ("derli toplu") çeldirici sayısı her soruda rastgele (0-3)
@@ -226,9 +226,11 @@
   function mutate(rng, f, kinds, taken) {
     for (let t = 0; t < 30; t++) {
       const kind = rng.pick(kinds), g = Object.assign({}, f);
-      if (kind === 'color') g.color = rng.pick(S.COLOR_IDS.filter((c) => c !== f.color));
-      else if (kind === 'shape') g.shape = rng.pick(DIFF_SHAPES.filter((s) => s !== f.shape));
+      // renk farkı renk körlüğünde karışan çiftten (kırmızı-yeşil, mavi-mor...) seçilmez; şekil farkı karışan çiftten seçilmez
+      if (kind === 'color') g.color = rng.pick(S.COLOR_IDS.filter((c) => c !== f.color && !S.cbClashes([c, f.color])));
+      else if (kind === 'shape') g.shape = rng.pick(DIFF_SHAPES.filter((s) => s !== f.shape && !S.clashes([s, f.shape])));
       else if (kind === 'fill') g.fill = rng.pick(['solid', 'empty', 'stripe'].filter((s) => s !== (f.fill || 'solid')));
+      else if (kind === 'count') { if ((f.count || 1) !== 1) continue; g.count = 2; }
       else if (kind === 'size') g.size = (f.size || 1) === 1 ? 0.72 : 1;
       else if (kind === 'rot') { if (!TURNABLE.includes(f.shape)) continue; g.rot = ((f.rot || 0) + rng.pick([90, 180, 270])) % 360; }
       if (sameF(g, f) || taken.some((h) => h.shape === g.shape && h.color === g.color)) continue;
@@ -242,12 +244,13 @@
     fill: (a, b) => S.FILL_NAMES[a.fill || 'solid'] + ' iken ' + S.FILL_NAMES[b.fill || 'solid'] + ' oldu',
     size: (a, b) => ((b.size || 1) < (a.size || 1) ? 'küçüldü' : 'büyüdü'),
     rot: () => 'döndü, yönü değişti',
+    count: () => 'tek iken iki oldu',
     gone: () => 'kayboldu',
   };
 
   B.GEN.diff = function (rng, level) {
-    const P = [null, { R: 2, C: 3, n: 6, kinds: ['color', 'shape'], count: false },
-      { R: 3, C: 3, n: 8, kinds: ['color', 'shape', 'fill'], count: false, vary: ['fill'] },
+    let P = [null, { R: 2, C: 3, n: 6, kinds: ['color', 'shape'], count: false },
+      { R: 3, C: 3, n: 8, kinds: ['color', 'shape', 'fill', 'count'], count: false, vary: ['fill'] },
       { R: 3, C: 3, n: 9, kinds: ['fill', 'size', 'rot', 'color'], count: false, vary: ['fill', 'size', 'rot'] },
       { R: 3, C: 4, n: 11, kinds: ['fill', 'size', 'rot', 'color', 'shape', 'gone'], count: true, vary: ['fill', 'size', 'rot'] }][level];
     // farklı (şekil, renk) ikilileri: her şekil resimde bir kez bulunur, şıkta karışmaz
@@ -264,7 +267,10 @@
     });
     const slots = rng.sample(Array.from({ length: P.R * P.C }, (_, i) => i), P.n).sort((a, b) => a - b);
     const right = left.map((f) => Object.assign({}, f));
-    const nDiff = P.count ? rng.int(2, 5) : 1;
+    // "kaç fark var" En Zor kalkınca Zor'a taşındı (Zor'da 2-4 fark, kaybolan şekil de olabilir)
+    const countMode = P.count || level === 3 && rng.chance(0.3);
+    if (countMode && !P.count) P = Object.assign({}, P, { kinds: P.kinds.concat(['gone']) });
+    const nDiff = P.count ? rng.int(2, 5) : countMode ? rng.int(2, 4) : 1;
     const changed = rng.sample(left.map((_, i) => i), nDiff), changes = [];
     changed.forEach((i) => {
       const kinds = P.kinds.filter((k) => k !== 'gone' || changes.filter((c) => c.kind === 'gone').length === 0);
@@ -284,9 +290,9 @@
     const q = { stem: S.svg(W, bh + 12, pic(left, 2) + pic(right, 2 + bw + gap), { maxW: Math.min(W * 1.5, 520) }) };
     const pos = (i) => where(Math.floor(slots[i] / P.C), slots[i] % P.C, P.R);
     const say = (ch) => pos(ch.i) + ' şekil (' + S.name(left[ch.i]) + ') ' + KIND_TEXT[ch.kind](left[ch.i], right[ch.i] || left[ch.i]);
-    q.meta = { left: left, right: right, slots: slots, changes: changes };
+    q.meta = { left: left, right: right, slots: slots, changes: changes, countMode: countMode };
     q.sim = changes.map((c) => slots[c.i] + c.kind + left[c.i].shape).sort().join(',');
-    if (P.count) {
+    if (countMode) {
       q.prompt = 'İki resim arasında kaç fark var?';
       q.explain = 'Resimleri kare kare karşılaştır: ' + changes.slice().sort((a, b) => slots[a.i] - slots[b.i]).map(say).join('; ') + '. Toplam ' + nDiff + ' fark var.';
       return Q.finishNum(rng, q, nDiff, { min: 0, max: 8, prefer: [nDiff + 1, nDiff - 1] });

@@ -243,12 +243,14 @@
     const n = level === 1 ? 4 : level === 2 ? 5 : 6;
     let syms;
     if (level === 1) {
-      const sh = rng.sample(['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'hexagon'], n), co = rng.sample(COL, n);
+      const sh = S.pickShapes(rng, ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'hexagon', 'diamond', 'moon', 'drop', 'arrow', 'semi', 'pac', 'flag'], n), co = rng.sample(COL, n);
       syms = sh.map((s, i) => ({ shape: s, color: co[i] }));
     } else {
-      // aynı şekil farklı renklerle: hem şekle hem renge dikkat etmek gerekir
-      const sh = rng.sample(['circle', 'square', 'triangle', 'star', 'heart'], 3), co = rng.sample(COL, 3), all = [];
-      sh.forEach((s) => co.forEach((c) => all.push({ shape: s, color: c })));
+      // aynı şekil üç görünümde: hem şekle hem görünüme dikkat etmek gerekir. Her rengin kendi dolgusu var (dolu, boş, çizgili),
+      // böylece renkleri ayırt edemeyen çocuk da dolgudan çözebilir (renk körlüğü)
+      const sh = S.pickShapes(rng, ['circle', 'square', 'triangle', 'star', 'heart', 'diamond', 'moon', 'drop', 'arrow'], 3), co = rng.sample(COL, 3), all = [];
+      const fl = rng.shuffle(['solid', 'empty', 'stripe']);
+      sh.forEach((s) => co.forEach((c, j) => all.push({ shape: s, color: c, fill: fl[j] })));
       syms = rng.sample(all, n);
     }
     const digits = rng.sample([1, 2, 3, 4, 5, 6, 7, 8, 9], n);

@@ -73,6 +73,7 @@ test('farkı bul: tek fark sorusunda doğru şık değişen şekil, öbürleri i
   const S = B.Shapes;
   for (const lv of [1, 2, 3]) for (let seed = 1; seed <= RUNS; seed++) {
     const q = B.generate('diff', lv, new B.RNG(seed)), { left, right, changes } = q.meta, where = 's' + lv + ' #' + seed;
+    if (q.meta.countMode) { assert.strictEqual(lv, 3, where); continue; }
     const diffs = left.map((f, i) => (!right[i] || S.key(f) !== S.key(right[i]) ? i : -1)).filter((i) => i >= 0);
     assert.deepStrictEqual(diffs, [changes[0].i], where);
     assert.strictEqual(q.options[q.answer].key, S.key(right[changes[0].i]), where);
@@ -96,6 +97,19 @@ test('farkı bul: en zor kademede fark sayısı doğru', () => {
     seen.add(n);
   }
   assert.deepStrictEqual(Array.from(seen).sort(), [2, 3, 4, 5]);
+});
+
+test('farkı bul: Zor kademede "kaç fark var" sorusu da çıkar (2-4 fark) ve sayı doğru', () => {
+  const S = B.Shapes;
+  const seen = new Set();
+  for (let seed = 1; seed <= RUNS; seed++) {
+    const q = B.generate('diff', 3, new B.RNG(seed)), { left, right } = q.meta;
+    if (!q.meta.countMode) continue;
+    const n = left.filter((f, i) => !right[i] || S.key(f) !== S.key(right[i])).length;
+    assert.strictEqual(q.options[q.answer].value, n, '#' + seed);
+    seen.add(n);
+  }
+  assert.deepStrictEqual(Array.from(seen).sort(), [2, 3, 4]);
 });
 
 test('yeni türler: parça birleştirme asıl konu, farkı bul destek konusu', () => {

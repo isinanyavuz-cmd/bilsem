@@ -4,7 +4,10 @@
   'use strict';
   const B = root.Bilsem, S = B.Shapes, Q = B.Q, G = S.Grid;
   const T = S.STIL, INK = S.INK, r1 = S.r1, PAL = S.COLOR_IDS;
-  const nameOf = (id) => S.COLORS[id].name;
+  /* mini sudokuda her rengin sabit şekli var: renkleri ayırt edemeyen çocuk da şekilden çözer (renk körlüğü) */
+  const SUDOKU_SHAPE = { red: 'circle', blue: 'square', yellow: 'triangle', green: 'star', purple: 'heart', orange: 'diamond' };
+  const sudokuFig = (id) => ({ shape: SUDOKU_SHAPE[id], color: id });
+  const symName = (id) => S.name(sudokuFig(id));
   const colorOpt = S.swatchOpt;
   const cellKey = (cells) => cells.map((c) => c[0] + ',' + c[1]).sort().join(';');
   const uniq = (cells) => { const m = new Map(); cells.forEach((c) => m.set(c[0] + ',' + c[1], c)); return Array.from(m.values()); };
@@ -240,22 +243,22 @@
       if (r === ask[0] && c === ask[1]) inner += S.qtile(x + 2, y + 2, cs - 4);
       else {
         inner += S.tile(x + 2, y + 2, cs - 4);
-        if (v) inner += S.figAt({ shape: 'circle', color: cols[v - 1] }, x + cs * 0.08, y + cs * 0.06, cs * 0.84);
+        if (v) inner += S.figAt(sudokuFig(cols[v - 1]), x + cs * 0.08, y + cs * 0.06, cs * 0.84);
       }
     }
     if (box) inner += '<path d="M' + r1(10 + (n / 2) * cs) + ' 6V' + (10 + n * cs + 4) + 'M6 ' + r1(10 + (n / 2) * cs) + 'H' + (10 + n * cs + 4) + '" stroke="' + T.soft + '" stroke-width="' + T.W.line + '" stroke-linecap="round" stroke-dasharray="1 8"/>';
     const q = { stem: S.svg(W, W, inner, { maxW: n === 3 ? 270 : 300 }) };
-    q.prompt = box ? 'Her satırda, her sütunda ve her 2×2 kutuda dört renk de birer kez bulunmalı. Soru işaretinin yerine hangi renk gelmeli?'
-      : 'Her satırda ve her sütunda ' + (n === 3 ? 'üç' : 'dört') + ' renk de birer kez bulunmalı. Soru işaretinin yerine hangi renk gelmeli?';
+    q.prompt = box ? 'Her satırda, her sütunda ve her 2×2 kutuda dört şekil de birer kez bulunmalı. Soru işaretinin yerine hangi şekil gelmeli?'
+      : 'Her satırda ve her sütunda ' + (n === 3 ? 'üç' : 'dört') + ' şekil de birer kez bulunmalı. Soru işaretinin yerine hangi şekil gelmeli?';
     const cn = cand(ask[0], ask[1]);
-    const rowC = puzzle[ask[0]].filter(Boolean).map((v) => nameOf(cols[v - 1])), colC = puzzle.map((r) => r[ask[1]]).filter(Boolean).map((v) => nameOf(cols[v - 1]));
+    const rowC = puzzle[ask[0]].filter(Boolean).map((v) => symName(cols[v - 1])), colC = puzzle.map((r) => r[ask[1]]).filter(Boolean).map((v) => symName(cols[v - 1]));
     q.explain = cn.length === 1
-      ? (rowC.length ? 'Satırda ' + rowC.join(', ') + ' var' : 'Satırda hiç renk yok') + '; ' + (colC.length ? 'sütunda ' + colC.join(', ') + ' var' : 'sütunda hiç renk yok') + (box ? '; kutudaki renkler de eleniyor' : '') + '. Geriye ' + nameOf(cols[cn[0] - 1]) + ' kalır.'
-      : 'Boş kareleri tek tek eleyerek ilerleyince soru işaretinin yeri ' + nameOf(cols[sol[ask[0]][ask[1]] - 1]) + ' çıkar.';
+      ? (rowC.length ? 'Satırda ' + rowC.join(', ') + ' var' : 'Satırda hiç şekil yok') + '; ' + (colC.length ? 'sütunda ' + colC.join(', ') + ' var' : 'sütunda hiç şekil yok') + (box ? '; kutudaki şekiller de eleniyor' : '') + '. Geriye ' + symName(cols[cn[0] - 1]) + ' kalır.'
+      : 'Boş kareleri tek tek eleyerek ilerleyince soru işaretinin yerine ' + symName(cols[sol[ask[0]][ask[1]] - 1]) + ' gelir.';
     q.meta = { n: n, box: box, puzzle: puzzle, ask: ask, cols: cols, answer: sol[ask[0]][ask[1]] };
     const right = cols[sol[ask[0]][ask[1]] - 1];
-    // şıklar tablodaki gibi daire (kare renk kutusu değil)
-    const ballOpt = (c) => ({ html: S.figSvg({ shape: 'circle', color: c }), key: 'c' + c });
+    // şıklar tablodaki gibi renk+şekil
+    const ballOpt = (c) => ({ html: S.figSvg(sudokuFig(c)), key: 'c' + c });
     return Q.finish(rng, q, ballOpt(right), rng.shuffle(cols.filter((c) => c !== right)).map(ballOpt), n);
   };
 

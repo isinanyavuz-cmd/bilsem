@@ -137,7 +137,8 @@
     // Kolay: tek nesne, öbür şıklar başka nesnelerin gölgesi. Orta: iki nesne; biri benzeriyle değişmiş, ters dönmüş ya da yerler değişmiş.
     // Zor: üç nesne; ayrıca boyu küçülmüş gölgeler.
     const n = Math.min(level, 3), lay = rng.pick(LAYOUTS[n]);
-    const turn = level === 4 ? rng.pick([90, 180, 270]) : 0;
+    // döndürülmüş gölge: En Zor kalkınca Zor'a taşındı (yalnız çeyrek ya da yarım tur)
+    const turn = level === 4 ? rng.pick([90, 180, 270]) : level === 3 && rng.chance(0.3) ? rng.pick([90, 180]) : 0;
     const q = { prompt: turn ? 'Bu resmin gölgesi döndürülmüş. Hangisi bu resmin gölgesi?' : 'Bu resmin gölgesi hangisi?' };
     const fams = (n === 1 ? [] : rng.shuffle(FAMS.filter((f) => OBJ[f].flip)).slice(0, 1)).concat(rng.shuffle(FAMS)).filter((f, i, a) => a.indexOf(f) === i).slice(0, n);
     const parts = rng.shuffle(fams).map((f) => ({ e: rng.pick(OBJ[f].list), flip: OBJ[f].flip && rng.chance(0.3), k: 1 }));
@@ -201,14 +202,16 @@
     }).join(''), { maxW: W });
   }
 
+  /* şekil ve renk birlikte değişir: iki nesne hiçbir zaman yalnız renkle ayrılmaz; beşgen-altıgen, damla-kalp birlikte gelmez */
+  const POOL = ['circle', 'square', 'triangle', 'star', 'heart', 'hexagon', 'diamond', 'pentagon', 'plus', 'moon', 'drop'];
   B.GEN.balance = function (rng, level) {
     const opt = (f) => ({ html: S.figSvg(f), key: S.key(f) });
     const abl = (f) => S.COLORS[f.color].name + ' ' + S.SHAPES[f.shape].abl;
     const q = {};
 
-    if (level === 4) {
-      // dengede duran teraziler: bir şekil diğerinden kaç tane eder?
-      const sh = rng.sample(['circle', 'square', 'triangle', 'star', 'heart', 'hexagon'], 3), co = rng.sample(COL, 3);
+    if (level === 4 || level === 3 && rng.chance(0.35)) {
+      // dengede duran teraziler: bir şekil diğerinden kaç tane eder? (En Zor kalkınca Zor'a taşındı)
+      const sh = S.pickShapes(rng, POOL, 3), co = rng.sample(COL, 3);
       const A = { shape: sh[0], color: co[0] }, Bf = { shape: sh[1], color: co[1] }, C = { shape: sh[2], color: co[2] };
       const rep = (f, k) => Array.from({ length: k }, () => f), kind = rng.pick(['chain', 'chain', 'sum']);
       let list, ans, why;
@@ -225,6 +228,7 @@
         why = 'Bir ' + S.name(A) + ', bir ' + S.name(Bf) + ' ile bir ' + S.name(C) + ' kadar ağır. ' + cap(S.name(Bf)) + ' yerine ' + m + ' ' + S.name(C) + ' koyarsak toplam ' + m + ' + 1 = ' + ans + ' eder.';
         q.meta = { kind: kind, m: m, ans: ans };
       }
+      q.meta.balanced = true;
       q.prompt = 'İlk iki terazi dengede. Üçüncü teraziyi dengelemek için soru işaretli kefeye kaç tane ' + S.name(C) + ' konmalı?';
       q.stem = scalesSvg(list);
       q.explain = why;
@@ -232,7 +236,7 @@
     }
 
     const n = level === 1 ? 4 : level === 2 ? rng.pick([4, 5]) : 6;
-    const shapes = rng.sample(['circle', 'square', 'triangle', 'star', 'heart', 'hexagon'], n), cols = rng.sample(COL, n);
+    const shapes = S.pickShapes(rng, POOL, n), cols = rng.sample(COL, n);
     const figs = shapes.map((s, i) => ({ shape: s, color: cols[i] }));      // 0 en ağır
     const pairs = rng.shuffle(Array.from({ length: n - 1 }, (_, i) => (rng.chance(0.5) ? [i, i + 1] : [i + 1, i])));
     q.stem = scalesSvg(pairs.map((p) => [[figs[p[0]]], [figs[p[1]]], p[0] < p[1] ? -1 : 1]));

@@ -219,6 +219,12 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
 - Gözle denetim: `tools/galeri.html?cat=pattern,matrix&lv=1,2,3&seed=7&theme=dark&exam=1&n=1`.
 - Kil görseller `assets/kil/*.webp` (maskot pozları, avatarlar, alan ikonları, kupa). Canva ile üretildi.
 - Bilinen borç: meyveli işlem, görsel hafıza, ok yolu ve gölge sorularındaki nesneler emoji (cihaza göre değişir).
+- Şekil seçimi (2026-12-06, yeni şekiller ilk dalga): havuzdan şekil `S.pickShapes(rng, havuz, n)` ile seçilir; karışan çiftler
+  (`S.CLASH`: beşgen-altıgen, daire-dilimli daire, ay-yarım daire, damla-kalp) aynı soruya girmez.
+- Renk körlüğü: renk tek ayırt ediciyse renkler `S.pickColors` ile seçilir (`S.CB_CLASH`: kırmızı-yeşil, mavi-mor, kırmızı-turuncu
+  birlikte gelmez, en çok 4 renk). Başka yerde renge ikinci ipucu eklenir: mini sudokuda her rengin sabit şekli var,
+  küp yüzlerinde ve şıklarında renk işareti (`S.MARKS`, 90° dönünce değişmeyen simge), şifre çözmede Orta/Zor'da her rengin dolgusu.
+- Yeni şekil araştırma raporları ve "sonraki dalga" listesi: proje dosyaları `bilsem/sekil-arastirma/<tür>.md`, PR #55 açıklaması.
 
 ## 11. Soru denetim paneli ve yönetici girişi
 
@@ -248,6 +254,8 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
 - Ad değiştirme (hesap taşıma) gerçek Firebase'de denenmedi; eski kayıt sahipsiz kalır.
 - Gerçek tablette uzun süreli kullanım testi yapılmadı.
 - Tam test takımı 1-2 dakika sürüyor (parts üreteci yavaş).
+- 4. kademe dalları hâlâ üreteçlerde duruyor (uygulama istemiyor). Terazi dengede-kaç, gölge döndürme, farkı bul kaç fark,
+  şekil sayma boya göre ve köşegenli kare, farklı olan kayan kare Zor'a (köşegenli kare Orta'ya) taşındı; öbür türlerdekiler duruyor.
 
 ## 14. Sıradaki işler
 
