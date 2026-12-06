@@ -149,12 +149,16 @@ Bölüm sırası `B.ORDER` (alan içinde kolaydan zora):
 | Mantık Yürütme (`sozel`) | path, balance, sudoku, cipher |
 
 Asıl türler: pattern, matrix, analogy, fillgap, sym, parts, odd, rotate, mirror, cubes, roll, view, fold, numseq, code, equiv, memory, shadow, cipher.
+Tek bölüm sırası `B.SEQ` (bütün alanlar, açılış sırası): pattern, mirror, numseq, same, path, odd, rotate, sym, code,
+count, cubes, balance, fillgap, matrix, view, machine, shadow, analogy, sudoku, fold, fruit, diff, overlay, roll, stack,
+cipher, equiv, memory, net, parts.
+
 Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
 
 ### Yeni tür eklerken kontrol listesi
 
 1. Üreteci uygun `gen-*.js` dosyasına `B.GEN.<id> = function (rng, level) {…}` olarak yaz.
-2. `B.CATS`'e ekle (`id`, `area`, `name`, `desc`, `tip`, asılsa `core: true`) ve **`B.ORDER`'a da ekle** (`tests/bolum.test.js` denetler).
+2. `B.CATS`'e ekle (`id`, `area`, `name`, `desc`, `tip`, asılsa `core: true`) ve **`B.ORDER`'a ve `B.SEQ`'e de ekle** (`tests/bolum.test.js` denetler).
 3. Görselleri yalnız `js/shapes.js` yardımcılarıyla çiz; üreteçte renk kodu yazma (`tests/stil.test.js` denetler).
 4. Çeldirici adayını 3'ten fazla ver ki `Q.finish` dengeleyebilsin (cevap sızıntısı, aşağıda).
 5. Küçük yapı uzayı varsa `q.sim` ver (benzer soruların turda aralanması için).
@@ -176,7 +180,14 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
 
 - Alıştırma ve Günün Görevi turu varsayılan 5 soru (`B.ROUND_N`; veli panelinden 5/7/10).
 - Bir turda aynı soru (`B.qKey`) iki kez çıkmaz; benzer soru (`B.qSim`) mümkün olduğunca aralanır (`B.makeRound`).
-- Her alanın ilk bölümü açık, sonrakiler kilitli. Kademe seçimi yok: her bölüm tek tur ve zorluk tura dağıtılır
+- Bütün alanlar tek sırada ilerler (`B.SEQ`, 2026-12-06): en başta yalnız 1. bölüm açık, gerisi kilitli; bir bölüm
+  geçilince sıradaki tek bölüm açılır (başka alanda olabilir). `B.SEQ` alanları dönüşümlü serpiştirir, alan içi sıra
+  `B.ORDER` ile aynıdır (test denetler); yeni tür ikisine de eklenmeli. Ana sayfada kartlar alanlara göre gruplu, numara
+  tek sıradaki yer; yalnız bir kart "Sıradaki" (`B.nextToPlay`).
+- Geçiş: eski kuralda (her alanın ilki açık) açık olup geçilmemiş bölümler kayıtta bir kez `eskiAcik` listesine yazılır
+  ve açık kalır (`sira: 1` geçişin yapıldığını gösterir; hiç ilerlemesi olmayan kayıt listeyi boş alır).
+  `B.catOpen(cats, id, eskiAcik)`.
+- Kademe seçimi yok: her bölüm tek tur ve zorluk tura dağıtılır
   (`B.practiceSpecs`): 5 soru = 1 Kolay + 2 Orta + 2 Zor (7 soru 1-3-3, 10 soru 2-4-4).
 - Yıldız: 5 soruda 3/4/5 doğru = 1/2/3 yıldız (`B.PASS = 0.6`). 5'te 3 doğru sıradaki bölümü açar
   (`B.catStar`, `B.catPassed`, `B.catOpen`); açılan bölüm bir daha kilitlenmez.

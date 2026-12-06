@@ -357,15 +357,15 @@
   const examAnswered = () => (ses && ses.mode === 'exam' ? ses.items.filter((it) => it.chosen != null).length : 0);
 
   /* ---------- ana sayfa ---------- */
-  /* Aşamalı bölümler: kart bölüm numarasını taşır; kilitliyse simge soluk, üstünde kilit, yıldız yerine "Kilitli" yazar.
-     Açık kartta bölümün yıldızı (3 üzerinden) görünür; alanda oynanacak ilk geçilmemiş bölüm "Sıradaki" diye vurgulanır. */
-  const catOpen = (id) => B.catOpen(Store.data.cats, id);
+  /* Aşamalı bölümler (tek sıra, B.SEQ): kart bölümün tek sıradaki numarasını taşır; kilitliyse simge soluk, üstünde kilit,
+     yıldız yerine "Kilitli" yazar. Açık kartta bölümün yıldızı (3 üzerinden) görünür; bütün sayfada oynanacak ilk
+     geçilmemiş bölüm (B.nextToPlay) tek kart olarak "Sıradaki" diye vurgulanır. */
+  const catOpen = (id) => B.catOpen(Store.data.cats, id, Store.data.eskiAcik);
   const catStar = (id) => B.catStar(Store.data.cats, id);
-  function nextInArea(area) { return B.areaCats(area).find((c) => catOpen(c.id) && !catStar(c.id)) || null; }
-  function catCard(c, i) {
-    const yz = catStar(c.id), open = catOpen(c.id), nxt = nextInArea(c.area), sira = !!nxt && nxt.id === c.id;
+  function catCard(c) {
+    const yz = catStar(c.id), open = catOpen(c.id), nxt = B.nextToPlay(Store.data.cats, Store.data.eskiAcik), sira = !!nxt && nxt.id === c.id;
     return '<button type="button" class="cat' + (open ? '' : ' kilitli') + (sira ? ' siradaki' : '') + '" data-act="cat" data-id="' + c.id + '"' + (open ? '' : ' aria-label="' + c.name + ', kilitli bölüm"') + '>' +
-      '<span class="bolum-no">' + (i + 1) + '. bölüm</span>' + (sira ? '<span class="sira-etiket">Sıradaki</span>' : '') +
+      '<span class="bolum-no">' + B.catNo(c.id) + '. bölüm</span>' + (sira ? '<span class="sira-etiket">Sıradaki</span>' : '') +
       '<span class="cat-ico">' + icon(c.id) + (open ? '' : '<span class="kilit-ico">' + I.lock + '</span>') + '</span><span class="cat-name">' + c.name + '</span><span class="cat-desc">' + c.desc + '</span>' +
       (open ? '<span class="cat-stars" role="img" aria-label="3 yıldızın ' + yz + ' tanesi kazanıldı">' + [0, 1, 2].map((k) => star(k < yz)).join('') + '</span>'
         : '<span class="cat-stars kilit-not">Kilitli</span>') + '</button>';
@@ -813,10 +813,14 @@
         '<small>' + n + ' soru: ' + mixText(c.id) + '</small></span>' + starsRow(yz) + '</button>' +
         '</div>' + dilimNote(c.id);
     } else if (sheet.kind === 'kilit') {
-      const c = B.catById(sheet.id), p = B.prevCat(c.id), n = Store.data.settings.qn;
+      const c = B.catById(sheet.id), p = B.prevCat(c.id), n = Store.data.settings.qn, t = B.nextToPlay(Store.data.cats, Store.data.eskiAcik);
       body = '<div class="sheet-head"><span class="cat-ico kilitli-ico">' + icon(c.id) + '<span class="kilit-ico">' + I.lock + '</span></span><div><h2>' + c.name + '</h2><p>Bu bölüm henüz kilitli.</p></div>' + closeBtn + '</div>' +
-        '<p class="tip">Açmak için önce <b>' + p.name + '</b> bölümünde ' + n + ' sorudan en az <b>' + passNeed(n) + '</b> tanesini doğru yap.</p>' +
-        '<div class="levels"><button type="button" class="level rec" data-act="prev-cat" data-id="' + c.id + '"><span>' + p.name + '<small>Önceki bölüme git</small></span></button></div>';
+        (catOpen(p.id) || !t
+          ? '<p class="tip">Açmak için önce <b>' + p.name + '</b> bölümünde ' + n + ' sorudan en az <b>' + passNeed(n) + '</b> tanesini doğru yap.</p>' +
+            '<div class="levels"><button type="button" class="level rec" data-act="go-cat" data-id="' + p.id + '"><span>' + p.name + '<small>Önceki bölüme git</small></span></button></div>'
+          : '<p class="tip">Bölümler sırayla açılır; bu ' + B.catNo(c.id) + '. bölüm. Şimdi sırada <b>' + t.name + '</b> (' + B.catNo(t.id) + '. bölüm) var. ' +
+            'Her bölümde ' + n + ' sorudan en az <b>' + passNeed(n) + '</b> tanesini doğru yapınca bir sonraki bölüm açılır.</p>' +
+            '<div class="levels"><button type="button" class="level rec" data-act="go-cat" data-id="' + t.id + '"><span>' + t.name + '<small>Sıradaki bölüme git</small></span></button></div>');
     } else if (sheet.kind === 'daily') {
       body = '<div class="sheet-head"><span class="cat-ico">' + I.rocket + '</span><div><h2>Günün Görevi</h2><p>Her konudan karışık ' + Store.data.settings.qn + ' soru. Hangi kademede olsun?</p></div>' + closeBtn + '</div><div class="levels">' +
         '<button type="button" class="level rec" data-act="daily-go" data-level="0"><span>Bana uygun<small>Her konuda kendi kademen</small></span></button>' +
@@ -1037,7 +1041,7 @@
       const inp = app.querySelector('#pin'); if (inp) inp.focus();
     },
     cat(el) { sheet = { kind: catOpen(el.dataset.id) ? 'cat' : 'kilit', id: el.dataset.id }; render(); },
-    'prev-cat'(el) { const p = B.prevCat(el.dataset.id); if (p) { sheet = { kind: catOpen(p.id) ? 'cat' : 'kilit', id: p.id }; render(); } },
+    'go-cat'(el) { const id = el.dataset.id; if (B.catById(id)) { sheet = { kind: catOpen(id) ? 'cat' : 'kilit', id: id }; render(); } },
     'exam-pick'() { sheet = { kind: 'exam', level: 0 }; render(); },
     'exam-level'(el) { sheet.level = Number(el.dataset.level); render(); },
     'daily-go'(el) { startDaily(Number(el.dataset.level)); },
