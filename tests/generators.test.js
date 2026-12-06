@@ -318,6 +318,14 @@ test('döndürme: sağa ya da sola sayılı çeyrek turların sonucu bağımsız
   const seen = new Set();
   for (const lv of [1, 2, 3]) for (let seed = 1; seed <= RUNS; seed++) {
     const q = gen('rotate', lv, seed), m = q.meta;
+    if (m.obj) {
+      // resim, harf ya da bayrak: doğru şık aynalanmamış, açısı sağa k çeyrek tur
+      const deg = ((m.right ? 90 * m.k : 360 - 90 * m.k) % 360);
+      assert.strictEqual(q.options[q.answer].key, B.Shapes.objKey(m.obj, { rot: deg, mirror: false }));
+      assert.strictEqual(new Set(q.options.map((o) => o.html)).size, 4);
+      seen.add((m.right ? 'sağa' : 'sola') + m.k);
+      continue;
+    }
     let g = m.m;
     for (let i = 0; i < (m.right ? m.k : 4 - m.k); i++) g = cw(g);      // sola k kez = sağa 4 - k kez
     assert.deepStrictEqual(m.result, g);

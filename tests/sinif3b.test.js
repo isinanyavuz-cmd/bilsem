@@ -17,13 +17,24 @@ test('katlama: kâğıt gerçekten katlanıp delikler yeniden açılınca aynı 
       if (m.hf) rr = r < h ? (m.R0 === 0 ? r : h - 1 - r) : (m.R0 === 0 ? N - 1 - r : r - h);
       return [rr, cc];
     };
+    // biçimli delik: kâğıt katmanı kaç kez ters döndüyse delik o kadar aynalanır (dikeyde sağ-sol, yatayda yukarı-aşağı)
+    const flipK = (k, v, hh) => {
+      if (!k || k.length < 2) return k || '';
+      let d = k[1];
+      if (v) d = { L: 'R', R: 'L' }[d] || d;
+      if (hh) d = { U: 'D', D: 'U' }[d] || d;
+      return k[0] + d;
+    };
     const open = [];
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-      const p = place(r, c);
-      if (m.folded.some((f) => f[0] === p[0] && f[1] === p[1])) open.push(r + ',' + c);
+      const p = place(r, c), f = m.folded.find((x) => x[0] === p[0] && x[1] === p[1]);
+      if (!f) continue;
+      const v = m.vf && (c < h) !== (m.C0 === 0), hh = m.hf && (r < h) !== (m.R0 === 0);
+      open.push(r + ',' + c + flipK(f[2], v, hh));
     }
-    assert.deepStrictEqual(open.sort(), m.holes.map((x) => x.join(',')).sort());
-    assert.strictEqual(correctKey(q), 'f' + m.holes.map((x) => x.join(',')).sort().join(';'));
+    const hk = m.holes.map((x) => x[0] + ',' + x[1] + (x[2] || ''));
+    assert.deepStrictEqual(open.sort(), hk.slice().sort());
+    assert.strictEqual(correctKey(q), 'f' + hk.sort().join(';'));
     assert.strictEqual(m.holes.length, m.folded.length * (m.vf && m.hf ? 4 : 2));
   });
 });

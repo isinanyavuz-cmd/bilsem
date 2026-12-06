@@ -10,6 +10,9 @@
   const gridObj = (rng, n) => S.randObj(rng, n === 5 ? { kind: 'grid', n: 5, cells: rng.int(9, 11), accent: 3 }
     : n === 4 ? { kind: 'grid', n: 4, cells: rng.int(6, 8), accent: 2 } : { kind: 'grid', n: 3, cells: rng.int(4, 5), accent: 1 });
 
+  /* sağı solu farklı, yöne bakan kil resimler (yandan hayvanlar, eşyalar): döndürme ve ayna sorularında */
+  const FACING = ['balik', 'kus', 'salyangoz', 'kaplumbaga', 'ordek', 'fil', 'muz', 'havuc', 'anahtar', 'fincan', 'yelkenli', 'araba', 'simsek'];
+
   /* Doğru şekle çok benzeyen, tek karesi kaymış çeldiriciler */
   function nearMisses(rng, o, m, count) {
     const out = [];
@@ -36,7 +39,9 @@
 
   /* ---------- Döndürme ---------- */
   B.GEN.rotate = function (rng, level) {
-    const s = 150, o = gridObj(rng, level === 1 ? 3 : level === 3 ? 5 : 4);
+    // üçüncü dalga (Kolay/Orta/Zor %35): kareli şekil yerine yöne bakan kil resim, harf/rakam ya da bayrak/L şekli
+    const pic = level < 4 && rng.chance(0.35) ? rng.pick(['obj', 'obj', 'glyph', 'shape']) : null;
+    const s = 150, o = pic === 'obj' ? { kind: 'obj', id: rng.pick(FACING) } : pic ? S.randObj(rng, { kind: pic }) : gridObj(rng, level === 1 ? 3 : level === 3 ? 5 : 4);
     const figure = S.objTile(o, tf(0), 6, 6, s);
     const q = {};
 
@@ -52,12 +57,13 @@
         : k === 2 ? (half ? 'Yarım turda üst ile alt, sağ ile sol yer değiştirir.' : 'İki çeyrek tur bir yarım tur eder: üst ile alt, sağ ile sol yer değiştirir.')
           : right ? 'Sağa üç çeyrek tur, sola bir çeyrek tur ile aynı yere getirir: üstteki kısım sola geçer.'
             : 'Sola üç çeyrek tur, sağa bir çeyrek tur ile aynı yere getirir: üstteki kısım sağa geçer.';
-      q.meta = { m: o.m, right: right, k: k, result: G.tf(o.m, tf(turn)) };
+      q.meta = { m: o.m, obj: pic ? o : null, turn: turn, right: right, k: k, result: o.m ? G.tf(o.m, tf(turn)) : null };
       const rots = rng.shuffle([turn + 90, turn + 180, turn + 270].map((r) => objOpt(o, tf(r))));
       const mirs = rng.shuffle([turn + 90, turn + 180, turn + 270].map((r) => objOpt(o, tf(r, true))));
       const wrong = level === 1 ? [rots[0], rots[1], objOpt(o, tf(turn, true)), mirs[0]]
         : level === 2 ? [objOpt(o, tf(turn, true)), mirs[0], rots[0], rots[1]]
-          : [objOpt(o, tf(turn, true))].concat(nearMisses(rng, o, G.tf(o.m, tf(turn)), 1).slice(0, 1), [rots[0]], nearMisses(rng, o, G.tf(o.m, tf(turn)), 1), rots);
+          : pic ? [objOpt(o, tf(turn, true)), rots[0], mirs[0], rots[1], mirs[1], rots[2], mirs[2]]
+            : [objOpt(o, tf(turn, true))].concat(nearMisses(rng, o, G.tf(o.m, tf(turn)), 1).slice(0, 1), [rots[0]], nearMisses(rng, o, G.tf(o.m, tf(turn)), 1), rots);
       return Q.finish(rng, q, objOpt(o, tf(turn)), wrong);
     }
 
@@ -85,7 +91,7 @@
   const FULL = ['circle', 'square', 'plus'], UPRIGHT = ['triangle', 'star', 'heart', 'arrow', 'drop', 'semi'];
   const LATTICE = [22, 50, 78];
   function scenePic(items) {
-    const ori = (o, T) => (o.kind === 'glyph' || S.SHAPES[o.shape].chiral ? T.rot + (T.mirror ? 'm' : '') : FULL.indexOf(o.shape) >= 0 ? '' : T.rot);
+    const ori = (o, T) => (o.kind === 'glyph' || o.kind === 'obj' || S.SHAPES[o.shape].chiral ? T.rot + (T.mirror ? 'm' : '') : FULL.indexOf(o.shape) >= 0 ? '' : T.rot);
     const place = (it, T) => {
       let dx = it.x - 50, dy = it.y - 50;
       if (T.mirror) dx = -dx;
@@ -95,7 +101,7 @@
     return {
       items: items,
       draw: (P, O, x, y, size) => items.map((it) => { const p = place(it, P), sz = it.s * size / 100; return S.objDraw(it.o, O, x + p[0] * size / 100 - sz / 2, y + p[1] * size / 100 - sz / 2, sz); }).join(''),
-      key: (P, O) => 's' + items.map((it) => (it.o.ch || it.o.shape) + it.o.color + '@' + place(it, P).join(',') + ':' + ori(it.o, O)).sort().join('|'),
+      key: (P, O) => 's' + items.map((it) => (it.o.ch || it.o.shape || it.o.id) + (it.o.color || '') + '@' + place(it, P).join(',') + ':' + ori(it.o, O)).sort().join('|'),
     };
   }
   function clockPic(hAng, mAng) {
@@ -132,6 +138,11 @@
         hm = [(h % 12) * 30 + m / 2, m * 6];
         if (Math.abs(hm[0] - hm[1]) < 40 || Math.abs(hm[0] - hm[1]) > 320) continue;       // akrep ile yelkovan üst üste binmesin
         pic = clockPic(hm[0], hm[1]);
+      } else if (kind === 'animal') {
+        // yöne bakan hayvan ve nesne resimleri (yandan balık, kuş, salyangoz...): yüzü hangi yana bakıyor
+        const pos = n === 1 ? [[50, 50]] : n === 2 ? [[26, 50], [74, 50]] : rng.pick([[[27, 28], [73, 28], [50, 72]], [[50, 28], [27, 72], [73, 72]]]);
+        const sz = n === 1 ? 84 : n === 2 ? 50 : 44, ids = S.Obj.pick(rng, FACING, n);
+        pic = scenePic(ids.map((id, i) => ({ o: { kind: 'obj', id: id }, x: pos[i][0], y: pos[i][1], s: sz })));
       } else if (kind === 'word') {
         const xs = n === 1 ? [50] : n === 2 ? [27, 73] : [18, 50, 82], sz = n === 1 ? 84 : n === 2 ? 52 : 39, cols = rng.shuffle(COL);
         pic = scenePic(rng.sample(S.GLYPHS, n).map((ch, i) => ({ o: { kind: 'glyph', ch: ch, color: cols[i] }, x: xs[i], y: 50, s: sz })));
@@ -159,10 +170,11 @@
   }
 
   B.GEN.mirror = function (rng, level) {
-    const kind = level === 4 ? 'grid' : rng.pick([null, ['grid', 'grid', 'word', 'word', 'shapes'], ['grid', 'word', 'shapes', 'clock'], ['grid', 'word', 'shapes', 'clock']][level]);
+    // üçüncü dalga: yöne bakan hayvan/eşya resimleri ('animal')
+    const kind = level === 4 ? 'grid' : rng.pick([null, ['grid', 'grid', 'word', 'word', 'shapes', 'animal', 'animal'], ['grid', 'word', 'shapes', 'clock', 'animal'], ['grid', 'word', 'shapes', 'clock', 'animal']][level]);
     if (kind !== 'grid') {
       const M = mirrorPic(rng, level, kind), s = 130, g = 22, q = {}, I = tf(0);
-      const noun = kind === 'clock' ? 'Saatin' : kind === 'word' ? (M.pic.items.length > 1 ? 'Yazının' : 'Şeklin') : 'Resmin';
+      const noun = kind === 'clock' ? 'Saatin' : kind === 'animal' ? 'Resmin' : kind === 'word' ? (M.pic.items.length > 1 ? 'Yazının' : 'Şeklin') : 'Resmin';
       const tile = (x, y) => (kind === 'clock' ? '' : S.tile(x, y, s)) + M.pic.draw(I, I, x + s * 0.09, y + s * 0.09, s * 0.82);
       q.prompt = noun + (M.water ? ' sudaki yansıması hangisi?' : ' aynadaki görüntüsü hangisi?') + (kind === 'clock' ? ' Turuncu nokta saatin tepesidir.' : '');
       if (!M.water) {
