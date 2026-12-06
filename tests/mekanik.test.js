@@ -187,3 +187,11 @@ test('ipucu: ipucuyla doğru cevap istatistikte doğru, seviye modelinde yarım 
   const half = B.Seviye.estimate([[2, 1, 5, 1], [2, 1, 5, 1], [2, 1, 5, 1], [2, 1, 5, 1]]).theta;
   assert.ok(half < full, 'ipucuyla doğru tam doğrudan düşük: ' + half + ' < ' + full);
 });
+
+test('birleştirme: günün bölüm turu sayacı (günlük hedef) kaybolmaz', () => {
+  const k = U.dayKey();
+  const a = U.parse(JSON.stringify(Object.assign(U.blank(), { ts: 2, days: { [k]: { n: 6, ok: 3 } } })));
+  const b = U.parse(JSON.stringify(Object.assign(U.blank(), { ts: 1, days: { [k]: { n: 5, ok: 3, tur: 1 } } })));
+  assert.strictEqual(U.merge(a, b).days[k].tur, 1);
+  assert.strictEqual(U.merge(b, a).days[k].tur, 1);
+});
