@@ -144,31 +144,19 @@ test('kaldırılmış kategorilerin kayıtları yüklenirken atılır ve toplaml
   assert.strictEqual(S.totalStars(), 1);
 });
 
-test('veli şifresi: başta yoktur, belirlenir, açık metin saklanmaz, sıfırlamada ve yeniden yüklemede kalır', () => {
+test('veli paneli şifresiz: eski kayıttaki şifre özeti zararsız kalır, sıfırlamada ve birleştirmede bozulmaz', () => {
   const S = B.Store;
+  ['hasPin', 'checkPin', 'setPin', 'validPin'].forEach((k) => assert.strictEqual(typeof S[k], 'undefined', k + ' kaldırıldı'));
   S.data = U.blank();
-  assert.strictEqual(S.hasPin(), false);
-  assert.strictEqual(S.checkPin(''), false, 'şifre yokken hiçbir şey kabul edilmez');
-  ['', '123', 'abcd', '1234567890123', '12 34'].forEach((p) => {
-    assert.strictEqual(S.setPin(p), false, 'geçersiz şifre: ' + JSON.stringify(p));
-  });
-  assert.strictEqual(S.hasPin(), false);
-  assert.strictEqual(S.setPin('4826'), true);
-  assert.strictEqual(S.hasPin(), true);
-  assert.ok(!JSON.stringify(S.data).includes('4826'), 'şifre kayıtta açık durmaz');
-  assert.strictEqual(S.checkPin('4826'), true);
-  assert.strictEqual(S.checkPin(' 4826 '), true);
-  assert.strictEqual(S.checkPin('4827'), false);
-  assert.strictEqual(S.checkPin('321321'), false, 'eski sabit şifre artık geçmez');
+  const old = JSON.parse(JSON.stringify(S.data));
+  old.settings.pin = 'p1:0123456789abcdef';
+  old.cats.cubes = { seen: 2, ok: 1 };
+  assert.strictEqual(S.hydrate(JSON.stringify(old)), true, 'şifreli eski kayıt yüklenir');
+  assert.strictEqual(S.data.settings.pin, 'p1:0123456789abcdef', 'alan silinmez');
   S.reset();
-  assert.strictEqual(S.checkPin('4826'), true, 'ilerleme sıfırlanınca şifre kalır');
-  const raw = JSON.stringify(S.data);
-  S.data = U.blank();
-  assert.strictEqual(S.hydrate(raw), true);
-  assert.strictEqual(S.checkPin('4826'), true, 'buluttan gelen kayıtta şifre korunur');
-  assert.strictEqual(S.setPin('99887766'), true);
-  assert.strictEqual(S.checkPin('4826'), false);
-  assert.strictEqual(S.checkPin('99887766'), true);
+  assert.strictEqual(S.data.settings.pin, 'p1:0123456789abcdef', 'sıfırlamada ayarlar korunur');
+  const m = U.merge(U.parse(JSON.stringify(S.data)), U.blank());
+  assert.ok(m && m.v === 3, 'birleştirme bozulmaz');
 });
 
 test('En Zor kaldırıldı: eski kayıttaki 4. kademe Zor\'a katılır, soru sayısı 5\'e döner', () => {
