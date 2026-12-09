@@ -212,6 +212,72 @@ test('yönlendirme: günün ilk işi Günün Görevi, deneme günü kısa deneme
   assert.strictEqual(U.parse(JSON.stringify({ v: 3, settings: { qn: 5 }, cats: {}, days: {}, exams: [] })).settings.yonlendir, true);
 });
 
+test('sınav günü: sınava 21 günden çok varken haftada bir, son 21 günde 3 günde bir, son 3 gün deneme yok', () => {
+  fresh();
+  B.SEQ.forEach((id) => S.setStar(id, 1));   // açılış beklenmesin
+  S.data.days = { '2026-11-01': { n: 5 } };
+  const T = '2026-12-09';
+  S.data.settings.sinav = U.addDays(T, 80);
+  assert.strictEqual(S.sinavKalan(T), 80);
+  assert.strictEqual(S.denemeAra(T), 7);
+  S.data.exams = [{ date: T, n: 20, ok: 15 }];
+  let d = S.denemeDurum(U.addDays(T, 3));
+  assert.deepStrictEqual([d.ok, d.sonraki], [false, U.addDays(T, 7)], 'G = 80: haftada bir');
+  assert.strictEqual(S.denemeDurum(U.addDays(T, 7)).ok, true);
+  // G = 40 günü deneme: sonraki bir hafta sonra
+  S.data.settings.sinav = U.addDays(T, 40);
+  assert.strictEqual(S.denemeDurum(U.addDays(T, 6)).sonraki, U.addDays(T, 7));
+  // G = 14: 3 günde bir
+  S.data.settings.sinav = U.addDays(T, 14);
+  assert.strictEqual(S.denemeAra(T), 3);
+  assert.strictEqual(S.denemeDurum(U.addDays(T, 2)).sonraki, U.addDays(T, 3));
+  assert.strictEqual(S.denemeDurum(U.addDays(T, 3)).ok, true);
+  // geçiş: G = 24 iken çözülen denemeden sonra aralık son 21 güne girince kısalır
+  S.data.settings.sinav = U.addDays(T, 24);
+  assert.strictEqual(S.denemeDurum(U.addDays(T, 1)).sonraki, U.addDays(T, 3), 'G = 21 olan gün 3 günlük aralık');
+  // G = 3 ve 0: deneme yok, yönlendirme Günün Görevi
+  S.data.settings.sinav = U.addDays(T, 3);
+  d = S.denemeDurum(T);
+  assert.deepStrictEqual([d.ok, d.sonGunler], [false, true]);
+  S.data.exams = [];
+  assert.strictEqual(S.denemeDurum(T).ok, false, 'hiç deneme çözülmemiş olsa da son 3 gün yok');
+  assert.strictEqual(S.gunIsi(T), 'gorev');
+  S.data.settings.sinav = T;
+  assert.strictEqual(S.sinavKalan(T), 0);
+  assert.strictEqual(S.denemeDurum(T).ok, false);
+  // G = 5: bugün deneme yapıldıysa sınava kadar başka deneme yok (sonraki yerine sonGunler)
+  S.data.settings.sinav = U.addDays(T, 5);
+  S.data.exams = [{ date: T, n: 20, ok: 15 }];
+  d = S.denemeDurum(U.addDays(T, 1));
+  assert.deepStrictEqual([d.ok, d.sonraki, d.sonGunler], [false, undefined, true]);
+  // geçmiş ya da girilmemiş tarih: eski kural
+  S.data.settings.sinav = U.addDays(T, -2);
+  assert.strictEqual(S.denemeAra(T), 3);
+  S.data.settings.sinav = null;
+  assert.strictEqual(S.sinavKalan(T), null);
+  assert.strictEqual(S.denemeAra(T), 3);
+  // veli sınırı kapattıysa son günlerde de serbest
+  S.data.settings.sinav = U.addDays(T, 1);
+  S.data.settings.denemeSinir = false;
+  assert.strictEqual(S.denemeDurum(T).ok, true);
+});
+
+test('sınav günü: sınav yakınsa 14 günlük açılış beklenmez; ayar kayıtta doğrulanır', () => {
+  fresh();
+  const T = '2026-12-09';
+  S.data.days = { '2026-12-08': { n: 5 } };
+  assert.strictEqual(S.denemeDurum(T).ok, false, 'tarih yokken ilk 14 gün kapalı');
+  S.data.settings.sinav = U.addDays(T, 40);
+  assert.strictEqual(S.denemeDurum(T).ok, false, 'sınav uzaksa açılış beklenir');
+  S.data.settings.sinav = U.addDays(T, 18);
+  assert.strictEqual(S.denemeDurum(T).ok, true, 'son 21 günde açılış beklenmez');
+  const p = (v) => U.parse(JSON.stringify({ v: 3, settings: { sinav: v }, cats: {}, days: {}, exams: [] })).settings.sinav;
+  assert.strictEqual(p('2027-01-24'), '2027-01-24');
+  [undefined, '', '2027-02-31', '24.01.2027', 20270124, '2027-1-24'].forEach((v) => assert.strictEqual(p(v), null, String(v)));
+  assert.strictEqual(U.blank().settings.sinav, null);
+  assert.strictEqual(U.gunFark('2027-03-27', '2027-03-29'), 2, 'yaz saati geçişinde de tam gün');
+});
+
 test('ipucu: ipucuyla doğru cevap istatistikte doğru, seviye modelinde yarım puan', () => {
   fresh();
   S.recordAnswer('pattern', 2, true, 5000, true);
