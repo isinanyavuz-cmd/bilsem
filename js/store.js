@@ -5,6 +5,9 @@
   const KEY = 'bilsem.v3';
   const OLD_KEYS = ['bilsem.v2', 'zekakasifi.v1'];     // kademeler değişmeden önceki kayıtlar
   const OWNER_KEY = 'bilsem.owner';                    // bu cihazdaki kaydın sahibi olan hesap (uid)
+  /* Bölüm sırasının sürümü: 1 tek sıra (2026-12-06), 2 Sayı Hafızası bölümü eklendi (2026-12-09). Yeni bölüm eklenince
+     SIRA artar ve bölüm YENI_BOLUM'e yazılır (parse içindeki geçiş açık bölümleri korur). */
+  const SIRA = 2, YENI_BOLUM = ['span'];
 
   function lsGet(k) { try { return root.localStorage ? root.localStorage.getItem(k) : null; } catch (e) { return null; } }
   function lsSet(k, v) { try { if (root.localStorage) root.localStorage.setItem(k, v); } catch (e) { /* kayıt kapalı olabilir */ } }
@@ -14,7 +17,7 @@
   /* settings.pin: eski veli şifresinin özeti. Veli paneli artık şifresiz; alan yalnızca eski kayıtlar ve
      cihazlar arası birleştirme bozulmasın diye durur, hiçbir yerde okunmaz. */
   function blank() {
-    return { v: 3, settings: { denemeSinir: true, yonlendir: true, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: 1, tekrar: {}, tanit: {}, bilet: { n: 0, ids: [] }, ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { denemeSinir: true, yonlendir: true, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: SIRA, tekrar: {}, tanit: {}, bilet: { n: 0, ids: [] }, ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -184,7 +187,7 @@
            henüz geçilmemiş bölümler bir kez `eskiAcik` listesine yazılır ve açık kalır; kimsenin açık bölümü kapanmaz.
            Hiç ilerlemesi olmayan kayıt doğrudan tek sırayla başlar. */
         const acik = Array.isArray(out.eskiAcik) ? out.eskiAcik.filter((k, i, a) => Bilsem.catById(k) && a.indexOf(k) === i) : [];
-        if (d.sira !== 1) {
+        if (!(Number(d.sira) >= 1)) {
           const passed = (k) => !!(cats[k] && cats[k].yz > 0);
           const ilerleme = Object.keys(cats).some((k) => cats[k].yz > 0 || cats[k].seen > 0);
           if (ilerleme) {
@@ -193,8 +196,16 @@
             }));
           }
         }
+        /* Sıraya yeni bölüm girince (sira 2, 2026-12-09: Sayı Hafızası, Şifre Çözme ile Sayı Makinesi arasına) yeni bölümden
+           hemen sonraki bölümün önceki bölümü değişir. O bölüm eski sırada açıktıysa (önceki geçilmişti) eskiAcik'e yazılır;
+           böylece kimsenin açık bölümü kapanmaz. Yeni bölüm de önceki bölüm geçilmişse kendiliğinden açıktır. */
+        if ((Number(d.sira) || 0) < SIRA && Object.keys(cats).some((k) => cats[k].yz > 0)) {
+          const passed = (k) => !!(cats[k] && cats[k].yz > 0);
+          const eski = Bilsem.SEQ.filter((k) => YENI_BOLUM.indexOf(k) < 0);
+          eski.forEach((k, i) => { if (i > 0 && !passed(k) && passed(eski[i - 1]) && acik.indexOf(k) < 0) acik.push(k); });
+        }
         out.eskiAcik = acik;
-        out.sira = 1;
+        out.sira = SIRA;
         out.ts = Number(out.ts) || 0;
         out.sts = Number(out.sts) || 0;
         out.shash = typeof out.shash === 'string' ? out.shash : '';

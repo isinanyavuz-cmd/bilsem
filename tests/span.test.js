@@ -63,3 +63,25 @@ test('oyun akışı: yanlışta uzunluk değişmez, üç yanlışta oyun biter',
   assert.strictEqual(Sp.newGame('bwd', 1).len, 3);
   assert.strictEqual(Sp.newGame('bwd', 3).level, 1, 'düzey verilmezse Kolay');
 });
+
+test('Sayı Hafızası bölümü: kademeler basamak ve yazımla ayrılır, şıklar aynı uzunlukta', () => {
+  const want = { 1: ['4fwd', '3bwd'], 2: ['5fwd', '4bwd'], 3: ['6fwd', '5bwd', '5sort'] };
+  for (const lv of B.LEVELS) {
+    const seen = new Set();
+    for (let seed = 1; seed <= 150; seed++) {
+      const q = B.generate('span', lv, new B.RNG(seed)), m = q.meta, where = 'kademe ' + lv + ' tohum ' + seed;
+      seen.add(m.len + m.ask);
+      assert.ok(q.memo && q.memo.seconds >= 4 && q.memo.html.includes(m.number[0]), where);
+      assert.strictEqual(m.number.length, m.len, where);
+      const keys = q.options.map((o) => o.key.slice(1));
+      assert.strictEqual(keys[q.answer], m.answer, where);
+      keys.forEach((k) => {
+        assert.strictEqual(k.length, m.len, where);
+        assert.ok(k[0] !== '0' && !/(\d)\1/.test(k), where + ': ' + k);
+        if (m.ask === 'sort') assert.strictEqual(k, k.split('').sort().join(''), where + ': dizme şıkkı sıralı');
+      });
+      if (m.ask === 'bwd') assert.ok(!keys.includes(m.number), where + ': düz yazılış şık değil');
+    }
+    assert.deepStrictEqual(Array.from(seen).sort(), want[lv].slice().sort(), 'kademe ' + lv);
+  }
+});

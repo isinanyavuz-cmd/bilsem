@@ -156,6 +156,7 @@
     diff: () => S.board(4, 22, 42, 56, { rx: 7 }) + S.board(54, 22, 42, 56, { rx: 7 }) + S.figAt(F('circle', 'blue'), 9, 26, 32) + S.figAt(F('star', 'yellow'), 9, 50, 32) +
       S.figAt(F('circle', 'blue'), 59, 26, 32) + S.figAt(F('star', 'red'), 59, 50, 32),
     count: () => S.figAt(F('star', 'yellow'), 2, 4, 46) + S.figAt(F('star', 'yellow'), 50, 18, 46) + S.figAt(F('star', 'yellow'), 14, 50, 46),
+    span: () => S.tile(2, 34, 30) + S.text(17, 50, '5', 22) + S.tile(35, 34, 30, { back: true }) + S.tile(68, 34, 30, { back: true }),
     memory: () => S.tile(6, 28, 42) + S.Obj.at('kedi', 10, 32, 34) + S.qtile(52, 28, 42),
     path: () => cmdTile(9, 12, 90) + cmdTile(53, 12, 90) + cmdTile(53, 54, 180),
     machine: () => S.block(26, 20, 48, 56, 'purple', { rx: 12, lip: 5 }) + S.text(50, 48, '+2', 24, { fill: S.STIL.white }) + S.text(11, 49, '3', 24) + S.text(89, 49, '5', 24),
@@ -485,8 +486,7 @@
       '</span><span class="hero-go">' + (done ? 'Tekrar oyna' : 'Başla') + I.back + '</span></span></button>' +
       '<button type="button" class="hero-card hero-exam' + (is === 'deneme' ? ' ilk' : '') + '" data-act="exam-pick">' + I.exam +
       '<span class="hc">' + (is === 'deneme' ? ilk : '') + '<span class="hc-title">Deneme Sınavı</span><span class="hc-text">' + examCardText() + '</span></span>' + I.back + '</button>' +
-      '<button type="button" class="hero-card hero-memory" data-act="span-pick">' + I.span +
-      '<span class="hc"><span class="hc-title">Sayı Hafızası</span><span class="hc-text">' + spanRecords() + '</span></span>' + I.back + '</button></section>' +
+      '</section>' +
       B.AREAS.map((a) => '<section class="area" style="--area: var(--a-' + a.id + ')"><h2><img class="alan-ico" src="' + ALAN[a.id] + '" alt="">' + a.name + '</h2><div class="cat-grid">' +
         B.areaCats(a.id).map(catCard).join('') + '</div></section>').join('') +
       '<p class="foot">Her gün kısa bir çalışma, arada bir uzun çalışmadan daha çok işe yarar.' +
@@ -522,7 +522,7 @@
     if (it.intro && !exam) return introView(it);
     const area = ' style="--area: var(--a-' + cat.area + ')"';
     if (q.memo && !it.memoSeen) {
-      return '<div class="page quiz memo"' + area + '>' + quizTop() + '<h1>Resimlere iyi bak!</h1>' +
+      return '<div class="page quiz memo"' + area + '>' + quizTop() + '<h1>' + (q.memo.title || 'Resimlere iyi bak!') + '</h1>' +
         '<div class="paper stem">' + q.memo.html + '</div>' +
         '<div class="memo-bar"><i style="animation-duration:' + q.memo.seconds + 's"></i></div>' +
         (exam ? '' : '<button type="button" class="btn btn-ghost" data-act="memo-done">Hazırım</button>') + '</div>';
@@ -560,7 +560,7 @@
     const q = it.example, cat = B.catById(it.q.type);
     const area = ' style="--area: var(--a-' + cat.area + ')"';
     const ex = q ? '<div class="ornek-soru"><p class="ornek-baslik">Örnek soru: <b>' + q.prompt + '</b></p>' +
-      (q.memo ? '<div class="paper stem">' + q.memo.html + '</div><p class="note">Bu resim birkaç saniye görünür, sonra kapanır ve soru gelir.</p>' : '') +
+      (q.memo ? '<div class="paper stem">' + q.memo.html + '</div><p class="note">Bu ' + (q.type === 'span' ? 'sayı' : 'resim') + ' birkaç saniye görünür, sonra kapanır ve soru gelir.</p>' : '') +
       (q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '') + optsHtml(q, { chosen: q.answer }, 'done') +
       '<p class="tip"><b>Doğru cevap ' + LETTERS[q.answer] + ' şıkkı.</b> ' + q.explain + '</p></div>' : '';
     return '<div class="page quiz tanitim"' + area + '>' + quizTop() +
@@ -950,6 +950,7 @@
         '<small>' + n + ' soru: ' + mixText(c.id) + '</small></span>' + starsRow(yz) + '</button>' +
         (ustaVar(c.id) ? '<button type="button" class="level usta-btn" data-act="usta" data-id="' + c.id + '">' + TAC + '<span>Usta turu<small>' + n + ' çok zor soru. ' +
           (ustaOldu(c.id) ? 'Usta işaretin var, yine de deneyebilirsin.' : B.ustaNeed(n) + ' doğruyla usta işareti kazanırsın. Yıldızların değişmez.') + '</small></span></button>' : '') +
+        (c.id === 'span' ? '<button type="button" class="level yaz-btn" data-act="span-pick"><span>Yazarak oyna<small>Sayıyı klavyeyle yaz, basamak rekorunu büyüt.' + (/^Rekor/.test(spanRecords()) ? ' ' + spanRecords() + '.' : '') + '</small></span></button>' : '') +
         '</div>' + dilimNote(c.id) + mixNote(c.id);
     } else if (sheet.kind === 'once') {
       const c = B.catById(sheet.id), dn = Store.gunIsi() === 'deneme';
