@@ -99,3 +99,27 @@ test('eski kayıt (kademe başına yıldız): bölüm yıldızı en iyi kademe, 
   assert.strictEqual(m.cats[list[3].id].yz, 3);
   assert.ok(B.catOpen(m.cats, list[4].id, m.eskiAcik));
 });
+
+test('Sayı Hafızası bölümü (sira 2): eski kayıtta açık bölüm kapanmaz, bütün bölümleri bitiren için açık', () => {
+  const s = B.ORDER.sayisal, i = s.indexOf('span');
+  assert.ok(i > 0, 'span Sayı alanında');
+  const rec = (yz) => ({ stars: [0, 0, 0], yz: yz, seen: 5, ok: 4, ms: 0, recent: [], skill: 1 });
+  /* sıradaki bölümü span'ın hemen ardındaki olan kayıt: eski sırada o bölüm açıktı */
+  const eski = B.SEQ.filter((k) => k !== 'span'), next = s[i + 1];
+  const old = Object.assign(U.blank(), { sira: 1, eskiAcik: [], cats: {} });
+  eski.slice(0, eski.indexOf(next)).forEach((k) => { old.cats[k] = rec(2); });
+  const a = U.parse(JSON.stringify(old));
+  assert.strictEqual(a.sira, 2);
+  assert.ok(B.catOpen(a.cats, next, a.eskiAcik), next + ' açık kalır');
+  assert.ok(B.catOpen(a.cats, 'span', a.eskiAcik), 'yeni bölüm açık');
+  assert.strictEqual(B.nextToPlay(a.cats, a.eskiAcik).id, 'span');
+  assert.ok(!B.catOpen(a.cats, B.nextCat(next).id, a.eskiAcik), 'sonrakiler kilitli kalır');
+  /* bütün eski bölümleri bitiren: yeni bölüm açık ve sıradaki */
+  const all = Object.assign(U.blank(), { sira: 1, eskiAcik: [], cats: {} });
+  eski.forEach((k) => { all.cats[k] = rec(3); });
+  const b = U.parse(JSON.stringify(all));
+  assert.ok(B.SEQ.every((k) => B.catOpen(b.cats, k, b.eskiAcik)));
+  assert.strictEqual(B.nextToPlay(b.cats, b.eskiAcik).id, 'span');
+  /* geçiş bir kez: sonraki okumada liste aynı */
+  assert.deepStrictEqual(U.parse(JSON.stringify(a)).eskiAcik, a.eskiAcik);
+});
