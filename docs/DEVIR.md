@@ -175,6 +175,10 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
   `Q.finish` çeldirici üçlüsünü buna göre seçer; `tests/sizinti.test.js` birleşik tahmincinin başarısını
   %60'ın altında tutar. Zayıf nokta: fold ve net ~%50.
 - Zorluk dereceleri tahmindir; gerçek çocuk verisiyle henüz ayarlanmadı.
+- Eşitlik (2026-12-09, ilk gerçek veriyle): Orta ve Zor üç bilinmeyenli denklem sistemiydi (kesirli oran, iki yandan şekil silme).
+  Artık zorluk yerine koyma adımından gelir: Kolay tek eşitlik; Orta zincir (A = B'ler, B = C'ler, A kaç C?); Zor iki adım
+  (`toplam`, `katman`, `cikar`; `meta.kind`). Bütün şekiller birim şeklin tam katı. Açıklama adım adım yerine koymayı anlatır.
+  Eski sistem yalnız (uygulamada istenmeyen) 4. kademede. Denetim panelinde Eşitlik Orta/Zor soru numaraları kaydı.
 
 ## 7. Tur yapısı ve bölüm kilidi
 
