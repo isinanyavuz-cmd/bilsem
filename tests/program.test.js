@@ -84,6 +84,9 @@ test('haftanın programı denemeleri 3 günde bir yerleştirir', () => {
   S.data.exams = [{ date: '2026-12-09', n: 20, ok: 15 }];
   const h = S.haftaProgrami(7, '2026-12-10');
   assert.deepStrictEqual(h.filter((g) => g.adimlar.some((a) => a.id === 'deneme')).map((g) => g.gun), ['2026-12-12', '2026-12-15']);
+  S.data.exams = [];
+  const h2 = S.haftaProgrami(7, '2026-12-09');
+  assert.deepStrictEqual(h2.filter((g) => g.adimlar.some((a) => a.id === 'deneme')).map((g) => g.gun), ['2026-12-09', '2026-12-12', '2026-12-15'], 'bugünkü bekleyen deneme de sayılır');
 });
 
 test('sınav tarihi ayarı kayıtta doğrulanır; adım sayaçları birleşimde korunur', () => {
@@ -96,4 +99,7 @@ test('sınav tarihi ayarı kayıtta doğrulanır; adım sayaçları birleşimde 
   const b = U.parse(JSON.stringify(Object.assign(U.blank(), { ts: 1, days: { [k]: { n: 5, ok: 3, sp: 1 } } })));
   const m = U.merge(a, b).days[k];
   assert.deepStrictEqual([m.pu, m.sp], [1, 1]);
+  const c = U.parse(JSON.stringify(Object.assign(U.blank(), { ts: 2, days: { [k]: { n: 9, ok: 3 } } })));
+  const e = U.parse(JSON.stringify(Object.assign(U.blank(), { ts: 1, days: { [k]: { n: 5, ok: 3, pu: 1, puId: 'overlay' } } })));
+  assert.deepStrictEqual([U.merge(c, e).days[k].pu, U.merge(c, e).days[k].puId], [1, 'overlay'], 'tür kimliği sayaçla birlikte korunur');
 });

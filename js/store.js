@@ -267,7 +267,12 @@
       if (sure) base.sure = sure;
       const tur = Math.max(o.tur || 0, n.tur || 0);
       if (tur) base.tur = tur;
-      ['pt', 'pu', 'sp'].forEach((f) => { const v = Math.max(o[f] || 0, n[f] || 0); if (v) base[f] = v; });   // programın adım sayaçları
+      ['pt', 'pu', 'sp'].forEach((f) => {   // programın adım sayaçları ve o adımda oynanan tür
+        const v = Math.max(o[f] || 0, n[f] || 0);
+        if (v) base[f] = v;
+        const id = n[f + 'Id'] || o[f + 'Id'];
+        if (id) base[f + 'Id'] = id;
+      });
       out.days[k] = base;
     });
     // denemeler
@@ -524,7 +529,7 @@
       if (!dn) {
         const u = this.ustaHedef();
         // adım yapıldıysa o gün oynanan tür gösterilir (taç alınınca hedef değişmesin)
-        if ((d.pu || 0) > 0 && d.puId) adimlar.push({ id: 'usta', hedef: d.puId, done: true });
+        if ((d.pu || 0) > 0 && (d.puId || u)) adimlar.push({ id: 'usta', hedef: d.puId || u, done: true });
         else if ((d.pt || 0) > 0 && d.ptId && !u) adimlar.push({ id: 'tur', hedef: d.ptId, done: true });
         else if (u) adimlar.push({ id: 'usta', hedef: u, done: (d.pu || 0) > 0 });
         else adimlar.push({ id: 'tur', hedef: this.turHedef(), done: (d.pt || 0) > 0 });
@@ -538,7 +543,7 @@
       const exams = (this.data.exams || []).slice(), out = [];
       for (let i = 0; i < (n || 7); i++) {
         const k = addDays(today, i), p = this.program(k, exams, i ? {} : null);
-        if (i && p.adimlar.some((a) => a.id === 'deneme')) exams.push({ date: k, n: p.orta ? 40 : 20 });
+        if (p.adimlar.some((a) => a.id === 'deneme') && !exams.some((e) => e.date === k)) exams.push({ date: k, n: p.orta ? 40 : 20 });   // planlanan deneme çözülmüş sayılır (bugünkü dahil)
         out.push(Object.assign({ gun: k }, p));
       }
       return out;
