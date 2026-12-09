@@ -9,7 +9,8 @@
   const COL = S.COLOR_IDS;
   const SIZES3 = [1, 0.72, 0.46];
   const FILLS3 = ['solid', 'empty', 'stripe'];
-  const LABEL = { shape: 'şekil', color: 'renk', size: 'boyut', count: 'şekil sayısı', fill: 'iç dolgusu', rot: 'yön' };
+  const LABEL = { shape: 'şekil', color: 'renk', size: 'boyut', count: 'şekil sayısı', fill: 'iç dolgusu', rot: 'yön', cerceve: 'kenar çizgisi', yon: 'çizgilerin yönü', n: 'çizgi sayısı' };
+  const CERCEVE3 = ['tek', 'cift', 'kesik'];
 
   /* Çeldirici dağılımı. Tüm çeldiriciler doğru cevabın tek değişiklikli hâli olursa doğru cevap
      "diğer üçüne en çok benzeyen" şık olur ve soruya bakmadan seçilebilir. Bu yüzden yapı rastgele seçilir:
@@ -142,7 +143,23 @@
     const q = { prompt: 'Soru işaretinin yerine hangisi gelmeli?' };
     // Kademe = aynı anda izlenen özellik sayısı (Sinan, 2026-12-05): Kolay tek özellik, Orta iki, Zor üç.
     // Tek özellikli 45° dönme (rot45) ve ortası sabit halka Zor'dan çıkarıldı; iki kareli halka ve rot45x Zor'a alındı.
-    const kind = rng.pick([null, ['unit', 'rot', 'count'], ['two', 'two', 'rotcol', 'ring1'], ['three', 'ring2', 'rot45x'], ['ring2', 'ring2', 'rot45x']][level]);
+    // yeni şekil aileleri (S-04): Orta'da dönen çeyrek dilimler, Zor'da üç özellikli çizgi demeti
+    const kind = rng.pick([null, ['unit', 'rot', 'count'], ['two', 'two', 'rotcol', 'ring1', 'ceyrekDon'], ['three', 'ring2', 'rot45x', 'demet3'], ['ring2', 'ring2', 'rot45x']][level]);
+
+    if (kind === 'ceyrekDon') {
+      // boyalı dilimler her adımda saat yönünde bir dilim ilerler
+      const base = rng.pick(['circle', 'square']), color = rng.pick(COL), d0 = rng.pick([[1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 0], [1, 0, 1, 0]]);
+      const don = (d) => [d[3], d[0], d[1], d[2]], len = 6, ds = [rng.shuffle([d0, don(d0), don(don(d0)), don(don(don(d0)))])[0]];
+      for (let i = 1; i < len; i++) ds.push(don(ds[i - 1]));
+      const h = rng.int(2, len - 1), ans = ds[h];
+      const wrong = Q.spread(rng, ans, (d) => { const x = d.slice(), i = rng.int(0, 3); x[i] = 1 - x[i]; return x.some(Boolean) && !x.every(Boolean) ? x : null; }, (d) => d.join(''),
+        { pool: [don(ans), don(don(ans)), don(don(don(ans))), ds[h - 1]] });
+      const f = (d) => ceyrek(base, color, d);
+      q.stem = figRow(ds.map(f), h);
+      q.explain = 'Boyalı ' + (d0.filter(Boolean).length > 1 ? 'dilimler' : 'dilim') + ' her adımda saat yönünde bir dilim ilerliyor.';
+      q.meta = { kind: kind, ds: ds, hole: h };
+      return Q.finish(rng, q, ceyrekOpt(f(ans)), wrong.map((d) => ceyrekOpt(f(d))));
+    }
 
     if (kind === 'ring1' || kind === 'ring2') {
       const r = ringPattern(rng, kind === 'ring2');
@@ -153,7 +170,14 @@
 
     const seq = [];
     let hole, wrong, why;
-    if (kind === 'unit') {
+    if (kind === 'demet3') {
+      // çizgi sayısı birer artar, yön iki değer arasında gidip gelir, renk üçlü sırayla döner
+      const yon = rng.sample([0, 90, 45, 135], 2), cols = S.pickColors(rng, 3), len = 5;
+      for (let i = 0; i < len; i++) seq.push({ aile: 'demet', n: i + 1, yon: yon[i % 2], color: cols[i % 3] });
+      hole = rng.int(2, len - 1);
+      wrong = figSpread(rng, seq[hole], { n: [1, 2, 3, 4, 5], yon: yon, color: cols });
+      why = 'Çizgi sayısı her adımda bir artıyor, çizgiler bir ' + S.YON_ADI[yon[0]] + ' bir ' + S.YON_ADI[yon[1]] + ' duruyor, renkler sırayla: ' + cols.map(colName).join(', ') + '. Boş yere ' + S.name(seq[hole]) + ' gelmeli.';
+    } else if (kind === 'unit') {
       // üç ya da dört şekillik birim yinelenir; boşluk ortalarda da olabilir
       const tpl = rng.pick(['ABC', 'AAB', 'ABB', 'ABAC', 'AABB']);
       const sh = S.pickShapes(rng, BASE, 3), co = rng.sample(COL, 3);
@@ -234,6 +258,7 @@
     if (a === 'size') return rng.chance(0.5) ? SIZES3.slice() : SIZES3.slice().reverse();
     if (a === 'count') return rng.chance(0.5) ? [1, 2, 3] : [3, 2, 1];
     if (a === 'fill') return rng.shuffle(FILLS3);
+    if (a === 'cerceve') return rng.shuffle(CERCEVE3);
     const st = rng.pick([0, 90, 180, 270]);
     return [st, (st + 90) % 360, (st + 180) % 360];
   }
@@ -274,10 +299,71 @@
     };
   }
 
+  /* Yeni şekil aileleriyle tablolar (araştırma raporu S-04). */
+  const ceyrek = (base, color, d) => ({ aile: 'ceyrek', base: base, color: color, d: d.slice() });
+  const ceyrekOpt = (f) => ({ html: S.figSvg(f), key: S.key(f) });
+  /* Çeyrek boyalı şekil: her satırda ilk iki şekil üst üste konunca üçüncüsü oluşur. birlesim: boyalı dilimler
+     birleşir; xor (Usta): iki şekilde de boyalı olan dilim boş kalır. */
+  function ceyrekMatrix(rng, xor) {
+    const base = rng.pick(['circle', 'square']), color = rng.pick(COL), rows = [];
+    const bits = (set) => [0, 1, 2, 3].map((i) => (set.indexOf(i) >= 0 ? 1 : 0));
+    for (let r = 0; r < 3; r++) {
+      let A, Bs, C;
+      for (let t = 0; t < 60; t++) {
+        const p = rng.shuffle([0, 1, 2, 3]);
+        if (xor) { const ortak = p.slice(0, 1), a = p.slice(1, 1 + rng.int(0, 1)), b = p.slice(2, 2 + rng.int(1, 2)); A = bits(ortak.concat(a)); Bs = bits(ortak.concat(b)); }
+        else { A = bits(p.slice(0, rng.int(1, 2))); Bs = bits(p.slice(2, 2 + rng.int(1, 2))); }
+        C = A.map((v, i) => (xor ? v ^ Bs[i] : v | Bs[i]));
+        const ks = [A, Bs, C].map((x) => x.join(''));
+        if (C.some(Boolean) && new Set(ks).size === 3 && !rows.some((row) => row.some((x) => ks.indexOf(x.join('')) >= 0))) break;
+      }
+      rows.push([A, Bs, C]);
+    }
+    const hr = rng.int(0, 2), hc = xor ? rng.int(0, 2) : 2, hole = hr * 3 + hc, ans = rows[hr][hc], o = rows[hr].filter((_, c) => c !== hc);
+    const comb = (fn) => ans.map((_, i) => (fn(o[0][i], o[1][i]) ? 1 : 0));
+    const wrong = Q.spread(rng, ans, (d) => { const x = d.slice(), i = rng.int(0, 3); x[i] = 1 - x[i]; return x; }, (d) => d.join(''),
+      { ok: (d) => d.some(Boolean), pool: [comb((a, b) => a || b), comb((a, b) => a !== b), comb((a, b) => a && b), o[0], o[1]] });
+    return {
+      rows: rows, hole: hole,
+      stem: tableSvg(hole, (i, x, y, s) => S.figAt(ceyrek(base, color, rows[Math.floor(i / 3)][i % 3]), x, y, s)),
+      correct: ceyrekOpt(ceyrek(base, color, ans)), wrong: wrong.map((d) => ceyrekOpt(ceyrek(base, color, d))),
+      why: xor ? 'Her satırda ilk iki şekil üst üste konuyor. İki şekilde de boyalı olan dilim boşalıyor, yalnız birinde boyalı olan dilim boyalı kalıyor.'
+        : 'Her satırda ilk iki şeklin boyalı dilimleri birleşince üçüncü şekil oluşuyor.',
+    };
+  }
+  /* Nokta düzeni: her satırda birinci ve ikinci kutudaki noktaların sayısı toplanınca üçüncüdeki sayı çıkar.
+     Noktaların yeri her kutuda başka; yalnız sayı önemli. */
+  function noktaMatrix(rng) {
+    const color = rng.pick(COL), duzen = (n) => { const on = Array(9).fill(0); rng.sample([0, 1, 2, 3, 4, 5, 6, 7, 8], n).forEach((i) => { on[i] = 1; }); return { aile: 'nokta', color: color, on: on }; };
+    const pairs = rng.sample([[1, 2], [2, 1], [1, 3], [3, 1], [2, 2], [2, 3], [3, 2], [1, 4], [4, 1], [3, 3], [2, 4], [4, 2]], 3);
+    const cells = [];
+    pairs.forEach((p) => [p[0], p[1], p[0] + p[1]].forEach((n) => cells.push(duzen(n))));
+    const hole = rng.pick([2, 5, 8]), n = pairs[hole / 3 | 0][0] + pairs[hole / 3 | 0][1];
+    const yanlis = rng.shuffle([n - 2, n - 1, n + 1, n + 2].filter((v) => v >= 1 && v <= 9)).slice(0, 3).concat([n + 3 <= 9 ? n + 3 : n - 3]);
+    return {
+      hole: hole, cells: cells,
+      stem: tableSvg(hole, (i, x, y, s) => S.figAt(cells[i], x, y, s)),
+      correct: ceyrekOpt(cells[hole]), wrong: yanlis.map((v) => ceyrekOpt(duzen(v))),
+      why: 'Her satırda birinci ve ikinci kutudaki noktalar toplanınca üçüncü kutudaki nokta sayısı çıkıyor. Boş kutuya ' + n + ' noktalı düzen gelmeli; noktaların yeri önemli değil.',
+    };
+  }
+
   B.GEN.matrix = function (rng, level, secenek) {
     const q = { prompt: 'Tablodaki boş kutuya hangisi gelmeli?' };
     // Usta turu: bugün hiç çıkmayan iki kural (üst üste binince silinen şekiller, dört özellikli tablo) + Zor'un en zoru
-    const kind = secenek && secenek.usta ? rng.pick(['xor', 'xor', 'latin4', 'latin4', 'latin3']) : rng.pick([null, ['rc1', 'rc1', 'latin1'], ['latin2', 'latin2', 'rc'], ['latin3', 'sum', 'union'], ['xor', 'xor', 'latin4']][level]);
+    // yeni şekil aileleri (S-04): Orta'da çizgi demeti, Zor'da çeyrek boyalı şekil ve nokta düzeni, Usta'da çeyrek xor
+    const kind = secenek && secenek.usta ? rng.pick(['xor', 'xor', 'latin4', 'latin4', 'latin3', 'ceyrekX', 'ceyrekX']) : rng.pick([null, ['rc1', 'rc1', 'latin1'], ['latin2', 'latin2', 'rc', 'demet'], ['latin3', 'sum', 'union', 'ceyrek', 'nokta'], ['xor', 'xor', 'latin4']][level]);
+
+    if (kind === 'ceyrek' || kind === 'ceyrekX') {
+      const m = ceyrekMatrix(rng, kind === 'ceyrekX');
+      q.stem = m.stem; q.explain = m.why; q.meta = { kind: kind, dilim: m.rows, hole: m.hole };
+      return Q.finish(rng, q, m.correct, m.wrong);
+    }
+    if (kind === 'nokta') {
+      const m = noktaMatrix(rng);
+      q.stem = m.stem; q.explain = m.why; q.meta = { kind: kind, hole: m.hole };
+      return Q.finish(rng, q, m.correct, m.wrong);
+    }
 
     if (kind === 'union' || kind === 'xor') {
       const m = overlayMatrix(rng, kind === 'xor');
@@ -289,7 +375,13 @@
 
     const cells = [];
     let hole = rng.int(0, 8), pools, why;
-    if (kind === 'sum') {
+    if (kind === 'demet') {
+      // çizgi demeti: her satırda çizgilerin yönü, her sütunda çizgi sayısı aynı
+      const rv = rng.sample([0, 90, 45, 135], 3), cv = rng.pick([[1, 2, 3], [2, 3, 4], [3, 2, 1], [4, 3, 2]]), color = rng.pick(COL);
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) cells.push({ aile: 'demet', color: color, yon: rv[r], n: cv[c] });
+      pools = { yon: rv, n: [1, 2, 3, 4, 5] };
+      why = 'Her satırda ' + LABEL.yon + ' aynı, her sütunda ' + LABEL.n + ' aynı.';
+    } else if (kind === 'sum') {
       const pairs = rng.sample([[1, 1], [1, 2], [2, 1], [1, 3], [3, 1], [2, 2]], 3), sh = S.pickShapes(rng, BASE, 3), co = rng.sample(COL, 3);
       pairs.forEach((p, r) => [p[0], p[1], p[0] + p[1]].forEach((n) => cells.push(mk(sh[r], co[r], { count: n }))));
       pools = { count: [1, 2, 3, 4], shape: sh };
@@ -309,7 +401,7 @@
       // latin1: yalnız şekil; latin2: şekil + renk; latin3: + sütuna bağlı üçüncü özellik; latin4: + satıra bağlı dördüncü özellik
       const rows = rng.shuffle([0, 1, 2]), four = kind === 'latin4', one = kind === 'latin1';
       const sh = S.pickShapes(rng, four ? ROTS : BASE, 3), co = rng.sample(COL, 3);
-      const third = (one || kind === 'latin2') ? null : four ? 'rot' : rng.pick(['fill', 'size', 'count']);
+      const third = (one || kind === 'latin2') ? null : four ? 'rot' : rng.pick(['fill', 'size', 'count', 'cerceve']);
       const tv = third ? attrVals(rng, third, ROTS) : null, fv = four ? rng.shuffle(FILLS3) : null;
       for (let r = 0; r < 3; r++) {
         for (let c = 0; c < 3; c++) {
