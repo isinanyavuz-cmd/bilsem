@@ -196,7 +196,7 @@
     bulut: { name: 'bulut', fam: 'doga', parts: [
       ['white', P('M26 72C12 72 10 54 24 52C22 36 42 30 50 40C56 26 78 30 76 48C90 48 92 72 76 72Z')]] },
     simsek: { name: 'şimşek', fam: 'doga', flip: true, parts: [
-      ['yellow', P('M58 8L24 54H46L38 92L76 40H54L66 8Z')]] },
+      ['yellow', P('M62 6L24 54H46L38 94L78 40H55Z')]] },
     yaprak: { name: 'yaprak', fam: 'doga', flip: true, parts: [
       ['brown', 'M18 82L30 70', 'l', 3.5],
       ['green', P('M26 76C20 40 44 18 84 16C84 52 62 80 26 76Z')],

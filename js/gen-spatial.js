@@ -11,7 +11,7 @@
     : n === 4 ? { kind: 'grid', n: 4, cells: rng.int(6, 8), accent: 2 } : { kind: 'grid', n: 3, cells: rng.int(4, 5), accent: 1 });
 
   /* sağı solu farklı, yöne bakan kil resimler (yandan hayvanlar, eşyalar): döndürme ve ayna sorularında */
-  const FACING = ['balik', 'kus', 'salyangoz', 'kaplumbaga', 'ordek', 'fil', 'muz', 'havuc', 'anahtar', 'fincan', 'yelkenli', 'araba', 'simsek'];
+  const FACING = ['balik', 'kus', 'salyangoz', 'kaplumbaga', 'ordek', 'fil', 'muz', 'havuc', 'anahtar', 'fincan', 'yelkenli', 'araba'];   // şimşek yok: yarım turda kendisine benziyor, ucu kesik resim gibi algılanıyordu (Sinan 2026-12-09)
 
   /* Doğru şekle çok benzeyen, tek karesi kaymış çeldiriciler */
   function nearMisses(rng, o, m, count) {
@@ -43,7 +43,7 @@
     // Kademeler ayrışsın (2026-12-09): resimli soruda Kolay yalnız kil resim, Orta harf/rakam ya da bayrak/L, Zor hepsi ama iki çeyrek tur.
     // Eskiden üç kademe de aynı resim havuzundan tek çeyrek tur soruyordu: Orta soruların beşte biri Kolay'da da çıkıyordu.
     const pic = level < 4 && rng.chance(0.35) ? (level === 1 ? 'obj' : level === 2 ? rng.pick(['glyph', 'shape']) : rng.pick(['obj', 'obj', 'glyph', 'shape'])) : null;
-    const s = 150, o = pic === 'obj' ? { kind: 'obj', id: rng.pick(level === 3 ? FACING.filter((id) => id !== 'simsek') : FACING) }   /* şimşek yarım turda neredeyse kendisine benzer */ : pic ? S.randObj(rng, { kind: pic }) : gridObj(rng, level === 1 ? 3 : level === 3 ? 5 : 4);
+    const s = 150, o = pic === 'obj' ? { kind: 'obj', id: rng.pick(FACING) } : pic ? S.randObj(rng, { kind: pic }) : gridObj(rng, level === 1 ? 3 : level === 3 ? 5 : 4);
     const figure = S.objTile(o, tf(0), 6, 6, s);
     const q = {};
 
