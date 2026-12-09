@@ -1,7 +1,9 @@
 /* Seviye tespiti: her konuda son cevapların kademesi, doğruluğu ve süresinden çocuğun o konudaki yeteneğini tahmin eder.
    Saf hesap; kayıt (Store) her cevaptan sonra buradaki tahmini kullanır.
 
-   Model: yetenek θ, 1 (Kolay) ile 3.9 (Zor) arasında bir sayıdır; tam kısmı önerilen kademedir.
+   Model: yetenek θ, 1 (Kolay) ile 4.9 arasında bir sayıdır; tam kısmı önerilen kademedir (en çok 3, Zor).
+   Usta turu cevapları kayda 4. kademe olarak yazılır (2026-12-09, rapor M-01): Usta'da zorlanmak seviyeyi düşürmez,
+   başarı ise θ'yı Zor'un üstüne taşır. Usta cevabı olmayan konuda θ eskisi gibi en çok 3.9 olur.
    θ = L iken L kademesindeki bir soruyu doğru yapma olasılığı %75'tir. Dört şıklı sorularda şans payı %25 olduğu için
    olasılık hiçbir zaman %25'in altına inmez:  P(doğru | L) = 0.25 + 0.75 · σ(EGIM · (θ − L) + ln 2)
    Her cevap bir "puan" taşır: yanlış 0; doğru 1, ama çok uzun süren doğru biraz daha az (en az 0.7). Yani hızlı ve doğru
@@ -13,7 +15,9 @@
   'use strict';
   const Bilsem = root.Bilsem = root.Bilsem || {};
 
-  const MIN = 1, MAX = 3.9, TOP = 3;   // En Zor (4) kaldırıldı; eski kayıtlarda 4. kademe cevapları Zor sayılır
+  const MIN = 1, MAX = 4.9, TOP = 3;   // TOP: önerilen (çalışma) kademesinin üst sınırı, Zor
+  const USTA = 4;              // Usta turu cevaplarının kademesi
+  const ZOR_MAX = 3.9;         // Usta cevabı yoksa θ'nın üst sınırı (yalnız Zor sorulardan Usta seviyesi çıkarılmaz)
   const EGIM = 1.2;            // kademe farkı başına ne kadar zorlaştığı
   const PRIOR_MU = 1.5;        // hiç verisi olmayan konu: Kolay ile Orta arası
   const PRIOR_SD = 0.6;
@@ -52,15 +56,16 @@
   function estimate(hist, prior) {
     hist = (hist || []).slice(-KEEP);
     const N = hist.length;
-    const items = hist.map((h, i) => ({ L: Math.min(TOP, h[0]), c: credit(h), w: weightOf(h) * Math.pow(0.5, (N - 1 - i) / HALF) }));
+    const items = hist.map((h, i) => ({ L: Math.max(MIN, Math.min(USTA, h[0])), c: credit(h), w: weightOf(h) * Math.pow(0.5, (N - 1 - i) / HALF) }));
+    const hi = items.some((it) => it.L >= USTA) ? MAX : ZOR_MAX;
     /* Ön kabul: çocuğun çalıştığı kademelerin (ağırlıklı) ortalaması; çocuk kendine uygun kademede çalışıyorsa
        tahmin oradan başlar ve doğrulukla yukarı ya da aşağı kayar. Eski kayıttan gelen beceri puanı varsa onunla yarı yarıya. */
-    const known = typeof prior === 'number' && isFinite(prior) ? Math.max(MIN, Math.min(MAX, prior)) : null;
+    const known = typeof prior === 'number' && isFinite(prior) ? Math.max(MIN, Math.min(hi, prior)) : null;
     const sw = items.reduce((a, it) => a + it.w, 0);
     const tried = sw ? items.reduce((a, it) => a + it.w * it.L, 0) / sw : null;
     const mu = tried == null ? (known == null ? PRIOR_MU : known) : known == null ? tried + 0.5 : (tried + 0.5 + known) / 2;
     let best = mu, bestLp = -Infinity;
-    for (let t = MIN * 100; t <= MAX * 100; t++) {
+    for (let t = MIN * 100; t <= Math.round(hi * 100); t++) {
       const th = t / 100;
       let lp = -((th - mu) * (th - mu)) / (2 * PRIOR_SD * PRIOR_SD);
       for (const it of items) {
@@ -101,6 +106,12 @@
     return { theta: theta, level: Math.max(1, Math.min(TOP, Math.floor(theta))), n: Math.round(n), conf: n < 20 ? 'az' : n < 60 ? 'orta' : 'iyi' };
   }
 
-  Bilsem.Seviye = { estimate: estimate, combine: combine, pOk: pOk, credit: credit, KEEP: KEEP, PRIOR_MU: PRIOR_MU, MIN: MIN, MAX: MAX };
+  /* Seviyenin adı: θ 4 ve üstü "Usta" (yalnız Usta cevaplarıyla ulaşılır), yoksa önerilen kademenin adı. */
+  function adi(e) {
+    if (!e) return '';
+    return e.theta >= USTA ? 'Usta' : (Bilsem.LEVEL_NAMES || ['', 'Kolay', 'Orta', 'Zor'])[e.level];
+  }
+
+  Bilsem.Seviye = { estimate: estimate, combine: combine, pOk: pOk, credit: credit, adi: adi, KEEP: KEEP, PRIOR_MU: PRIOR_MU, MIN: MIN, MAX: MAX, ZOR_MAX: ZOR_MAX, USTA: USTA };
   if (typeof module !== 'undefined') module.exports = Bilsem.Seviye;
 })(typeof window !== 'undefined' ? window : globalThis);

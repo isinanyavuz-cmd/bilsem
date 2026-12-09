@@ -347,7 +347,7 @@
     it.msg = rng.pick(ok ? (it.q.level >= B.TOP ? PRAISE_ZOR : PRAISE) : CHEER);
     ses.combo = ok ? (ses.combo || 0) + 1 : 0;   // yanlışta sessizce sıfırlanır, "seri bozuldu" denmez
     it.combo = ok ? Odul.comboText(ses.combo) : '';
-    Store.recordAnswer(it.q.type, it.q.level, ok, it.ms, !!it.hint);   // ipucuyla doğru seviyede yarım sayılır
+    Store.recordAnswer(it.q.type, it.q.usta ? B.USTA_LV : it.q.level, ok, it.ms, !!it.hint);   // ipucuyla doğru seviyede yarım sayılır; Usta 4. kademe
     if (it.tekrar) Store.reviewAnswer(it.q.type, ok);   // planlı tekrar: doğruysa sonraki adım, yanlışsa baştan
     else if (!ok) Store.miss(it.q.type);                 // yanlış yapılan tür 1, 3, 7 gün sonra tekrar gelir
     Store.save();
@@ -821,11 +821,11 @@
   const fmtLvl = (t) => String(t.toFixed(1)).replace('.', ',');
   function lvlTag(e) {
     if (!e) return '<span class="lvl-tag none">—</span>';
-    return '<span class="lvl-tag l' + e.level + (e.conf === 'az' ? ' soft' : '') + '" title="' + CONF[e.conf] + '">' + B.LEVEL_NAMES[e.level] + ' <small>' + fmtLvl(e.theta) + '</small></span>';
+    return '<span class="lvl-tag l' + e.level + (e.conf === 'az' ? ' soft' : '') + '" title="' + CONF[e.conf] + '">' + B.Seviye.adi(e) + ' <small>' + fmtLvl(e.theta) + '</small></span>';
   }
-  /* 1 ile 3.9 arasındaki seviyeyi çubukta gösterir; çizgiler kademe sınırlarıdır */
+  /* 1 ile 3.9 arasındaki seviyeyi çubukta gösterir; çizgiler kademe sınırlarıdır. Usta seviyesi (4 ve üstü) çubuğu doldurur. */
   function lvlBar(e) {
-    const w = e ? Math.round(((e.theta - 1) / (B.Seviye.MAX - 1)) * 100) : 0;
+    const w = e ? Math.min(100, Math.round(((e.theta - 1) / (B.Seviye.ZOR_MAX - 1)) * 100)) : 0;
     return '<span class="lvl-bar" aria-hidden="true">' + (e ? '<i style="width:' + Math.max(3, w) + '%"></i>' : '') + '</span>';
   }
   function levelCard(rows) {
@@ -845,9 +845,9 @@
     if (rush.length) notes.push('<p class="note"><b>Acele ediyor olabilir:</b> ' + rush.map((r) => r.c.name).join(', ') + '. Son cevaplarda birkaç saniyede verilen yanlışlar var; soruyu sonuna kadar okumasını hatırlatın.</p>');
     if (slow.length) notes.push('<p class="note"><b>Doğru ama yavaş:</b> ' + slow.map((r) => r.c.name + ' (' + r.e.sec + ' sn)').join(', ') + '. Sınavda soru başına süre sınırlı; bu konularda aynı kademede biraz daha pratik hız kazandırır.</p>');
     return '<div class="card"><h2>' + who + ' şu an hangi seviyede?</h2>' +
-      '<div class="lvl-all"><b>' + B.LEVEL_NAMES[L.all.level] + '</b><span>genel seviye · ' + fmtLvl(L.all.theta) + ' / ' + B.TOP + ' · ' + L.all.n + ' cevaba göre, ' + CONF[L.all.conf] + '</span></div>' +
+      '<div class="lvl-all"><b>' + B.Seviye.adi(L.all) + '</b><span>genel seviye · ' + fmtLvl(L.all.theta) + ' · ' + L.all.n + ' cevaba göre, ' + CONF[L.all.conf] + '</span></div>' +
       '<div class="lvl-rows">' + areas + '</div>' + notes.join('') +
-      '<p class="note">Nasıl hesaplanır: her konuda son 40 cevaba bakılır; hangi kademede çözüldüğü, doğru olup olmadığı ve ne kadar sürdüğü birlikte değerlendirilir. Bir kademedeki soruların yaklaşık %70\'ini doğru yapıyorsa o kademededir. Hızlı doğru cevaplar seviyeyi daha çok yükseltir; uzun süren doğrular da sayılır ama biraz daha az. Son cevaplar daha ağır basar. Az veride tahmin temkinlidir, birkaç cevapla birden değişmez. Alıştırmadaki "Sana uygun seviye" ve Günün Görevi\'ndeki "Bana uygun" seçeneği bu seviyeyi kullanır.</p></div>';
+      '<p class="note">Nasıl hesaplanır: her konuda son 40 cevaba bakılır; hangi kademede çözüldüğü, doğru olup olmadığı ve ne kadar sürdüğü birlikte değerlendirilir. Bir kademedeki soruların yaklaşık %70\'ini doğru yapıyorsa o kademededir. Hızlı doğru cevaplar seviyeyi daha çok yükseltir; uzun süren doğrular da sayılır ama biraz daha az. Son cevaplar daha ağır basar. Az veride tahmin temkinlidir, birkaç cevapla birden değişmez. Ölçek: 1 Kolay, 2 Orta, 3 Zor, 4 Usta. Usta turu cevapları 4. kademe sayılır; Usta seviyesine yalnız Usta turlarıyla ulaşılır ve Usta turunda zorlanmak seviyeyi düşürmez. Günün Görevi soruların kademesini bu seviyeye göre seçer.</p></div>';
   }
 
   /* Veliye "doğru kullanım" kartı (önerisi 10) ve bu cihazdaki planlı tekrar durumu */

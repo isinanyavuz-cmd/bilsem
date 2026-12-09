@@ -8,6 +8,8 @@
   const Bilsem = root.Bilsem = root.Bilsem || {};
 
   const MIN_TYPE = 5;          // bir tür hakkında yorum yapmak için en az cevap
+  /* Seviye adı: Usta cevaplarıyla θ 4'ü geçtiyse "Usta", yoksa kademe adı (js/seviye.js) */
+  const lvName = (e) => (Bilsem.Seviye && Bilsem.Seviye.adi ? Bilsem.Seviye.adi(e) : Bilsem.LEVEL_NAMES[e.level]);
   const MIN_ALL = 60;          // genel tablo için "yeterli veri" sayılan cevap
   const GOOD = 0.8, WEAK = 0.6;
   const FAST = 12, SLOW = 30, RUSH = 4;   // saniye: hızlı, yavaş, acele (seviye.js ile aynı eşikler)
@@ -134,10 +136,10 @@
         const t = a.types.find((x) => x.id === id), s = STAT[t.status];
         const info = t.seen ? '%' + P(t.acc) + ' doğru · ' + t.seen + ' soru' + (t.okSec != null ? ' · ' + t.okSec + ' sn' : '') : 'henüz soru yok';
         return '<div class="an-cell st-' + t.status + (t.core ? ' core' : '') + '" title="' + esc(t.name + ': ' + s.t + ', ' + info) + '">' +
-          '<span class="an-ic" aria-hidden="true">' + s.i + '</span><b>' + esc(t.name) + '</b><small>' + (t.seen >= MIN_TYPE ? '%' + P(t.acc) + (t.est ? ' · ' + Bilsem.LEVEL_NAMES[t.est.level] : '') : t.seen ? t.seen + ' soru' : '—') +
+          '<span class="an-ic" aria-hidden="true">' + s.i + '</span><b>' + esc(t.name) + '</b><small>' + (t.seen >= MIN_TYPE ? '%' + P(t.acc) + (t.est ? ' · ' + lvName(t.est) : '') : t.seen ? t.seen + ' soru' : '—') +
           (t.speed === 'yavas' && t.seen >= MIN_TYPE ? ' · yavaş' : '') + (t.rush ? ' · acele' : '') + '</small><span class="sr">' + s.t + '</span></div>';
       }).join('');
-      const lv = a.est ? Bilsem.LEVEL_NAMES[a.est.level] + ' ' + fmt1(a.est.theta) : a.seen ? 'seviye için az veri' : 'veri yok';
+      const lv = a.est ? lvName(a.est) + ' ' + fmt1(a.est.theta) : a.seen ? 'seviye için az veri' : 'veri yok';
       return '<div class="an-area" style="--area: var(--a-' + a.id + ')"><div class="an-area-h">' + shapeIcon(a.id) + '<b>' + esc(a.formal) + '</b><span>' + lv +
         (a.seen ? ' · %' + P(a.acc) + ' doğru' : '') + (a.speed ? ' · ' + { hizli: 'hızlı', normal: 'normal hız', yavas: 'yavaş' }[a.speed] : '') + '</span></div>' +
         '<div class="an-cells">' + cells + '</div></div>';
@@ -145,7 +147,7 @@
     const legend = '<div class="an-legend">' + ['guclu', 'orta', 'zayif', 'az', 'yok'].map((k) => '<span class="an-key st-' + k + '"><i aria-hidden="true">' + STAT[k].i + '</i>' + STAT[k].t + '</span>').join('') + '</div>';
     const crit = '<p class="note">Güçlü: en az ' + MIN_TYPE + ' soruda %' + P(GOOD) + ' ve üstü doğru, seviye Orta ya da üstü. Zorlanıyor: %' + P(WEAK) + '\'ın altı. Az veri: ' + MIN_TYPE + '\'ten az soru; bu kutulara göre karar vermeyin. Kalın kenarlı kutular sınavda sık çıkan asıl türler. Her satır, o alandaki bölümlerin sırasıyla dizildi.</p>';
     const ov = A.overall;
-    const head = '<div class="an-theta">' + (ov ? '<b>' + Bilsem.LEVEL_NAMES[ov.level] + '</b><span>genel yetenek tahmini θ = ' + fmt1(ov.theta) + ' (1 Kolay, 2 Orta, 3 Zor) · ' + ov.n + ' cevaba göre</span>'
+    const head = '<div class="an-theta">' + (ov ? '<b>' + lvName(ov) + '</b><span>genel yetenek tahmini θ = ' + fmt1(ov.theta) + ' (1 Kolay, 2 Orta, 3 Zor, 4 Usta) · ' + ov.n + ' cevaba göre</span>'
       : '<span>Genel yetenek tahmini için henüz yeterli cevap yok.</span>') + '</div>';
     const sum = A.summary.length ? '<ul class="an-sum">' + A.summary.map((l) => '<li>' + esc(l) + '</li>').join('') + '</ul>' : '';
     const rec = A.rec.length ? '<h3>Sıradaki çalışma önerisi</h3><ol class="an-rec">' + A.rec.map((r) => '<li style="--area: var(--a-' + r.area + ')">' + shapeIcon(r.area) + '<b>' + esc(r.name) + '</b><span>' + esc(r.why) + '</span></li>').join('') + '</ol>' : '';

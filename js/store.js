@@ -56,15 +56,19 @@
     return d;
   }
 
-  /* En Zor (4. kademe) kaldırıldı: o kademedeki yıldızlar Zor'a katılır (büyüğü), beceri ve cevap geçmişi Zor'a
-     indirilir. Her okumada çalışır (yerel ya da buluttan gelen eski kayıt); zaten üç kademeli kayıtta bir şey değiştirmez. */
+  /* En Zor (4. kademe) kaldırıldı: o kademedeki yıldızlar Zor'a katılır (büyüğü), beceri Zor'a indirilir.
+     Her okumada çalışır (yerel ya da buluttan gelen eski kayıt); zaten üç kademeli kayıtta bir şey değiştirmez.
+     Cevap geçmişinde 4. kademe iki anlam taşıyabilir: 2026-12-09'dan önceki (ya da zamanı yazılmamış) cevapta kaldırılan
+     En Zor'dur ve Zor'a iner; sonrakinde Usta turu cevabıdır (Bilsem.USTA_LV) ve korunur. */
+  const USTA_BAS = Date.UTC(2026, 11, 9);   // Usta cevaplarının 4. kademeyle yazılmaya başladığı gün
   function dropTop(c) {
     if (!c || typeof c !== 'object') return c;
     const TOP = Bilsem.TOP || 3, st = Array.isArray(c.stars) ? c.stars : [];
     c.stars = Array.from({ length: TOP }, (_, i) => (i < TOP - 1 ? st[i] || 0 : Math.max.apply(null, [0].concat(st.slice(i).map((v) => v || 0)))));
     if (typeof c.skill === 'number' && c.skill >= TOP + 1) c.skill = TOP + 0.9;
     if (typeof c.base === 'number' && c.base >= TOP + 1) c.base = TOP + 0.9;
-    if (Array.isArray(c.hist)) c.hist.forEach((h) => { if (Array.isArray(h) && h[0] > TOP) h[0] = TOP; });
+    const UL = Bilsem.USTA_LV || TOP + 1;
+    if (Array.isArray(c.hist)) c.hist.forEach((h) => { if (Array.isArray(h) && h[0] > TOP) h[0] = (h[4] || 0) >= USTA_BAS ? Math.min(UL, h[0]) : TOP; });
     return c;
   }
 
@@ -229,7 +233,8 @@
      İki cihaz aynı konuda ayrı ayrı çalıştıysa: çok soru çözülen kayıt temel alınır, öbür cihazda olup temelde
      olmayan cevaplar (cevap anı damgasıyla tanınır, addMissing) sayaçlara ve geçmişe eklenir; aynı cevap iki kez
      sayılmaz. Damgasız eski cevaplar ortak sayılır (eklenmez). Gün sayaçlarında (days) büyük olan alınır. */
-  const histKey = (h) => h[4] + ':' + h[0] + h[1] + ':' + h[2];
+  /* Kademe anahtara girmez: eski sürüm bir Usta cevabını (4) okurken Zor'a (3) indirse de aynı cevap sayılır. */
+  const histKey = (h) => h[4] + ':' + h[1] + ':' + h[2];
   function addMissing(base, other) {
     if (!Array.isArray(other.hist) || !other.hist.length) return;
     const KEEP = Bilsem.Seviye.KEEP, bh = Array.isArray(base.hist) ? base.hist : [];

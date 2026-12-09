@@ -287,10 +287,12 @@
   };
 
   /* Usta turu (2026-12-09, pilot): bölümde 3 yıldız alındıktan sonra açılan daha zor tur. Yalnız USTA listesindeki türlerde.
-     Sorular Zor kademesi sayılır (seviye modeli 1-3 ölçeğinde kalır) ama üretici {usta:true} ile en zor ailelerini kullanır.
+     Üretici {usta:true} ile en zor ailelerini kullanır. Cevaplar kayda USTA_LV (4) kademesiyle yazılır (js/seviye.js):
+     Usta'da zorlanmak seviyeyi düşürmez, önerilen kademe en çok Zor kalır.
      Yıldızı ve kilidi değiştirmez; USTA_PASS oranında doğru (5'te 4) bölüme usta işareti kazandırır. */
   Bilsem.USTA = ['matrix', 'overlay'];
   Bilsem.USTA_PASS = 0.8;
+  Bilsem.USTA_LV = 4;   // Usta cevabının kayıttaki kademesi
   Bilsem.ustaNeed = (n) => Math.ceil(n * Bilsem.USTA_PASS - 1e-9);
   Bilsem.ustaSpecs = (type, n) => Array.from({ length: n }, () => ({ type: type, level: Bilsem.TOP, usta: true }));
 
