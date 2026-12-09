@@ -182,7 +182,17 @@ test('küp görünümü: cevap kulelerin gerçek silüetidir', () => {
 test('küp açılımı: cevap gerçekten küp olur, çeldiriciler olmaz', () => {
   forEach('net', (q, lv) => {
     const m = q.meta;
-    if (lv <= 2 || m.kind === 'hangi') {
+    if (m.kind === 'olmaz') {
+      assert.ok(lv === 2 || lv === 3, 'Kolay\'da "olmaz" sorusu yok');
+      assert.ok(!isNet(m.bad));
+      assert.strictEqual(m.good.length, 3);
+      for (const g of m.good) assert.ok(isNet(g));
+      assert.strictEqual(new Set(m.good.map(B.Net.freeKey)).size, 3, 'üç ayrı küp açılımı');
+      assert.strictEqual(correctKey(q), 'n' + B.Net.freeKey(m.bad));
+      const H = B.Net.hexominoes(), hard = new Set(H.hard.map(B.Net.freeKey));
+      assert.strictEqual(hard.has(B.Net.freeKey(m.bad)), lv === 3, 'Orta bariz, Zor ince');
+      assert.strictEqual((q.explain.match(/exp-sik/g) || []).length, 1);
+    } else if (lv <= 2 || m.kind === 'hangi') {
       assert.ok(isNet(m.good));
       assert.strictEqual(m.bad.length, 3);
       for (const b of m.bad) assert.ok(!isNet(b));

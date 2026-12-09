@@ -217,7 +217,7 @@ test('ipucu: ipucuyla doğru cevap istatistikte doğru, seviye modelinde yarım 
   S.recordAnswer('pattern', 2, true, 5000, true);
   const c = S.cat('pattern');
   assert.strictEqual(c.ok, 1);
-  assert.deepStrictEqual(c.hist[0], [2, 1, 5, 1]);
+  assert.deepStrictEqual(c.hist[0].slice(0, 4), [2, 1, 5, 1]);
   const full = B.Seviye.estimate([[2, 1, 5], [2, 1, 5], [2, 1, 5], [2, 1, 5]]).theta;
   const half = B.Seviye.estimate([[2, 1, 5, 1], [2, 1, 5, 1], [2, 1, 5, 1], [2, 1, 5, 1]]).theta;
   assert.ok(half < full, 'ipucuyla doğru tam doğrudan düşük: ' + half + ' < ' + full);
@@ -244,4 +244,46 @@ test('usta işareti: yıldızı değiştirmez, kayıtta ve iki cihaz birleşimin
   assert.strictEqual(U.merge(a, b).cats.matrix.usta, 1);
   assert.strictEqual(U.merge(b, a).cats.matrix.usta, 1);
   assert.strictEqual(U.parse(JSON.stringify(a)).cats.matrix.usta, 1);
+});
+
+/* ---------- iki cihaz: aynı türde ayrı ayrı çözülen cevaplar kaybolmaz ---------- */
+test('birleştirme: iki cihaz aynı türde ayrı çalıştıysa cevaplar toplanır, aynı cevap iki kez sayılmaz', () => {
+  const h = (lv, ok, sn, t) => [lv, ok, sn, 0, t];
+  const ortak = [h(1, 1, 5, 1000), h(2, 1, 8, 2000), h(2, 0, 9, 3000)];
+  const cat = (hist, o) => Object.assign({ stars: [0, 0, 0], yz: 1, seen: hist.length, ok: hist.filter((x) => x[1]).length, ms: hist.reduce((s, x) => s + x[2] * 1000, 0), recent: hist.map((x) => x[1]), skill: 1, hist: hist, base: null }, o);
+  const A = ortak.concat([h(3, 1, 20, 5000), h(3, 1, 22, 7000), h(3, 0, 30, 9000)]);   // tablet: 3 yeni cevap
+  const Bh = ortak.concat([h(2, 1, 10, 6000), h(3, 0, 25, 8000)]);                      // telefon: 2 yeni cevap
+  const a = U.parse(JSON.stringify(Object.assign(U.blank(), { ts: 2, cats: { pattern: cat(A) } })));
+  const b = U.parse(JSON.stringify(Object.assign(U.blank(), { ts: 1, cats: { pattern: cat(Bh) } })));
+  for (const m of [U.merge(a, b), U.merge(b, a)]) {
+    const c = m.cats.pattern;
+    assert.strictEqual(c.seen, 8, '3 ortak + 3 + 2');
+    assert.strictEqual(c.ok, 5);
+    assert.strictEqual(c.ms, 129000);
+    assert.deepStrictEqual(c.hist.map((x) => x[4]), [1000, 2000, 3000, 5000, 6000, 7000, 8000, 9000], 'geçmiş zaman sırasında');
+    assert.deepStrictEqual(c.recent.slice(-5), [1, 1, 1, 0, 0]);
+    assert.ok(c.skill >= 1 && c.skill <= 4);
+    assert.deepStrictEqual(U.merge(m, b).cats.pattern, c, 'yeniden birleşince değişmez');
+    assert.deepStrictEqual(U.merge(a, m).cats.pattern, c);
+  }
+  /* damgasız eski cevaplar ortak sayılır: sayaç büyümez */
+  const eski = (n) => cat(Array.from({ length: n }, () => [1, 1, 5]));
+  const m2 = U.merge(U.parse(JSON.stringify(Object.assign(U.blank(), { ts: 2, cats: { odd: eski(6) } }))), U.parse(JSON.stringify(Object.assign(U.blank(), { ts: 1, cats: { odd: eski(4) } }))));
+  assert.strictEqual(m2.cats.odd.seen, 6);
+  /* temelin geçmişi doluysa (40) ondan eski cevaplar eklenmez; yenileri eklenir */
+  const dolu = Array.from({ length: 40 }, (_, i) => h(2, 1, 6, 10000 + i));
+  const kucuk = [h(1, 1, 4, 500), h(1, 0, 4, 99999)];
+  const m3 = U.merge(U.parse(JSON.stringify(Object.assign(U.blank(), { ts: 2, cats: { sym: cat(dolu, { seen: 60, ok: 50 }) } }))), U.parse(JSON.stringify(Object.assign(U.blank(), { ts: 1, cats: { sym: cat(kucuk) } }))));
+  assert.strictEqual(m3.cats.sym.seen, 61);
+  assert.strictEqual(m3.cats.sym.hist.length, 40);
+  assert.strictEqual(m3.cats.sym.hist[39][4], 99999);
+});
+
+test('cevap kaydı: geçmişe cevap anı damgası yazılır, ipucu dördüncü sırada kalır', () => {
+  fresh();
+  S.recordAnswer('pattern', 2, true, 4000, true);
+  S.recordAnswer('pattern', 2, false, 4000);
+  const hs = S.data.cats.pattern.hist;
+  assert.deepStrictEqual(hs.map((x) => x.slice(0, 4)), [[2, 1, 4, 1], [2, 0, 4, 0]]);
+  assert.ok(hs.every((x) => x[4] > 1e12));
 });

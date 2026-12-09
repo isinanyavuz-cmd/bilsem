@@ -842,7 +842,32 @@
     /* "Hangi açılım küp olur?" Kolay: üç yanlış şık da bariz (dörtlü blok ya da 5-6 karelik sıra).
        Orta (2026-12-09): bir ince, iki bariz yanlış şık; eskiden üçü de inceydi ve dört açılımı kafada katlamak Zor'daki
        "karşı yüz" sorusundan daha ağırdı (ilk gerçek veride 3 yanlışın 3'ü Orta'da). Üç ince şık artık Zor'un yarısıdır. */
-    if (level <= 2 || (level === 3 && rng.chance(0.5))) {
+    /* "Hangisi küp OLMAZ?" (2026-12-09, çeşit): üç şık gerçek açılım, biri değil. 11 küp açılımının hepsi zaten
+       kullanılıyordu; çeşit yeni soru biçiminden gelir. Orta'da olmayan açılım bariz, Zor'da ince. Kolay'da yok. */
+    const bicim = level === 2 ? (rng.chance(0.35) ? 'olmaz' : 'hangi') : level === 3 ? rng.pick(['hangi', 'karsi', 'olmaz']) : 'hangi';
+    if (bicim === 'olmaz') {
+      const uniq = (pool) => { const seen = new Set(), out = []; rng.shuffle(pool).forEach((cells) => { const k = freeKey(cells); if (!seen.has(k)) { seen.add(k); out.push(cells); } }); return out; };
+      const bad = rng.pick(level === 2 ? H.easy : H.hard), cand = uniq(H.valid).slice(0, 6);
+      const q = { prompt: 'Hangi açılım katlanınca küp olmaz?', stem: '' };
+      const target = S.isoCube({ T: 'paper', S: 'paper', E: 'paper' }, 34);
+      q.stem = S.svg(target.w, target.h, target.inner, { maxW: 84 });
+      q.meta = { bad: bad, kind: 'olmaz' };
+      q.sim = freeKey(bad);
+      Q.finish(rng, q, netOpt(bad), cand.map(netOpt), 4);
+      const byKey = new Map(cand.map((c) => [netOpt(c).key, c]));
+      const shown = q.options.map((o, i) => (i === q.answer ? bad : byKey.get(o.key)));
+      q.meta.good = shown.filter((_, i) => i !== q.answer);
+      const span = Math.max.apply(null, shown.map((cells) => Math.max.apply(null, cells.map((c) => Math.max(c[0], c[1]))) + 1));
+      q.options.forEach((o, i) => { o.html = S.svg(100, 100, '<g transform="translate(6 6)">' + netDraw(shown[i], 88, { max: Math.min(30, 88 / span) }) + '</g>', { cls: 'opt-svg' }); });
+      q.key = 'olmaz:' + q.options.map((o) => o.key).sort().join();
+      const f = foldFaces(bad), n = {};
+      f.forEach((x) => { n[x] = (n[x] || 0) + 1; });
+      const mini = S.svg(60, 60, '<g transform="translate(3 3)">' + netDraw(bad, 54, { fills: bad.map((_, i) => (n[f[i]] > 1 ? 'red' : null)), max: 54 / span }) + '</g>', { cls: 'exp-net', maxW: 60 });
+      q.explain = 'Küpün 6 yüzü var. Öbür üç açılımı katlayınca 6 kare 6 ayrı yüz olur. Bu açılımda kırmızı kareler katlanınca aynı yüze gelir, üst üste biner; bir yüz de boş kalır: ' +
+        '<span class="exp-sik"><b>' + 'ABCD'[q.answer] + '</b> ' + mini + '</span>';
+      return q;
+    }
+    if (bicim === 'hangi') {
       const good = rng.pick(H.valid), uniq = (pool) => { const seen = new Set(), out = []; rng.shuffle(pool).forEach((cells) => { const k = freeKey(cells); if (!seen.has(k)) { seen.add(k); out.push(cells); } }); return out; };
       const cand = level === 1 ? uniq(H.easy) : level === 2 ? uniq(H.hard).slice(0, 1).concat(uniq(H.easy)) : uniq(H.hard);
       const hardKey = level === 2 ? netOpt(cand[0]).key : null;
