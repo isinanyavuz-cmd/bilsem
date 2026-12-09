@@ -239,7 +239,6 @@ svg { display: block; }
 .login-hero .brand-sub { color: inherit; }
 @media (min-width: 720px) {
   .hero { grid-template-columns: 1.17fr 1fr; }
-  .hero-daily { grid-row: span 2; }
 }
 
 .area h2 {

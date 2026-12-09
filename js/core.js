@@ -53,6 +53,7 @@
     { id: 'numseq', core: true, area: 'sayisal', name: 'Sayı Örüntüsü', desc: 'Sayıların kuralını bul', tip: 'Yan yana iki sayının farkına bak. Fark hep aynı mı, yoksa değişiyor mu?' },
     { id: 'fruit', area: 'sayisal', name: 'Meyveli İşlem', desc: 'Her meyve bir sayı', tip: 'Önce aynı meyveden oluşan satırı çöz. Bulduğun sayıyı diğer satırda yerine koy.' },
     { id: 'code', core: true, area: 'sayisal', name: 'Şifre Çözme', desc: 'Şekilleri sayıya çevir', tip: 'Tablodan her şeklin sayısını sırayla bul. Renge de şekle de dikkat et.' },
+    { id: 'span', area: 'sayisal', name: 'Sayı Hafızası', desc: 'Sayıyı aklında tut', tip: 'Sayıyı ikişer ya da üçer rakamlık parçalara ayırıp içinden söyle: "47 - 29". Tersten sorulursa parçaları sondan başa oku.' },
     { id: 'machine', area: 'sayisal', name: 'Sayı Makinesi', desc: 'Makinenin kuralını bul', tip: 'Giren sayı ile çıkan sayıyı karşılaştır. Makine ekliyor mu, çıkarıyor mu, yoksa katını mı alıyor?' },
     { id: 'same', area: 'dikkat', name: 'Aynısını Bul', desc: 'Tıpatıp aynısı hangisi?', tip: 'Parça parça karşılaştır: önce üst satır, sonra orta, sonra alt.' },
     { id: 'diff', area: 'dikkat', name: 'Farkı Bul', desc: 'İki resim arasındaki farkı bul', tip: 'İki resmi kare kare karşılaştır: soldan sağa, satır satır. Her şeklin rengine, biçimine, boyuna, içine ve yönüne ayrı ayrı bak.' },
@@ -78,7 +79,7 @@
   Bilsem.ORDER = {
     gorsel: ['pattern', 'odd', 'sym', 'fillgap', 'matrix', 'analogy', 'overlay', 'stack', 'parts'],
     uzamsal: ['mirror', 'rotate', 'cubes', 'view', 'fold', 'roll', 'net'],
-    sayisal: ['numseq', 'code', 'machine', 'fruit', 'equiv'],
+    sayisal: ['numseq', 'code', 'span', 'machine', 'fruit', 'equiv'],
     dikkat: ['same', 'count', 'shadow', 'diff', 'memory'],
     sozel: ['path', 'balance', 'sudoku', 'cipher'],
   };

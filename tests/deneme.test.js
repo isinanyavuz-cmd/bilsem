@@ -8,7 +8,7 @@ const count = (arr) => arr.reduce((m, x) => { m[x] = (m[x] || 0) + 1; return m; 
 
 test('asıl konular: tam 19 tane ve istenen liste', () => {
   assert.deepStrictEqual(coreIds.slice().sort(), 'pattern matrix analogy odd fillgap rotate mirror sym cubes roll view fold shadow code cipher equiv numseq memory parts'.split(' ').sort());
-  assert.strictEqual(B.CATS.length, 30);
+  assert.strictEqual(B.CATS.length, 31);   // 30 + Sayı Hafızası (2026-12-09)
 });
 
 test('deneme kademeleri sıraya göre: %20 Kolay, %40 Orta, %40 Zor; En Zor yok', () => {
