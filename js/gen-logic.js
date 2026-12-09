@@ -52,7 +52,7 @@
     }).join('');
   }
 
-  function boardSvg(n, start, hero, cells, facing) {
+  function boardSvg(n, start, hero, cells, facing, dokun) {
     // tahta: boş kareler kutu, başlangıç karesi sarı
     const size = n * (n > 5 ? 58 : 66), pad = 6, W = size + pad * 2, g = S.Grid.geom(n, size), c = g.c, o0 = pad + g.pad;
     const empty = Array.from({ length: n }, () => Array(n).fill(0));
@@ -62,10 +62,14 @@
     if (facing) inner += S.figAt({ shape: 'arrow', color: 'blue', rot: DIRS[facing][2] }, sx + c * 0.12, sy + c * 0.12, c * 0.76);
     else inner += S.Obj.atC(hero, sx + c / 2, sy + c / 2, c * 0.8);
     cells.forEach((it) => { inner += S.Obj.atC(it.e, o0 + it.x * c + c / 2, o0 + it.y * c + c / 2, c * 0.78); });
+    /* Kareye dokun (S-05): her karenin üstünde görünmez dokunma alanı; numarası satır × n + sütun */
+    if (dokun) for (let ky = 0; ky < n; ky++) for (let kx = 0; kx < n; kx++) {
+      inner += '<rect class="dokun-kare" data-act="kare" data-k="' + (ky * n + kx) + '" x="' + r1(o0 + kx * c + 1) + '" y="' + r1(o0 + ky * c + 1) + '" width="' + r1(c - 2) + '" height="' + r1(c - 2) + '" rx="' + r1(c * 0.14) + '"/>';
+    }
     return { inner: inner, w: W };
   }
 
-  B.GEN.path = function (rng, level) {
+  B.GEN.path = function (rng, level, opt) {
     const n = level < 3 ? 5 : 6, hero = rng.pick(HEROES), single = level < 3;
     // 1. ve 2. kademe: tek karelik adımlar; 3. ve 4. kademe: her parçası bir öncekine dik, 1-3 karelik köşeli yol
     const start = [rng.int(0, n - 1), rng.int(0, n - 1)], seen = new Set([start.join()]), steps = [];
@@ -114,11 +118,15 @@
         cmds.push({ t: 'F', k: st.k });
         f = t;
       });
-      const board = boardSvg(n, start, null, cells, facing), rowW = cmds.length * (s + 8) - 8, W = Math.max(board.w, rowW + 16);
-      q.prompt = 'Mavi ok bir robot ve ucunun gösterdiği yöne bakıyor. Yeşil komutta baktığı yöne ilerler, turuncu komutta olduğu yerde döner. Robot hangisine ulaşır?';
+      /* Usta (S-05 "kareye dokun"): hedef karede meyve yok, çocuk robotun varacağı kareye dokunur (36 kareden biri).
+         Öbür üç meyve yerinde kalır, yolun üstünde durmazlar; şıklar yalnız kayıt ve soru kimliği için durur. */
+      const usta = !!(opt && opt.usta);
+      const board = boardSvg(n, start, null, usta ? cells.slice(1) : cells, facing, usta), rowW = cmds.length * (s + 8) - 8, W = Math.max(board.w, rowW + 16);
+      q.prompt = 'Mavi ok bir robot ve ucunun gösterdiği yöne bakıyor. Yeşil komutta baktığı yöne ilerler, turuncu komutta olduğu yerde döner. Robot hangi' + (usta ? ' kareye ulaşır? O kareye dokun.' : 'sine ulaşır?');
+      if (usta) q.dokun = { k: y * n + x, n: n };
       q.stem = S.svg(W, board.w + s + 22, '<g transform="translate(' + (W - board.w) / 2 + ' 0)">' + board.inner + '</g>' + commandRow(cmds, s, (W - rowW) / 2, board.w + 12), { maxW: W * 1.02 });
       q.meta.kind = 'robot'; q.meta.facing = facing; q.meta.cmds = cmds;
-      q.explain = 'Robotun yolu: ' + told + '. Böylece ' + ic + ' olan kareye ulaşır.';
+      q.explain = 'Robotun yolu: ' + told + '. Böylece ' + (usta ? 'yeşil işaretli kareye' : ic + ' olan kareye') + ' ulaşır.';
       return Q.finish(rng, q, S.Obj.opt(items[0]), items.slice(1).map(S.Obj.opt));
     }
 

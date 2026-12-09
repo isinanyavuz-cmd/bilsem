@@ -303,6 +303,38 @@ test('şekil tablosu (üst üste koyma): üçüncü sütun ilk ikisinin birleşi
   assert.ok(seen > 100);
 });
 
+test('yeni şekil aileleri (S-04): çeyrek tablosu birleşim ya da xor, nokta tablosu toplam, çizgi demeti satır-sütun', () => {
+  const say = {};
+  for (const [lv, o] of [[2], [3], [3, { usta: true }]]) for (let seed = 1; seed <= 300; seed++) {
+    const q = B.generate('matrix', lv, new B.RNG(seed), o), m = q.meta;
+    say[m.kind] = (say[m.kind] || 0) + 1;
+    if (m.dilim) {
+      m.dilim.forEach((row) => row[2].forEach((v, i) => assert.strictEqual(v, m.kind === 'ceyrekX' ? row[0][i] ^ row[1][i] : row[0][i] | row[1][i])));
+      const ans = m.dilim[Math.floor(m.hole / 3)][m.hole % 3];
+      assert.ok(q.options[q.answer].key.endsWith('|' + ans.join('')));
+      assert.ok(q.options.every((x) => x.key.split('|').pop() !== '0000'), 'boş şık yok');
+      if (m.kind === 'ceyrek') assert.strictEqual(m.hole % 3, 2);
+    }
+    if (m.kind === 'nokta') {
+      const n = (k) => k.split('|').pop().split('').filter((c) => c === '1').length;
+      const c = q.options.map((x) => n(x.key));
+      assert.strictEqual(new Set(c).size, 4, 'nokta şıklarında sayılar farklı');
+      assert.ok(q.explain.includes(c[q.answer] + ' noktalı'));
+    }
+    if (m.kind === 'demet') assert.ok(q.options.every((x) => /^demet\|/.test(x.key)));
+  }
+  ['demet', 'ceyrek', 'nokta', 'ceyrekX'].forEach((k) => assert.ok(say[k] > 30, k + ' ' + say[k]));
+  // çerçeve türü Zor'daki üç özellikli tabloda üçüncü özellik olabilir
+  let cer = 0;
+  for (let seed = 1; seed <= 400; seed++) { const q = gen('matrix', 3, seed); if (q.options.every((x) => /\|(tek|cift|kesik)$/.test(x.key))) cer++; }
+  assert.ok(cer > 5, 'çerçeve: ' + cer);
+  // adlar ve anahtarlar
+  const S = B.Shapes;
+  assert.strictEqual(S.name({ aile: 'demet', color: 'red', n: 3, yon: 135 }), '3 sağa yatık kırmızı çizgi');
+  assert.notStrictEqual(S.key({ shape: 'square', color: 'red', cerceve: 'cift' }), S.key({ shape: 'square', color: 'red', cerceve: 'kesik' }));
+  assert.strictEqual(S.key({ shape: 'square', color: 'red' }).split('|').length, 8, 'çerçevesiz eski anahtar değişmedi');
+});
+
 test('üç kademe var ve adları Kolay, Orta, Zor (En Zor kaldırıldı)', () => {
   assert.deepStrictEqual(B.LEVELS, [1, 2, 3]);
   assert.deepStrictEqual(B.LEVEL_NAMES.slice(1), ['Kolay', 'Orta', 'Zor']);
@@ -427,7 +459,7 @@ test('şekil örüntüsü: Kolay tek, Orta iki, Zor üç özellik izletir', () =
   for (let seed = 1; seed <= 300; seed++) {
     assert.ok(!/İkisi birlikte|Renkler sırayla|kare her adımda/.test(gen('pattern', 1, seed).explain), 'Kolayda tek özellik');
     const e3 = gen('pattern', 3, seed).explain;
-    assert.ok(/Boyut|kare .* ilerliyor\. .* kare/.test(e3), 'Zorda üç özellik ya da iki kareli halka: ' + e3);
+    assert.ok(/Boyut|kare .* ilerliyor\. .* kare|Çizgi sayısı .* çizgiler .* renkler sırayla/.test(e3), 'Zorda üç özellik ya da iki kareli halka: ' + e3);
     assert.ok(!/üçgen/.test(e3));
   }
 });
@@ -595,17 +627,17 @@ test('usta turu: Şekil Tablosu ve Şeffaf Kâğıt\'ta sorular Zor\'un en zor a
   for (let seed = 1; seed <= 60; seed++) {
     const round = B.makeRound(B.ustaSpecs('matrix', 5), new B.RNG(seed));
     assert.strictEqual(round.length, 5);
-    round.forEach((q) => { assert.ok(q.usta && q.level === 3); assert.ok(['xor', 'latin4', 'latin3'].includes(q.meta.kind), q.meta.kind); });
+    round.forEach((q) => { assert.ok(q.usta && q.level === 3); assert.ok(['xor', 'latin4', 'latin3', 'ceyrekX'].includes(q.meta.kind), q.meta.kind); });
     assert.strictEqual(new Set(round.map(B.qKey)).size, 5);
   }
   const mk = {};
   for (let seed = 1; seed <= 300; seed++) mk[B.generate('matrix', 3, new B.RNG(seed), { usta: true }).meta.kind] = 1;
-  assert.deepStrictEqual(Object.keys(mk).sort(), ['latin3', 'latin4', 'xor']);
+  assert.deepStrictEqual(Object.keys(mk).sort(), ['ceyrekX', 'latin3', 'latin4', 'xor']);
   const kinds = {};
   for (let seed = 1; seed <= 200; seed++) { const q = B.generate('overlay', 3, new B.RNG(seed), { usta: true }); kinds[q.meta.n] = 1; if (q.meta.rots) assert.ok(q.meta.rots.every((v) => !v), 'usta turunda çevirme yok'); if (q.meta.n === 5) assert.strictEqual(q.meta.sheets.length, 3); }
   assert.ok(kinds[5], '5x5 üç kâğıt çıkmalı');
   // usta seçeneği verilmezse üreticiler eskisi gibi
-  for (let seed = 1; seed <= 100; seed++) assert.ok(['latin3', 'sum', 'union'].includes(gen('matrix', 3, seed).meta.kind));
+  for (let seed = 1; seed <= 100; seed++) assert.ok(['latin3', 'sum', 'union', 'ceyrek', 'nokta'].includes(gen('matrix', 3, seed).meta.kind));
 });
 
 test('usta dalga 1: on tür 4. kademe dalından, tur içinde soru tekrarı yok, Zor\'la çakışma yok', () => {
@@ -644,4 +676,21 @@ test('küp açılımı: Orta ve Zor\'da "küp olmaz" biçimi de çıkar, Kolay\'
   assert.strictEqual(oran(1), 0);
   assert.ok(oran(2) > 0.25 && oran(2) < 0.45);
   assert.ok(oran(3) > 0.25 && oran(3) < 0.42);
+});
+
+test('yeni şekil aileleri: Şekil Örüntüsü\'nde dönen çeyrek dilim (Orta) ve çizgi demeti (Zor)', () => {
+  let ce = 0, de = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const q = B.generate('pattern', 2, new B.RNG(seed));
+    if (q.meta && q.meta.kind === 'ceyrekDon') {
+      ce++;
+      const ds = q.meta.ds;
+      for (let i = 1; i < ds.length; i++) assert.deepStrictEqual(ds[i], [ds[i - 1][3], ds[i - 1][0], ds[i - 1][1], ds[i - 1][2]]);
+      assert.ok(q.options[q.answer].key.endsWith('|' + ds[q.meta.hole].join('')));
+      assert.strictEqual(new Set(q.options.map((o) => o.key)).size, 4);
+    }
+    const z = B.generate('pattern', 3, new B.RNG(seed));
+    if (/^Çizgi sayısı/.test(z.explain)) { de++; assert.ok(z.options.every((o) => /^demet\|/.test(o.key))); }
+  }
+  assert.ok(ce > 30 && de > 30, ce + ' ' + de);
 });

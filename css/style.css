@@ -1171,3 +1171,37 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .tamam-ozet, .tamam-yarin { margin: 0; font-size: 17px; line-height: 1.4; }
 .tamam-yarin { color: var(--ink-soft); }
 .tamam .result-actions { justify-content: center; width: 100%; }
+
+/* ---------- Sayı şeridi (S-05): Usta'da sayı cevabı rakamlarla yazılır ---------- */
+.serit { display: grid; justify-items: center; gap: 12px; margin: 4px auto 0; width: 100%; max-width: 560px; }
+.serit-goster {
+  display: grid; place-items: center; min-width: 140px; min-height: 72px; padding: 6px 20px; border-radius: 18px;
+  background: var(--surface); box-shadow: inset 0 0 0 3px var(--line-strong);
+  font: 800 48px/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--ink);
+}
+.serit-goster i { font-style: normal; color: var(--ink-soft); opacity: .6; }
+.serit-goster.ok { background: var(--good-soft); box-shadow: inset 0 0 0 3px var(--good); color: var(--good-ink); }
+.serit-goster.no { background: var(--bad-soft, #fde3e3); box-shadow: inset 0 0 0 3px var(--bad); color: var(--bad-ink); }
+.serit-tuslar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.serit-tus {
+  min-height: 60px; border: 0; border-radius: 16px; background: var(--surface); color: var(--ink);
+  box-shadow: 0 4px 0 var(--line-strong); font: 800 28px/1 var(--font-display); font-variant-numeric: tabular-nums;
+}
+.serit-tus:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line-strong); }
+.serit-tus:disabled { opacity: .45; }
+.serit-sil { font-size: 24px; }
+.serit-tamam { min-width: 200px; }
+.serit-tamam:disabled { opacity: .5; }
+.serit-bitti { grid-auto-flow: column; align-items: center; gap: 16px; }
+.serit-dogru { font: 700 18px/1.2 var(--font-body); color: var(--ink-soft); }
+.serit-dogru b { font: 800 30px/1 var(--font-display); color: var(--good-ink); }
+@media (min-width: 700px) { .serit-tuslar { grid-template-columns: repeat(11, minmax(0, 1fr)); } .serit-tus { min-height: 64px; } }
+
+/* ---------- Kareye dokun (S-05) ---------- */
+.stem-dokun svg { width: 100% !important; max-width: min(100%, 560px) !important; max-height: 72vh; height: auto; }   /* kareler parmakla dokunulacak kadar büyük: telefonda ~50, tablette ~80 px */
+.dokun-kare { fill: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dokun-bitti .dokun-kare { cursor: default; }
+@media (hover: hover) { .stem-dokun:not(.dokun-bitti) .dokun-kare:hover { fill: var(--sun); fill-opacity: .25; } }
+.dokun-alt { display: grid; justify-items: center; gap: 8px; }
+.dokun-alt .btn { min-width: 200px; }
+.dokun-alt .note { margin: 0; }

@@ -1,0 +1,94 @@
+# Yapılanlar
+
+Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
+(kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
+
+## 2026-12-09 (akşam) · PR 80
+
+Yeni cevap biçimleri ve yeni şekiller (araştırma raporu S-05 ve S-04'ün ilk adımı).
+
+### Sayı şeridi (S-05)
+- Usta'da cevabı sayı olan sorularda dört şık yerine 0-9 rakam şeridi: yazılan sayı, sil ve Tamam; klavyeyle de olur.
+- Farkı Bul ve Şifre Çözme'nin bütün, Terazi ve Üst Üste Çizgiler'in yarıdan fazla Usta sorusu. Şans başarısı
+  %25'ten %10'un altına iner. Bölüm turları, Günün Görevi ve deneme dört şıklı kalır.
+
+### Kareye dokun (S-05)
+- Ok Yolu Usta sorusunda hedef karede meyve yok; çocuk robotun varacağı kareye dokunur (36 kareden biri) ve
+  Tamam ile onaylar. Bitince doğru kare yeşil, yanlış dokunulan kırmızı. Kareler telefonda ~47, tablette ~69 px.
+- Motor genel: soru gövdesindeki `data-act="kare"` alanları; başka türlere de bağlanabilir.
+
+### Yeni şekil aileleri, ilk dalga (S-04)
+- Dört aile: çeyrek boyalı şekil (daire ya da kare, dört dilim), çizgi demeti (1-5 çizgi, dört yön), nokta düzeni
+  (3×3 yerde dolu noktalar), çerçeve türü (tek, çift ya da kesik kenar).
+- Şekil Tablosu: Orta'da çizgi demeti (satırda yön, sütunda sayı); Zor'da çeyrek dilimlerin birleşimi ve nokta
+  toplamı; Usta'da çeyrek dilimlerde "ikisinde de boyalıysa boşalır" kuralı; Zor'un üç özellikli tablosunda
+  üçüncü özellik kenar çizgisi olabilir.
+- Şekil Örüntüsü: Orta'da saat yönünde dönen boyalı dilim; Zor'da sayısı artan, yönü ve rengi değişen çizgiler.
+- Şık sızıntısı testi yeni sorularla da geçiyor.
+
+### Doğrulama
+- `npm test`: 336 test, hata yok. Tarayıcıda 390 ve 820 px'te üç yeni biçim ve yedi yeni soru çeşidi denendi.
+
+## 2026-12-09 · PR 79 · sürüm d439c61
+
+Araştırma raporundaki "Hemen" dalgası, ardından "Bugünün yolu" ve "Bugünlük tamam". Her madde ayrı commit.
+
+### 1. Usta cevapları 4. kademe olarak kaydedilir (M-01)
+- Usta turundaki cevaplar türün geçmişine kademe 4 ile yazılır; seviye modeli Usta'ya uzar.
+- Usta'da zorlanmak seviyeyi düşürmez; önerilen kademe en çok Zor kalır. Kademe adı θ ≥ 4 ise "Usta".
+- 9 Aralık 2026'dan önceki "En Zor" kayıtları eskisi gibi 3 sayılır. İki cihaz birleşirken eski bir sürüm 4'ü 3'e
+  çevirse de aynı cevap iki kez sayılmaz.
+- Dosyalar: `js/seviye.js`, `js/store.js`, `js/app.js`, `js/analiz.js`, `js/core.js`.
+
+### 2. Günün Görevi: kesirli kademe ve uzun süredir görülmeyen tür (M-03)
+- Kademe, türdeki kesirli seviyeden çekilir (ör. 2,6 → %60 Zor, %40 Orta).
+- 5 ve daha çok soruda bir yer, en uzun süredir görülmeyen türe ayrılır; 7 günden eskiyse soruda
+  "Uzun zaman oldu" etiketi çıkar.
+- Testler: `tests/gorev.test.js` (40 günlük benzetimde bir türün görülmediği en uzun aralık ≤ 16 gün).
+
+### 3. Şık harfi resmin dışında (S-01)
+- A, B, C, D harfi şıkkın üstündeki şeride taşındı; 31 türün hiçbirinde şekille çakışmıyor (390 ve 820 px'te ölçüldü).
+
+### 4. Deneme ve sınav günü (M-06, Y-02)
+- Veli panelinde "Sınav günü" alanı. Sınava 21 günden çok varken haftada bir, son 21 günde 3 günde bir kısa deneme;
+  son 3 günde (sınav günü dahil) deneme yok. Tarih girilmemişse ya da geçtiyse eski kural (3 günde bir).
+  Sınav 21 gün içindeyse 14 günlük açılış beklenmez. Panelde "sınava N gün" yazar.
+- Deneme gününde kademe seçimi gösterilmez; deneme hep kolaydan zora karışık başlar.
+- Denemede boş kalan soru türün geçmişine yanlış olarak yazılır (süre ölçülemediyse 60 sn).
+- Kısa deneme (20 soru): 16 asıl + 4 diğer tür; iki grupta da en uzun süredir görülmeyenler önce.
+  40 ve 60 soruluk denemeler değişmedi.
+
+### 5. Usta dalga 1: on türde daha Usta turu (M-02)
+- Üst Üste Çizgiler, Parça Birleştirme, Farkı Bul, Aynısını Bul, Görsel Hafıza, Mini Sudoku, Şifre Çözme,
+  Ok Yolu, Terazi, Sayı Hafızası. Sorular bu türlerin 4. kademe dalından gelir (Zor'la çakışmaz).
+- Şekil Tablosu ve Şeffaf Kâğıt eskisi gibi. Toplam 12 tür (`B.USTA`, `B.USTA_ZOR`).
+
+### 6. Bugünün yolu ve Bugünlük tamam (Y-01, Y-03)
+- Ana sayfada günlük hedef şeridinin yerine üç durak: **Isınma** (Günün Görevi), **Bugünün işi**, **Sen seç**.
+  Sıradaki durakta tek büyük "Başla" düğmesi.
+- Bugünün işi, ilk uyan: bölümler bitmediyse sıradaki bölüm; taçsız Usta türü varsa Usta turu (en az taçlı alandan,
+  en hızlı tür önce; Usta'sı açılmamışsa 3 yıldız turu); hepsi taçlıysa en zayıf türde güçlendirme turu.
+  Seçilen iş gün içinde değişmez.
+- Sen seç: başka bir Usta turu; bu hafta az oynandıysa Sayı Hafızası, değilse en uzun düşünülen tür;
+  istediğin bölümden bir tur.
+- Deneme gününde yol iki duraklı: önce ısınma, sonra kısa deneme (önceden deneme Günün Görevi'nin yerine geçiyordu).
+- Tur sonunda birincil düğme "Sıradaki durak"; "Tekrar oyna" ikincil.
+- Son durak bitince sakin "Bugünlük tamam" ekranı: geçilen duraklar ve yarının yolu. "Biraz daha oynamak
+  istiyorum" bölümlere götürür; engel, ceza, konfeti yok.
+- Kayıt: `days[gün].y2` (durak 2'nin işi), `days[gün].y3` (durak 3'te seçilen tur); iki cihaz birleşirken korunur.
+- Testler: `tests/yol.test.js`.
+
+### Doğrulama
+- `npm test`: 332 test, hata yok; GitHub'daki testler de geçti.
+- Tarayıcıda 390 ve 820 px: deneme gününde kademe satırı yok; 20 boş soru geçmişe 20 kayıt ekliyor; sınav günü
+  girilip silinebiliyor; on Usta türü taşmadan açılıyor; bir gün baştan sona oynandı (ısınma → Usta turu →
+  seçilen tur → Bugünlük tamam).
+
+### Velinin yapacağı
+- Sınav tarihi açıklanınca (giriş belgeleri 15 Aralık) veli panelindeki "Sınav günü" alanına girin.
+
+### Sıradaki işler
+- Yeni şekil ailelerini Farklı Olan, Aynısını Bul, Şifre Çözme ve Benzetme'ye de bağlamak; "kareye dokun"u
+  Simetri ve Desen Tamamlama'ya açmak.
+- Karışık Usta ve taç rafı (M-02 madde 5, M-07).
+- Güçlendirme turu ve veli sabitlemesi (Y-04, Y-06); Usta dalga 2.

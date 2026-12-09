@@ -146,6 +146,12 @@
     const t = [];
     if (f.rot) t.push('rotate(' + f.rot + ')');
     if (f.mirror || size !== 1) t.push('scale(' + (f.mirror ? -size : size) + ' ' + size + ')');
+    /* Çerçeve türü: çift kenar (içte ikinci kenar çizgisi) ya da kesik kenar (açık gövde, kesik çizgi). */
+    if (f.cerceve === 'cift') body += '<g transform="scale(0.7)" fill="none" stroke="' + col.edge + '" stroke-width="' + r1(STIL.W.bold / 0.7) + '">' + sh.d + '</g>';
+    else if (f.cerceve === 'kesik') {
+      body = '<g' + lip + ' fill="none" stroke="' + col.edge + '" stroke-width="9" stroke-dasharray="11 8">' + sh.d + '</g>' +
+        '<g fill="' + col.tint + '" stroke="' + col.edge + '" stroke-width="9" stroke-dasharray="11 8">' + sh.d + '</g>';
+    }
     let inner = '';
     if (f.inner) {
       const ic = tone(f.inner.color);
@@ -153,6 +159,63 @@
     }
     return '<g' + (t.length ? ' transform="' + t.join(' ') + '"' : '') + ' stroke-linejoin="round" stroke-linecap="round">' + body + inner + '</g>';
   }
+
+  /* ---------- Yeni şekil aileleri (araştırma raporu S-04, ilk dalga) ----------
+     Hepsi 100×100 kutuda, merkez (50, 50), kil dilinde (koyu kenar, dudak, parlaklık). Bir şekil { aile, ... } ile
+     tarif edilir; fig, key ve name bu aileleri tanır. Anahtar her özelliği ayrı alanda taşır (sızıntı testi).
+     - ceyrek: daire ya da kare dört dilime bölünür; d: [sol üst, sağ üst, sağ alt, sol alt] (1 boyalı, 0 boş)
+     - demet: n (1-5) paralel çizgi; yon: 0 yatay, 90 dikey, 45 sola yatık (\\), 135 sağa yatık (/)
+     - nokta: 3×3 yerde dolu noktalar; on: 9 elemanlı 0/1 dizisi (satır satır); boş yerler soluk halka
+     Çerçeve türü (dördüncü aile) ayrı bir aile değil, bütün şekillere eklenen bir özelliktir: f.cerceve 'cift' ya da 'kesik'. */
+  const CEYREK_YOL = {
+    circle: ['M50 50H10A40 40 0 0 1 50 10Z', 'M50 50V10A40 40 0 0 1 90 50Z', 'M50 50H90A40 40 0 0 1 50 90Z', 'M50 50V90A40 40 0 0 1 10 50Z'],
+    square: ['M50 50V13H22A9 9 0 0 0 13 22V50Z', 'M50 50V13H78A9 9 0 0 1 87 22V50Z', 'M50 50H87V78A9 9 0 0 1 78 87H50Z', 'M50 50H13V78A9 9 0 0 0 22 87H50Z'],
+  };
+  const CEYREK_DIS = { circle: '<circle cx="50" cy="50" r="40"/>', square: '<rect x="13" y="13" width="74" height="74" rx="9"/>' };
+  const YON_ADI = { 0: 'yatay', 90: 'dikey', 45: 'sola yatık', 135: 'sağa yatık' };   // SVG'de dönüş saat yönünde: 45° \\ , 135° /
+  const AILE = {
+    ceyrek: {
+      draw(f) {
+        const col = tone(f.color), dis = CEYREK_DIS[f.base], sira = CEYREK_YOL[f.base];   // sol üst, sağ üst, sağ alt, sol alt
+        return '<g stroke-linejoin="round" stroke-linecap="round">' +
+          '<g transform="translate(0 ' + STIL.LIP + ')" fill="' + col.edge + '">' + dis + '</g>' +
+          '<g fill="' + STIL.tile + '">' + dis + '</g>' +
+          sira.map((d, i) => (f.d[i] ? '<path d="' + d + '" fill="' + col.fill + '"/>' : '')).join('') +
+          '<path d="M50 ' + (f.base === 'circle' ? 10 : 13) + 'V' + (f.base === 'circle' ? 90 : 87) + 'M' + (f.base === 'circle' ? 10 : 13) + ' 50H' + (f.base === 'circle' ? 90 : 87) + '" stroke="' + col.edge + '" stroke-width="' + STIL.W.line + '"/>' +
+          '<g fill="none" stroke="' + col.edge + '" stroke-width="' + STIL.W.bold + '">' + dis + '</g></g>';
+      },
+      key: (f) => ['ceyrek', f.base, f.color, f.d.join('')].join('|'),
+      name: (f) => 'dört diliminden ' + f.d.filter(Boolean).length + ' tanesi boyalı ' + COLORS[f.color].name + ' ' + (f.base === 'circle' ? 'daire' : 'kare'),
+    },
+    demet: {
+      draw(f) {
+        const col = tone(f.color), gap = 13, L = 58, y0 = -((f.n - 1) * gap) / 2;
+        let lines = '';
+        for (let i = 0; i < f.n; i++) lines += 'M-' + L / 2 + ' ' + r1(y0 + i * gap) + 'H' + L / 2;
+        const g = (dy, stroke, w) => '<path transform="translate(0 ' + dy + ')" d="' + lines + '" stroke="' + stroke + '" stroke-width="' + w + '"/>';
+        // çizgiler dönse de dudak ekranda aşağıda kalır: dönüş içteki gruba, kaydırma dıştakine
+        return '<g transform="translate(50 50)" fill="none" stroke-linecap="round"><g transform="translate(0 3)"><g transform="rotate(' + f.yon + ')">' + g(0, col.edge, 10) + '</g></g>' +
+          '<g transform="rotate(' + f.yon + ')">' + g(0, col.edge, 10) + g(0, col.fill, 5) + '</g></g>';
+      },
+      key: (f) => ['demet', f.color, f.n, f.yon].join('|'),
+      name: (f) => f.n + ' ' + YON_ADI[f.yon] + ' ' + COLORS[f.color].name + ' çizgi',
+    },
+    nokta: {
+      draw(f) {
+        const col = tone(f.color), P = [26, 50, 74];
+        let out = '<g stroke-linejoin="round">';
+        f.on.forEach((v, i) => {
+          const x = P[i % 3], y = P[Math.floor(i / 3)];
+          out += v ? '<circle cx="' + x + '" cy="' + (y + 2.5) + '" r="10" fill="' + col.edge + '"/><circle cx="' + x + '" cy="' + y + '" r="10" fill="' + col.fill + '" stroke="' + col.edge + '" stroke-width="' + STIL.W.thin + '"/>'
+            : '<circle cx="' + x + '" cy="' + y + '" r="4" fill="' + STIL.tileLine + '"/>';
+        });
+        return out + '</g>';
+      },
+      key: (f) => ['nokta', f.color, f.on.join('')].join('|'),
+      name: (f) => f.on.filter(Boolean).length + ' ' + COLORS[f.color].name + ' noktalı düzen',
+    },
+  };
+  const CERCEVE_ADI = { tek: '', cift: 'çift kenarlı', kesik: 'kesik kenarlı' };
 
   const COUNT_LAYOUT = {
     1: { s: 1, pos: [[0, 0]] },
@@ -165,6 +228,7 @@
   function fig(f) {
     // kil nesne (js/nesne.js): { obj: 'gunes' } şekil yerine resim
     if (f.obj) return Bilsem.Shapes.Obj.at(f.obj, 6, 6, 88, f.mirror ? { flip: true } : null);
+    if (f.aile) return AILE[f.aile].draw(f);
     const L = COUNT_LAYOUT[f.count || 1];
     if (L.pos.length === 1) return '<g transform="translate(50 50)">' + one(f) + '</g>';
     return L.pos.map((p) => '<g transform="translate(' + (50 + p[0]) + ' ' + (50 + p[1]) + ') scale(' + L.s + ')">' + one(f) + '</g>').join('');
@@ -176,18 +240,21 @@
   /* İki şekil aynı görünüyorsa anahtarları da aynıdır. */
   function key(f) {
     if (f.obj) return 'o|' + f.obj + (f.mirror ? '|m' : '');
+    if (f.aile) return AILE[f.aile].key(f);
     const sym = f.fill === 'half' ? 360 : SHAPES[f.shape].sym;   // yarısı boyalı şeklin dönüşü boyalı yarının yönünü değiştirir
     const rot = (((f.rot || 0) % sym) + sym) % sym;
     return [f.shape, f.color, f.fill || 'solid', f.size || 1, rot, f.mirror ? 1 : 0, f.count || 1,
-      f.inner ? f.inner.shape + '.' + f.inner.color + (f.inner.rot ? '.' + ((f.inner.rot % SHAPES[f.inner.shape].sym) + SHAPES[f.inner.shape].sym) % SHAPES[f.inner.shape].sym : '') : '-'].join('|');
+      f.inner ? f.inner.shape + '.' + f.inner.color + (f.inner.rot ? '.' + ((f.inner.rot % SHAPES[f.inner.shape].sym) + SHAPES[f.inner.shape].sym) % SHAPES[f.inner.shape].sym : '') : '-'].concat(f.cerceve ? [f.cerceve] : []).join('|');
   }
 
   function name(f) {
     if (f.obj) return Bilsem.Shapes.OBJ[f.obj].name;
+    if (f.aile) return AILE[f.aile].name(f);
     const parts = [];
     if ((f.count || 1) > 1) parts.push(f.count);
     if (f.size && f.size !== 1) parts.push(SIZE_NAMES[f.size]);
     if (f.fill && f.fill !== 'solid') parts.push(FILL_NAMES[f.fill]);
+    if (f.cerceve && CERCEVE_ADI[f.cerceve]) parts.push(CERCEVE_ADI[f.cerceve]);
     parts.push(COLORS[f.color].name, SHAPES[f.shape].name);
     return parts.join(' ');
   }
@@ -549,7 +616,7 @@
   }
 
   Bilsem.Shapes = {
-    STIL, INK, COLORS, COLOR_IDS, MAT, UP, SHAPES, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
+    STIL, INK, COLORS, COLOR_IDS, MAT, UP, SHAPES, AILE, YON_ADI, CERCEVE_ADI, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
     fig, figAt, figSvg, key, name, svg, text, label, mark, emoji, badge, tile, qtile, ghost, board, block, polyBlock, pathBlock, swatch, swatchOpt, markOpt, MARKS, MARK_NAMES, colorMark,
     arrow, dash, rope, turn, mirrorLine, waterLine, eye, Grid, randObj, objKey, objDraw, objSvg, objTile, gridSvg, cubes, isoCube, defs, r1,
   };
