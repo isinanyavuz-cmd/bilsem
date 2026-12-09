@@ -489,15 +489,18 @@
   function goalStrip() {
     const p = Store.program(), next = p.adimlar.filter((x) => !x.done)[0], d = Store.data.days[U.dayKey()] || {}, dk = Math.floor((d.sure || 0) / 60);
     const bv = Store.allPassed() ? 0 : Store.biletVar();
-    const adim = (a) => '<span class="hedef-adim' + (a.done ? ' on' : a === next ? ' simdi' : '') + '"><i aria-hidden="true">' + (a.done ? '✓' : '') + '</i>' + adimAd(a, p) + '</span>';
     const not = p.asama === 'sinav' ? 'Bugün sınav günü! Bugün uygulama dinleniyor. Başarılar!'
       : next ? (p.asama === 'son' ? 'Sınav çok yakın: bugün yalnız Günün Görevi.' : 'Önce bunları sırayla yap, sonra bölümler serbest.')
       : dk >= MOLA_DK ? 'Bugünkü planın tamam! ' + dk + ' dakika çalıştın, mola iyi gelir.' : 'Bugünkü planın tamam, aferin! İstediğin bölümü oynayabilirsin.';
-    return '<section class="hedef' + (next ? ' hedef-once' : '') + '" aria-label="Bugünkü plan"><b>Bugünkü plan</b>' + p.adimlar.map(adim).join('') +
-      (next ? '<button type="button" class="btn btn-sun btn-sm" data-act="prog-go">Başla</button>' : '') +
+    /* Plan bir yol çizgisi: her adım bir durak, biten duraklara kadar çizgi yeşil, sıradaki durak sarı; en sonda "Tamam" durağı */
+    const durak = (cls, ico, ad) => '<li class="durak' + cls + '"><i aria-hidden="true">' + ico + '</i><span>' + ad + '</span></li>';
+    const yol = p.adimlar.length ? '<ol class="yol" aria-label="Bugünkü plan adımları">' +
+      p.adimlar.map((a, i) => durak(a.done ? ' on' : a === next ? ' simdi' : '', a.done ? '✓' : String(i + 1), adimAd(a, p) + (a.done ? '<small>Tamam</small>' : a === next ? '<small>Şimdi</small>' : ''))).join('') +
+      durak(next ? '' : ' on bitis', star(true), 'Plan tamam') + '</ol>' : '';
+    return '<section class="hedef plan-yol' + (next ? ' hedef-once' : '') + '" aria-label="Bugünkü plan"><div class="yol-bas"><b>Bugünkü plan</b>' +
       (p.kalan > 0 ? '<span class="sinav-sayac">Sınava <b>' + p.kalan + '</b> gün</span>' : '') +
-      (bv ? '<span class="hedef-bilet">' + BILET + bv + ' keşif bileti</span>' : '') +
-      '<span class="hedef-not">' + not + '</span></section>';
+      (bv ? '<span class="hedef-bilet">' + BILET + bv + ' keşif bileti</span>' : '') + '</div>' + yol +
+      '<div class="yol-alt"><span class="hedef-not">' + not + '</span>' + (next ? '<button type="button" class="btn btn-sun" data-act="prog-go">Başla</button>' : '') + '</div></section>';
   }
   /* Programdaki sıradaki adımı başlatır */
   function adimBaslat() {
