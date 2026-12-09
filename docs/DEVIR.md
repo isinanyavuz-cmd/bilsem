@@ -179,6 +179,11 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
   Artık zorluk yerine koyma adımından gelir: Kolay tek eşitlik; Orta zincir (A = B'ler, B = C'ler, A kaç C?); Zor iki adım
   (`toplam`, `katman`, `cikar`; `meta.kind`). Bütün şekiller birim şeklin tam katı. Açıklama adım adım yerine koymayı anlatır.
   Eski sistem yalnız (uygulamada istenmeyen) 4. kademede. Denetim panelinde Eşitlik Orta/Zor soru numaraları kaydı.
+- Küp Açılımı, Meyveli İşlem, Küpün Yüzünü Bul (2026-12-09, Enes'in verisiyle): Küp Açılımı'nda Orta (üç ince çeldirici) Zor'dan zordu.
+  Şimdi Kolay 3 bariz yanlış, Orta 1 ince + 2 bariz, Zor yarı yarıya 3 ince çeldirici ya da renkli açılımda karşı yüz (`meta.kind` hangi/karsi);
+  açıklamada yanlış şıkların üst üste binen kareleri kırmızı gösterilir. Meyveli İşlem Zor'da iki bilinmeyenli denklemler (swap, sumdiff) 4. kademeye gitti;
+  Zor = four, mix, geri (çıkarmalı uzun zincir). Küpün Yüzünü Bul açıklaması komşuları resim resim sayar; Kolay bilerek 3 görünümde kaldı
+  (2 görünümde cevap "resimde olmayan renk" oluyordu). Denetim panelinde bu üç türün soru numaraları kaydı.
 
 ## 7. Tur yapısı ve bölüm kilidi
 

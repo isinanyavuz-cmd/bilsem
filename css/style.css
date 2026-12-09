@@ -282,6 +282,8 @@ svg { display: block; }
 .kilit-not { color: var(--ink-soft); font-size: 14px; }
 /* alanda oynanacak ilk geçilmemiş bölüm */
 .cat.bekle { opacity: .62; }
+.exp-sik { display: inline-flex; align-items: center; gap: 4px; margin: 6px 10px 0 0; vertical-align: middle; }
+.exp-net { width: 60px; height: 60px; }
 .hero-card.ilk { outline: 4px solid var(--sun-dark); outline-offset: 3px; }
 .ilk-is { display: inline-block; margin-bottom: 6px; padding: 3px 10px; border-radius: 999px; background: var(--sun); color: #3a2a00; font-size: 13px; font-weight: 800; letter-spacing: .02em; }
 .hedef.hedef-once .hedef-not { font-weight: 800; color: var(--ink); }

@@ -547,3 +547,14 @@ test('desen tamamlama (Zor): döner desen yok', () => {
   // kareli desende yalnız ayna; sürekli resimde (üçüncü dalga) halka, duvar kâğıdı, çapraz bant
   for (let seed = 1; seed <= 300; seed++) { const m = gen('fillgap', 3, seed).meta; assert.ok(m.pic ? ['halka', 'duvar', 'capraz'].includes(m.kind) : ['mirror', 'half'].includes(m.kind)); }
 });
+
+test('meyve işlemleri: Zor kademede iki bilinmeyenli denklem yok, zincir adım adım çözülür', () => {
+  const kinds = {};
+  for (let i = 0; i < 300; i++) {
+    const q = gen('fruit', 3, 4000 + i);
+    kinds[q.meta.kind] = 1;
+    assert.ok(['four', 'mix', 'geri'].includes(q.meta.kind), q.meta.kind);
+    assert.ok(q.meta.ans > 0);
+  }
+  assert.strictEqual(Object.keys(kinds).length, 3);
+});

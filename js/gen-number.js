@@ -155,7 +155,7 @@
     const vmax = [0, 5, 6, 6, 7][level], v = rng.sample(Array.from({ length: vmax }, (_, i) => i + 1), 4);   // kâğıt kalem gerekmesin
     let a = v[0], b = v[1], c = v[2], d = v[3];
     let lines, ans, why, prefer;
-    const kind = rng.pick([null, ['chain', 'sum', 'triple'], ['all', 'sub', 'elim'], ['swap', 'sumdiff', 'four'], ['tri', 'ratio', 'mix']][level]);
+    const kind = rng.pick([null, ['chain', 'sum', 'triple'], ['all', 'sub', 'elim'], ['four', 'mix', 'geri'], ['tri', 'ratio', 'swap', 'sumdiff']][level]);   // iki bilinmeyenli denklem (swap, sumdiff) 3. sınıf için ağır: yalnız 4. kademede
     const A = S.Obj.icon(fr.A), Bq = S.Obj.icon(fr.B), C = S.Obj.icon(fr.C), D = S.Obj.icon(fr.D);
 
     if (kind === 'chain') {
@@ -202,6 +202,14 @@
       ans = a + d; prefer = [a + c, c + d, d];
       why = A + ' = ' + a + '. ' + a + ' + ' + Bq + ' + ' + Bq + ' = ' + (a + 2 * b) + ' ise ' + Bq + ' = ' + b + '. ' + b + ' + ' + C + ' + ' + C + ' = ' + (b + 2 * c) + ' ise ' + C + ' = ' + c + '. ' +
         c + ' − ' + D + ' = ' + (c - d) + ' ise ' + D + ' = ' + d + '. ' + a + ' + ' + d + ' = ' + ans + '.';
+    } else if (kind === 'geri') {
+      // uzun zincir, çıkarma adımlarıyla: her satırda tek yeni resim bulunur
+      const srt = [a, b, c, d].sort((x, y) => x - y); a = srt[0]; b = srt[rng.int(1, 3)];
+      const rest = rng.shuffle(srt.slice(1).filter((x) => x !== b)); c = rest[0]; d = rest[1];
+      lines = [['A', '+', 'A', '=', 2 * a], ['B', '−', 'A', '=', b - a], ['B', '+', 'C', '+', 'C', '=', b + 2 * c], ['C', '+', 'D', '=', c + d], ['D', '−', 'A', '=', '?']];
+      ans = d - a; prefer = [d, c - a > 0 ? c - a : c, d + a];
+      why = A + ' + ' + A + ' = ' + 2 * a + ' ise ' + A + ' = ' + a + '. ' + Bq + ' − ' + a + ' = ' + (b - a) + ' ise ' + Bq + ' = ' + b + '. ' + b + ' + ' + C + ' + ' + C + ' = ' + (b + 2 * c) + ' ise ' + C + ' = ' + c + '. ' +
+        c + ' + ' + D + ' = ' + (c + d) + ' ise ' + D + ' = ' + d + '. ' + d + ' − ' + a + ' = ' + ans + '.';
     } else if (kind === 'tri') {
       const total = rng.chance(0.6), sum2 = 2 * (a + b + c);
       lines = [['A', '+', 'B', '=', a + b], ['B', '+', 'C', '=', b + c], ['A', '+', 'C', '=', a + c], total ? ['A', '+', 'B', '+', 'C', '=', '?'] : ['A', '=', '?']];
