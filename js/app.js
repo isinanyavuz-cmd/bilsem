@@ -397,7 +397,7 @@
      geçilmemiş bölüm (B.nextToPlay) tek kart olarak "Sıradaki" diye vurgulanır. */
   const catOpen = (id) => B.catOpen(Store.data.cats, id, Store.data.eskiAcik);
   /* Yönlendirme: günün ilk işi (Günün Görevi ya da deneme) bitmeden açık bölümün penceresi "önce görev" der */
-  const sheetKind = (id) => (!catOpen(id) ? 'kilit' : Store.gunIsi() ? 'once' : 'cat');
+  const sheetKind = (id) => (Store.gunIsi() ? 'once' : !catOpen(id) ? 'kilit' : 'cat');   // bugünün işi bitmeden kilitli bölümde keşif bileti de sunulmaz
   const catStar = (id) => B.catStar(Store.data.cats, id);
   function catCard(c) {
     const yz = catStar(c.id), open = catOpen(c.id), nxt = B.nextToPlay(Store.data.cats, Store.data.eskiAcik), bekle = open && !!Store.gunIsi(), sira = !bekle && !!nxt && nxt.id === c.id;
@@ -1193,6 +1193,7 @@
     },
     again() {
       if (ses.mode === 'practice' && ses.kesif && !catOpen(ses.cat)) { sheet = { kind: 'kilit', id: ses.cat }; render(); return; }   // keşif turu tek sefer
+      if (ses.mode === 'practice' && Store.gunIsi()) { sheet = { kind: 'once', id: ses.cat }; render(); return; }   // "Tekrar oyna" da yönlendirmeyi atlamaz
       if (ses.mode === 'practice') { startPractice(ses.cat); return; }   // bölüm tek tur: doğrudan yeniden başlar
       sheet = ses.mode === 'daily' ? { kind: 'daily' } : { kind: 'exam', level: ses.fixed || 0 };
       render();
