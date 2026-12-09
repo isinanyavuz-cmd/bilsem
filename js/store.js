@@ -14,7 +14,7 @@
   /* settings.pin: eski veli şifresinin özeti. Veli paneli artık şifresiz; alan yalnızca eski kayıtlar ve
      cihazlar arası birleştirme bozulmasın diye durur, hiçbir yerde okunmaz. */
   function blank() {
-    return { v: 3, settings: { denemeSinir: true, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: 1, tekrar: {}, tanit: {}, bilet: { n: 0, ids: [] }, ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { denemeSinir: true, yonlendir: true, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: 1, tekrar: {}, tanit: {}, bilet: { n: 0, ids: [] }, ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -83,7 +83,8 @@
      silinmez ki iki cihaz birleşirken eski kayıt geri gelmesin (merge en yeni `at`'ı alır). */
   const TEKRAR_GUN = [1, 3, 7];
   const BILET_HER = 3;          // keşif bileti: her 3 geçilen bölümde 1
-  const DENEME_ILK_GUN = 14;    // deneme sınavı ilk çalışma gününden bu kadar gün sonra açılır
+  const DENEME_ILK_GUN = 14;    // deneme sınavı ilk çalışma gününden bu kadar gün sonra açılır (bütün bölümler geçildiyse beklenmez)
+  const DENEME_ARA = 3;         // sonra bu kadar günde bir kısa deneme (Sinan 2026-12-09: "3 günde bir deneme olsun")
   function normTekrar(t) {
     const out = {};
     if (!t || typeof t !== 'object' || Array.isArray(t)) return out;
@@ -166,6 +167,7 @@
         set.spanStart = Math.max(Sp.MIN, Math.min(Sp.MAX, set.spanStart));
         set.spanLevel = Sp.levelOf(set.spanLevel).id;
         set.spanTypeTimed = set.spanTypeTimed !== false;
+        set.yonlendir = set.yonlendir !== false;
         /* Kaldırılmış (ya da bilinmeyen) kategorilerin kayıtları toplamlara karışmasın diye atılır. */
         /* Soru sayısı ayarı: eski 'len' (10/15 varsayılanı) bırakılır, herkes yeni varsayılan 5 ile başlar. */
         delete set.len;
@@ -440,17 +442,32 @@
       if (b.ids.indexOf(id) < 0) b.ids.push(id);
       return true;
     },
-    /* Deneme sıklığı (önerisi 8): ilk çalışma gününden 14 gün sonra açılır, sonra 7 günde bir kısa deneme.
+    /* Deneme sıklığı: ilk çalışma gününden 14 gün sonra ya da bütün bölümler geçilince açılır, sonra 3 günde bir kısa deneme.
        Veli panelinden kapatılabilir (settings.denemeSinir = false). Dönen: { ok, kisa: yalnız kısa mı, acilis: gün, sonraki: gün } */
+    allPassed() { return Bilsem.SEQ.every((id) => Bilsem.catPassed(this.data.cats, id)); },
     denemeDurum(today) {
       today = today || dayKey();
       if (this.data.settings.denemeSinir === false) return { ok: true, kisa: false };
       const ks = Object.keys(this.data.days).filter((k) => worked(this.data.days, k)).sort();
       const ilk = ks[0] && ks[0] < today ? ks[0] : today, acilis = addDays(ilk, DENEME_ILK_GUN);
-      if (today < acilis) return { ok: false, kisa: true, acilis: acilis };
+      if (today < acilis && !this.allPassed()) return { ok: false, kisa: true, acilis: acilis };
       const son = (this.data.exams || []).map((e) => e.date).filter(Boolean).sort().pop();
-      if (son && addDays(son, 7) > today) return { ok: false, kisa: true, sonraki: addDays(son, 7) };
+      if (son && addDays(son, DENEME_ARA) > today) return { ok: false, kisa: true, sonraki: addDays(son, DENEME_ARA) };
       return { ok: true, kisa: true };
+    },
+    /* Yönlendirme (Sinan 2026-12-09: "Günün Görevi ve deneme Enes'in keyfine kalmasın"): günün ilk işi.
+       'deneme': deneme günü (sıra gelmiş, bugün çözülmemiş); 'gorev': Günün Görevi yapılmamış; null: bölümler serbest.
+       İlk iş bitmeden bölüm turları başlamaz. Deneme günü deneme Günün Görevi'nin yerine geçer.
+       İlk çalışma gününde (önceki günlerde hiç cevap yokken) ve veli kapattıysa (settings.yonlendir = false) uygulanmaz. */
+    gunIsi(today) {
+      today = today || dayKey();
+      if (this.data.settings.yonlendir === false) return null;
+      if (!Object.keys(this.data.days).some((k) => k < today && worked(this.data.days, k))) return null;
+      if ((this.data.exams || []).some((e) => e.date === today)) return null;
+      const dd = this.denemeDurum(today);
+      if (dd.ok && dd.kisa) return 'deneme';
+      const d = this.data.days[today];
+      return d && d.daily ? null : 'gorev';
     },
     dailyDone() { const d = this.data.days[dayKey()]; return !!(d && d.daily); },
     addExam(sum) {
@@ -505,15 +522,16 @@
     },
     todayTime() { const d = this.data.days[dayKey()]; return (d && d.sure) || 0; },
     /* Günün görevi: az çalışılan ve zorlanılan kategoriler daha sık gelir. Tekrar zamanı gelen türler (planlı tekrar)
-       önce yerleşir: n sorunun en çok %40'ı (5 soruda 2), `tekrar: true` işaretli. Kalan yerler ağırlıklı çekilir. */
+       önce yerleşir: n sorunun en çok %60'ı (5 soruda 3; 2026-12-09'a kadar %40), `tekrar: true` işaretli.
+       Kalan yerler ağırlıklı çekilir: son cevaplarda zorlanılan tür 4 kata kadar sık gelir. */
     dailyPlan(rng, n) {
-      const due = this.dueReviews().slice(0, Math.max(1, Math.floor(n * 0.4)));
+      const due = this.dueReviews().slice(0, Math.max(1, Math.floor(n * 0.6)));
       const plan0 = due.map((id) => ({ type: id, level: this.workLevel(id), tekrar: true }));
       const pool = Bilsem.CATS.filter((c) => due.indexOf(c.id) < 0).map((c) => {
         const s = this.cat(c.id);
         const recent = s.recent.slice(-10);
         const acc = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0.5;
-        return { id: c.id, w: (1 + (1 - acc) * 2 + (s.seen < 5 ? 1 : 0)) * (c.core ? 2 : 1) };   // asıl konular iki kat ağırlıklı
+        return { id: c.id, w: (1 + (1 - acc) * 6 + (s.seen < 5 ? 1 : 0)) * (c.core ? 2 : 1) };   // asıl konular iki kat ağırlıklı
       });
       const plan = plan0;
       while (plan.length < n && pool.length) {
@@ -550,7 +568,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
+  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -219,8 +219,13 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
   "haftalık hedefi 1/4/8 kez tuttur"; eskiden kazanılanlar durur. `Store.streak()` hâlâ var ama arayüzde kullanılmıyor.
 - **Keşif bileti:** geçilen her 3 bölüm 1 bilet (`Store.biletKazanilan/biletVar/biletKullan`, kayıt `bilet {n, ids}`).
   Kilitli bölüm penceresinden biletle o bölümün bir turu oynanır; keşif turu yıldız vermez, kilidi açmaz, sırayı değiştirmez.
-- **Deneme sıklığı:** `Store.denemeDurum()`: ilk çalışma gününden 14 gün sonra açılır, sonra 7 günde bir yalnız kısa
-  deneme. Veli panelinde "Deneme sınırı: Açık/Kapalı" (`settings.denemeSinir`, varsayılan açık); kapalıyken eski davranış.
+- **Yönlendirme (2026-12-09, Sinan: "Günün Görevi ve deneme Enes'in keyfine kalmasın"):** `Store.gunIsi()` günün ilk işini
+  söyler: `'gorev'` (Günün Görevi yapılmamış), `'deneme'` (deneme günü) ya da `null`. İlk iş bitmeden bölüm turu başlamaz
+  (kart soluk, pencere "Önce Günün Görevi" / "Bugün deneme günü" der); ana sayfada o kart "Bugünün ilk işi" etiketiyle çerçevelenir.
+  Deneme günü deneme Günün Görevi'nin yerine geçer. İlk çalışma gününde uygulanmaz. Veli panelinde "Günlük yönlendirme: Açık/Kapalı"
+  (`settings.yonlendir`, varsayılan açık). Günün Görevi'nde tekrar payı 5 soruda en çok 3; zorlanılan tür 4 kata kadar sık gelir.
+- **Deneme sıklığı:** `Store.denemeDurum()`: ilk çalışma gününden 14 gün sonra ya da bütün bölümler geçilince açılır, sonra
+  3 günde bir (`U.DENEME_ARA`) yalnız kısa deneme. Veli panelinde "Deneme sınırı: Açık/Kapalı" (`settings.denemeSinir`, varsayılan açık); kapalıyken eski davranış.
 - **İpucu:** alıştırma ve Günün Görevi'nde soru altında "İpucu" düğmesi türün `tip` metnini açar. Yıldızı düşürmez;
   cevap geçmişine 4. öğe `1` yazılır ve seviye modeli o doğruyu yarım puan sayar (`js/seviye.js credit`). Denemede yok.
 - **Veli paneli:** en üstte "Doğru kullanım" kartı (günde 15-20 dk, haftada 4-5 gün, amaç biçimi tanımak, somut ödüle
@@ -228,7 +233,7 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
 
 ## 8. Deneme sınavı
 
-- Sıklık sınırı (veli kapatabilir): ilk 2 hafta kapalı, sonra haftada 1 kısa deneme (yukarıda, oyun mekaniği).
+- Sıklık sınırı (veli kapatabilir): ilk 2 hafta ya da bölümler bitene kadar kapalı, sonra 3 günde 1 kısa deneme; deneme günü zorunlu ilk iş (yukarıda, yönlendirme).
 - 20/40/60 soru, soru başına 60 sn (son 10 sn geri sayım), süre bitince otomatik geçiş, geri dönüş yok.
 - Süre bitince seçili şık geçerli sayılır. X ile çıkış onay ister; o ana kadarki cevaplar tür istatistiğine yazılır
   ama deneme tamamlanmış sayılmaz.
