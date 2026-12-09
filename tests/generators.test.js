@@ -558,3 +558,14 @@ test('meyve işlemleri: Zor kademede iki bilinmeyenli denklem yok, zincir adım 
   }
   assert.strictEqual(Object.keys(kinds).length, 3);
 });
+
+test('terazi Zor: "kaç şekil" sorusunun açıklaması sayıyı ve sayılan şekilleri söyler', () => {
+  let n = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const q = gen('balance', 3, seed);
+    if (q.meta.ask !== 'count') continue;
+    n++;
+    assert.ok(q.meta.answer === 0 ? /Cevap 0\./.test(q.explain) : q.explain.includes(q.meta.answer + ' şekil var: '), q.explain);
+  }
+  assert.ok(n > 50);
+});

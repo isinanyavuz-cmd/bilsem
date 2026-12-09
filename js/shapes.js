@@ -93,7 +93,7 @@
   };
 
   /* Küçük boyda birbirine karışan şekiller: aynı soruda birlikte kullanılmaz. */
-  const CLASH = [['pentagon', 'hexagon'], ['circle', 'pac'], ['moon', 'semi'], ['drop', 'heart']];
+  const CLASH = [['pentagon', 'hexagon'], ['circle', 'pac'], ['moon', 'semi'], ['drop', 'heart'], ['moon', 'drop']];
   const clashes = (list) => CLASH.some((c) => list.indexOf(c[0]) >= 0 && list.indexOf(c[1]) >= 0);
   /* Havuzdan n şekil: karışan çift birlikte gelmez. */
   function pickShapes(rng, pool, n) {

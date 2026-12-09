@@ -452,6 +452,10 @@
       const r = rng.int(0, n - 1), heavier = rng.chance(0.5), ans = heavier ? r : n - 1 - r;
       q.prompt = cap(abl(figs[r])) + (heavier ? ' ağır' : ' hafif') + ' kaç şekil var?';
       q.meta.answer = ans;
+      // sıra tek başına sayıyı söylemez: hangi şekillerin sayıldığını da yaz
+      const kim = (heavier ? figs.slice(0, r) : figs.slice(r + 1)).map((f) => S.name(f));
+      q.explain += ' ' + cap(abl(figs[r])) + (heavier ? ' ağır ' : ' hafif ') + (ans === 0 ? 'şekil yok; ' + (heavier ? 'en ağır' : 'en hafif') + ' şekil o. Cevap 0.'
+        : ans + ' şekil var: ' + (kim.length > 1 ? kim.slice(0, -1).join(', ') + ' ve ' + kim[kim.length - 1] : kim[0]) + '.');
       return Q.finishNum(rng, q, ans, { min: 0, max: n - 1 });
     }
     const idx = ask === 'end' ? (rng.chance(0.5) ? 0 : n - 1) : rng.int(1, n - 2);
