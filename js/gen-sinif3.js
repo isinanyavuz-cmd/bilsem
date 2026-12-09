@@ -589,10 +589,12 @@
     const q = { stem: rollSvg(views) };
     q.prompt = 'Aynı küpün ' + (n === 2 ? 'iki' : 'üç') + ' farklı görünümü var. ' + cap(nameOf(target)) + ' (' + S.MARK_NAMES[target] + ') yüzün tam karşısındaki yüz hangi renk?';
     const pairs = [target].concat(PAL.filter((c) => c !== target && c !== answer && PAL.indexOf(c) < PAL.indexOf(opp[c]))).map((c) => nameOf(c) + ' ↔ ' + nameOf(opp[c]));
+    // hangi resimde hangi komşular görünüyor: çocuk açıklamayı resimle tek tek eşleştirebilsin
+    const gor = views.map((v, i) => (has(v) ? (i + 1) + '. resimde ' + nameOf(target) + ' yüzün yanında ' + listTr(seenIn(v).filter((c) => c !== target).map(nameOf)) + ' var.' : '')).filter(Boolean).join(' ');
     q.explain = 'Aynı resimde yan yana görünen yüzler komşudur; komşu yüzler karşılıklı olamaz. ' +
       (nb.length === 4
-        ? cap(nameOf(target)) + ' yüzün yanında ' + listTr(nb.map(nameOf)) + ' görünüyor. Geriye yalnız ' + nameOf(answer) + ' kalır; karşı yüz odur.'
-        : cap(nameOf(target)) + ' yüzün yanında ' + listTr(nb.map(nameOf)) + ' görünüyor, bunlar olamaz. Kalan renkleri dene: yan yana görünen iki rengi karşı karşıya getirmeyen tek eşleştirme ' +
+        ? gor + ' Dört komşu bulundu. Geriye yalnız ' + nameOf(answer) + ' kalır; karşı yüz odur.'
+        : gor + ' Bunlar karşı yüz olamaz. Kalan renkleri dene: yan yana görünen iki rengi karşı karşıya getirmeyen tek eşleştirme ' +
           pairs.join(', ') + '. Cevap: ' + nameOf(answer) + '.');
     q.meta = { faces: f0, views: views.map((v) => ({ T: v.T, E: v.E, S: v.S })), target: target, answer: answer };
     q.sim = level + ':' + target + '>' + answer + ':' + views.map((v) => (v.T === target ? 'T' : v.E === target ? 'E' : v.S === target ? 'S' : '-')).join('');   // aynı renk çifti ve aynı düzen "benzer soru"
@@ -734,6 +736,19 @@
     [1, 0, (s) => ({ B: s.S, S: s.T, T: s.N, N: s.B, E: s.E, W: s.W })],
     [-1, 0, (s) => ({ B: s.N, N: s.T, T: s.S, S: s.B, E: s.E, W: s.W })],
   ];
+  /* Her karenin katlanınca geldiği yüz (0-5). Açılım küp olmuyorsa en az iki kare aynı yüze gelir: üst üste binen kareler. */
+  function foldFaces(cells) {
+    const idx = new Map(cells.map((c, i) => [ck(c[0], c[1]), i])), face = Array(cells.length).fill(-1);
+    const go = (i, st) => {
+      face[i] = st.B;
+      for (const m of MOVES) {
+        const j = idx.get(ck(cells[i][0] + m[0], cells[i][1] + m[1]));
+        if (j != null && face[j] < 0) go(j, m[2](st));
+      }
+    };
+    go(0, { B: 0, T: 1, N: 2, S: 3, E: 4, W: 5 });
+    return face;
+  }
   function fold(cells) {
     if (cells.length !== 6) return null;
     const idx = new Map(cells.map((c, i) => [ck(c[0], c[1]), i])), face = Array(6).fill(-1);
@@ -813,7 +828,7 @@
     cells.forEach((c, i) => {
       const x = ox + c[1] * cs, y = oy + c[0] * cs;
       s += '<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(cs) + '" height="' + r1(cs) + '" fill="' + T.paper + '"/>' +
-        (o.fills ? '<g stroke="none">' + S.block(x + cs * 0.1, y + cs * 0.1, cs * 0.8, cs * 0.8, o.fills[i], { rx: cs * 0.16, flat: true }) + '</g>' : '');
+        (o.fills && o.fills[i] ? '<g stroke="none">' + S.block(x + cs * 0.1, y + cs * 0.1, cs * 0.8, cs * 0.8, o.fills[i], { rx: cs * 0.16, flat: true }) + '</g>' : '');
     });
     s += '</g>';
     if (o.labels) cells.forEach((c, i) => { s += S.text(ox + (c[1] + 0.5) * cs, oy + (c[0] + 0.5) * cs, o.labels[i], cs * 0.5); });
@@ -823,21 +838,20 @@
 
   B.GEN.net = function (rng, level) {
     const H = hexominoes();
-    if (level <= 2) {
-      const good = rng.pick(H.valid), pool = level === 1 ? H.easy : H.hard, seen = new Set(), cand = [];
-      rng.shuffle(pool).forEach((cells) => {
-        const k = freeKey(cells);
-        if (!seen.has(k)) { seen.add(k); cand.push(cells); }
-      });
+    /* "Hangi açılım küp olur?" Kolay: üç yanlış şık da bariz (dörtlü blok ya da 5-6 karelik sıra).
+       Orta (2026-12-09): bir ince, iki bariz yanlış şık; eskiden üçü de inceydi ve dört açılımı kafada katlamak Zor'daki
+       "karşı yüz" sorusundan daha ağırdı (ilk gerçek veride 3 yanlışın 3'ü Orta'da). Üç ince şık artık Zor'un yarısıdır. */
+    if (level <= 2 || (level === 3 && rng.chance(0.5))) {
+      const good = rng.pick(H.valid), uniq = (pool) => { const seen = new Set(), out = []; rng.shuffle(pool).forEach((cells) => { const k = freeKey(cells); if (!seen.has(k)) { seen.add(k); out.push(cells); } }); return out; };
+      const cand = level === 1 ? uniq(H.easy) : level === 2 ? uniq(H.hard).slice(0, 1).concat(uniq(H.easy)) : uniq(H.hard);
+      const hardKey = level === 2 ? netOpt(cand[0]).key : null;
       // çeldirici üçlüsü Q.finish'te seçilir: doğru açılım ne hep "en farklı" ne de hep "en tipik" şık olur
       const q = { prompt: 'Hangi açılım katlanınca bir küp olur?', stem: '' };
       const target = S.isoCube({ T: 'paper', S: 'paper', E: 'paper' }, 34);
       q.stem = S.svg(target.w, target.h, target.inner, { maxW: 84 });
-      q.meta = { good: good };
+      q.meta = { good: good, kind: 'hangi' };
       q.sim = freeKey(good);                       // 11 küp açılımı var: aynı açılım turda tekrar etmesin
-      q.explain = 'Küpün 6 yüzü var. Doğru açılımı katlayınca 6 kare tam 6 farklı yüz yapar. ' +
-        (level === 1 ? 'Diğerlerinde kareler katlanınca üst üste biner (yan yana 4 karelik blok ya da çok uzun sıra küp yapmaz).' : 'Diğerlerinde en az iki kare katlanınca üst üste biner, bir yüz de boş kalır.');
-      Q.finish(rng, q, netOpt(good), cand.map(netOpt));
+      Q.finish(rng, q, netOpt(good), cand.map(netOpt), 4, hardKey ? { need: { ok: (d) => d.key === hardKey, count: 1 } } : null);
       const byKey = new Map(cand.map((c) => [netOpt(c).key, c]));
       q.meta.bad = q.options.filter((_, i) => i !== q.answer).map((o) => byKey.get(o.key));
       // dört şıkta kareler aynı boyda çizilir (Sinan 2026-12-05): en geniş açılıma göre ortak kare boyu
@@ -845,6 +859,11 @@
       const span = Math.max.apply(null, shown.map((cells) => Math.max.apply(null, cells.map((c) => Math.max(c[0], c[1]))) + 1));
       q.options.forEach((o, i) => { o.html = S.svg(100, 100, '<g transform="translate(6 6)">' + netDraw(shown[i], 88, { max: Math.min(30, 88 / span) }) + '</g>', { cls: 'opt-svg' }); });
       q.key = q.options.map((o) => o.key).sort().join();   // gövde hep aynı küp: soruyu şıklar belirler
+      // açıklama: yanlış her açılımda katlanınca aynı yüze gelen (üst üste binen) kareler boyalı gösterilir
+      const clash = (cells) => { const f = foldFaces(cells), n = {}; f.forEach((x) => { n[x] = (n[x] || 0) + 1; }); return cells.map((_, i) => (n[f[i]] > 1 ? 'red' : null)); };
+      const mini = (cells) => S.svg(60, 60, '<g transform="translate(3 3)">' + netDraw(cells, 54, { fills: clash(cells), max: 54 / span }) + '</g>', { cls: 'exp-net', maxW: 60 });
+      q.explain = 'Küpün 6 yüzü var. Doğru açılımı katlayınca 6 kare 6 ayrı yüz olur. Öbür açılımlarda kırmızı kareler katlanınca aynı yüze gelir, üst üste biner; bir yüz de boş kalır: ' +
+        q.options.map((o, i) => (i === q.answer ? '' : '<span class="exp-sik"><b>' + 'ABCD'[i] + '</b> ' + mini(shown[i]) + '</span>')).join(' ');
       return q;
     }
     if (level === 3) {
@@ -852,7 +871,7 @@
       const a = rng.int(0, 5), opp = face.indexOf(face[a] ^ 1);
       const q = { prompt: 'Bu açılım katlanıp küp yapılınca ' + nameOf(cols[a]) + ' yüzün tam karşısındaki yüz hangi renk olur?' };
       q.stem = S.svg(300, 280, '<g transform="translate(20 10)">' + netDraw(cells, 260, { fills: cols, max: 60 }) + '</g>', { maxW: 340 });
-      q.meta = { cells: cells, colors: cols, ask: a, opposite: opp };
+      q.meta = { cells: cells, colors: cols, ask: a, opposite: opp, kind: 'karsi' };
       q.sim = freeKey(cells);
       q.explain = 'Açılımı katlayınca ' + nameOf(cols[a]) + ' yüzün karşısına ' + nameOf(cols[opp]) + ' yüz gelir. Diğer dört renk ' + nameOf(cols[a]) + ' yüzün yanındaki yüzlerdir.';
       const others = [0, 1, 2, 3, 4, 5].filter((i) => i !== a && i !== opp);
@@ -879,7 +898,7 @@
     return Q.finish(rng, q, Q.num(label[ans]), rng.shuffle(blocked).map((i) => Q.num(label[i])));
   };
 
-  B.Net = { fold: fold, hexominoes: hexominoes, freeKey: freeKey, connected: connected, normalize: normalize };
+  B.Net = { fold: fold, foldFaces: foldFaces, hexominoes: hexominoes, freeKey: freeKey, connected: connected, normalize: normalize };
 
   if (typeof module !== 'undefined') module.exports = B;
 })(typeof window !== 'undefined' ? window : globalThis);

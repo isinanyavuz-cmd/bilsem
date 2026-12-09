@@ -182,11 +182,16 @@ test('küp görünümü: cevap kulelerin gerçek silüetidir', () => {
 test('küp açılımı: cevap gerçekten küp olur, çeldiriciler olmaz', () => {
   forEach('net', (q, lv) => {
     const m = q.meta;
-    if (lv <= 2) {
+    if (lv <= 2 || m.kind === 'hangi') {
       assert.ok(isNet(m.good));
       assert.strictEqual(m.bad.length, 3);
       for (const b of m.bad) assert.ok(!isNet(b));
       assert.strictEqual(correctKey(q), 'n' + B.Net.freeKey(m.good));
+      // Kolay üç bariz, Orta bir ince + iki bariz, Zor üç ince yanlış şık; açıklamada binen kareler işaretli
+      const H = B.Net.hexominoes(), hard = new Set(H.hard.map(B.Net.freeKey));
+      assert.strictEqual(m.bad.filter((b) => hard.has(B.Net.freeKey(b))).length, lv === 1 ? 0 : lv === 2 ? 1 : 3, 'kademe ' + lv);
+      for (const b of m.bad) { const f = B.Net.foldFaces(b); assert.ok(new Set(f).size < 6, 'yanlış açılımda binen kare olmalı'); }
+      assert.strictEqual((q.explain.match(/exp-sik/g) || []).length, 3);
     } else if (lv === 3) {
       assert.ok(isNet(m.cells));
       const f = rollFaces(m.cells);
