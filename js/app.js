@@ -213,7 +213,7 @@
     // uzun: Günün Görevi'nde uzun süredir görülmeyen tür (Store.dailyPlan)
     const rev = specs.filter((sp) => sp.tekrar).map((sp) => sp.type), uzun = specs.filter((sp) => sp.uzun).map((sp) => sp.type);
     // serit: Usta'da sayı cevaplı soru rakam şeridiyle yazılır (B.seritMi); girdi: yazılan rakamlar, girilen: onaylanan sayı
-    return B.makeRound(specs, rng).map((q) => ({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '', tekrar: rev.indexOf(q.type) >= 0, uzun: uzun.indexOf(q.type) >= 0, serit: B.seritMi(q), girdi: '' }));
+    return B.makeRound(specs, rng).map((q) => ({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '', tekrar: rev.indexOf(q.type) >= 0, uzun: uzun.indexOf(q.type) >= 0, serit: B.seritMi(q), girdi: '', dokun: !!(q.usta && q.dokun), secili: null }));
   }
   function begin(s) {
     stopTimers();
@@ -618,6 +618,33 @@
     it.girilen = Number(it.girdi);
     pick(B.seritCevap(it.q, it.girilen));
   }
+  /* Kareye dokun (S-05): soru gövdesindeki kareler dokunma alanı (data-act="kare"). Dokununca kare seçilir,
+     Tamam ile onaylanır. Bitince doğru kare yeşil, yanlış dokunulan kare kırmızı. Renkler gövdeye özel stille verilir. */
+  function dokunStem(q, it, done, id) {
+    const sel = (k) => '#' + id + ' .dokun-kare[data-k="' + k + '"]';
+    let css = '';
+    if (done) {
+      css = sel(q.dokun.k) + '{fill:var(--good);fill-opacity:.55;stroke:var(--good-dark);stroke-width:3}';
+      if (it.dokunulan != null && it.dokunulan !== q.dokun.k) css += sel(it.dokunulan) + '{fill:var(--bad);fill-opacity:.5;stroke:var(--bad);stroke-width:3}';
+    } else if (it.secili != null) css = sel(it.secili) + '{fill:var(--sun);fill-opacity:.6;stroke:var(--sun-dark);stroke-width:4}';
+    return '<div class="paper stem stem-dokun' + (done ? ' dokun-bitti' : '') + '" id="' + id + '">' + (css ? '<style>' + css + '</style>' : '') + q.stem + '</div>';
+  }
+  function dokunHtml(it) {
+    return '<div class="dokun-alt"><p class="note">' + (it.secili == null ? 'Cevap olan kareye dokun.' : 'Kare seçildi. Emin değilsen başka kareye dokun.') + '</p>' +
+      '<button type="button" class="btn btn-sun" data-act="kare-tamam"' + (it.secili == null ? ' disabled' : '') + '>Tamam</button></div>';
+  }
+  function kareSec(k) {
+    const it = cur();
+    if (!it || !it.dokun || view !== 'quiz' || sheet || it.chosen != null || it.intro || !(k >= 0 && k < it.q.dokun.n * it.q.dokun.n)) return;
+    it.secili = k;
+    render();
+  }
+  function kareTamam() {
+    const it = cur();
+    if (!it || !it.dokun || view !== 'quiz' || it.chosen != null || it.secili == null) return;
+    it.dokunulan = it.secili;
+    pick(it.dokunulan === it.q.dokun.k ? it.q.answer : -1);
+  }
   function optsHtml(q, it, mode) {
     return '<div class="opts opts-' + q.options.length + (q.layout === 'wide' ? ' opts-wide' : '') + '">' +
       q.options.map((_, i) => optBtn(q, it, i, mode)).join('') + '</div>';
@@ -645,17 +672,17 @@
     const tag = exam ? '' : '<span class="q-tag' + (it.tekrar || it.uzun ? ' tekrar-tag' : '') + '">' + (it.tekrar ? 'Tekrar · ' : it.uzun ? 'Uzun zaman oldu · ' : '') + cat.name + ' · ' + (q.usta ? 'Usta' : B.LEVEL_NAMES[q.level]) + '</span>';   // gerçek sınavda tür ve kademe yazmaz
     const prompt = '<div class="q-prompt"><h1>' + q.prompt + '</h1>' +
       (trVoice ? '<button type="button" class="icon-btn" data-act="speak" aria-label="Soruyu sesli oku">' + I.sound + '</button>' : '') + '</div>';
-    const stem = q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '';
+    const stem = it.dokun && !exam ? dokunStem(q, it, answered, 'dokun-' + ses.idx) : q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '';
     let html = '<div class="page quiz' + (q.type === 'cubes' ? ' quiz-cubes' : '') + '"' + area + '>' + quizTop() +
       '<div class="q-head">' + tag + prompt + '</div>' + stem +
-      (it.serit && !exam ? seritHtml(q, it, answered) : optsHtml(q, it, exam ? 'exam' : answered ? 'done' : 'live'));
+      (it.serit && !exam ? seritHtml(q, it, answered) : it.dokun && !exam ? (answered ? '' : dokunHtml(it)) : optsHtml(q, it, exam ? 'exam' : answered ? 'done' : 'live'));
     /* İsteğe bağlı ipucu (önerisi 9): yalnız alıştırma ve Günün Görevi'nde; yıldızı düşürmez */
     if (!exam && !answered) html += it.hint ? '<p class="tip ipucu" role="status"><b>İpucu:</b> ' + cat.tip + '</p>'
       : '<div class="ipucu-row"><button type="button" class="btn btn-ghost btn-sm" data-act="hint">İpucu</button></div>';
     if (answered) {
       const ok = it.chosen === q.answer;
       html += '<div class="fb ' + (ok ? 'fb-ok' : 'fb-no') + '" role="status">' + enes(ok ? 'sevinc' : 'selam') +
-        '<div class="fb-msg"><b>' + it.msg + '</b>' + (it.combo ? '<span class="combo">' + I.flame + it.combo + '</span>' : '') + (ok ? '' : it.serit ? 'Doğru cevap ' + dogruSayi(q) + '. ' : 'Doğru cevap ' + LETTERS[q.answer] + ' şıkkı. ') + q.explain + '</div>' +
+        '<div class="fb-msg"><b>' + it.msg + '</b>' + (it.combo ? '<span class="combo">' + I.flame + it.combo + '</span>' : '') + (ok ? '' : it.serit ? 'Doğru cevap ' + dogruSayi(q) + '. ' : it.dokun ? 'Doğru kare yeşil. ' : 'Doğru cevap ' + LETTERS[q.answer] + ' şıkkı. ') + q.explain + '</div>' +
         '<button type="button" class="btn btn-sun" data-act="next">' + (last ? 'Bitir' : 'Devam') + '</button></div>';
     }
     if (exam) {
@@ -1202,13 +1229,13 @@
       const st = it.chosen == null ? 'blank' : it.chosen === q.answer ? 'ok' : 'no';
       const badge = { blank: 'Boş bıraktın', ok: 'Doğru', no: 'Yanlış' }[st];
       const lead = st === 'blank' ? 'Bu soruyu boş bıraktın. Doğru cevap yeşil olan ' + LETTERS[q.answer] + ' şıkkı.'
-        : st === 'ok' ? 'Doğru cevapladın.' : it.serit ? 'Sen ' + it.girilen + ' yazdın. Doğru cevap ' + dogruSayi(q) + '.' : 'Sen ' + LETTERS[it.chosen] + ' şıkkını seçtin. Doğru cevap ' + LETTERS[q.answer] + ' şıkkı.';
+        : st === 'ok' ? 'Doğru cevapladın.' : it.dokun ? 'Doğru kare yeşil, senin dokunduğun kare kırmızı.' : it.serit ? 'Sen ' + it.girilen + ' yazdın. Doğru cevap ' + dogruSayi(q) + '.' : 'Sen ' + LETTERS[it.chosen] + ' şıkkını seçtin. Doğru cevap ' + LETTERS[q.answer] + ' şıkkı.';
       const n = ses.items.length;
       body = '<div class="sheet-head"><div><h2>Soru ' + (i + 1) + ' <span class="rv-state rv-' + st + '">' + badge + '</span></h2><p>' + cat.name + ' · ' + (q.usta ? 'Usta' : B.LEVEL_NAMES[q.level]) + '</p></div>' + closeBtn + '</div>' +
         '<p class="rv-prompt">' + q.prompt + '</p>' +
         (q.memo ? '<div class="paper stem">' + q.memo.html + '</div>' : '') +
-        (q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '') +
-        (it.serit ? seritHtml(q, it, true) : optsHtml(q, it, 'done')) +
+        (it.dokun ? dokunStem(q, it, true, 'dokun-rv') : q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '') +
+        (it.serit ? seritHtml(q, it, true) : it.dokun ? '' : optsHtml(q, it, 'done')) +
         '<p class="tip' + (st === 'blank' ? ' tip-blank' : '') + '"><b>' + lead + '</b> ' + q.explain + '</p>' +
         '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="review" data-i="' + (i - 1) + '"' + (i === 0 ? ' disabled' : '') + '>Önceki soru</button>' +
         '<span class="rv-pos">Soru ' + (i + 1) + ' / ' + n + '</span>' +
@@ -1339,6 +1366,8 @@
     rakam(el) { seritYaz(String(el.dataset.d).slice(0, 1)); },
     'rakam-sil'() { seritYaz('sil'); },
     'rakam-tamam'() { seritTamam(); },
+    kare(el) { kareSec(Number(el.dataset.k)); },
+    'kare-tamam'() { kareTamam(); },
     next: next,
     'intro-ok'() {
       const it = cur();
@@ -1659,6 +1688,8 @@
       if (e.key === 'Backspace') { e.preventDefault(); seritYaz('sil'); return; }
       if (e.key === 'Enter') { e.preventDefault(); seritTamam(); return; }
     }
+    if (sc && sc.dokun && sc.chosen == null && e.key === 'Enter' && sc.secili != null) { e.preventDefault(); kareTamam(); return; }
+    if (sc && (sc.serit || sc.dokun) && sc.chosen == null) return;   // şık harfleriyle cevap verilmez
     const k = e.key.toLowerCase();
     const i = '1234'.indexOf(k) >= 0 ? '1234'.indexOf(k) : 'abcd'.indexOf(k);
     if (k.length === 1 && i >= 0) { pick(i); return; }

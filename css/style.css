@@ -1196,3 +1196,12 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .serit-dogru { font: 700 18px/1.2 var(--font-body); color: var(--ink-soft); }
 .serit-dogru b { font: 800 30px/1 var(--font-display); color: var(--good-ink); }
 @media (min-width: 700px) { .serit-tuslar { grid-template-columns: repeat(11, minmax(0, 1fr)); } .serit-tus { min-height: 64px; } }
+
+/* ---------- Kareye dokun (S-05) ---------- */
+.stem-dokun svg { width: 100% !important; max-width: min(100%, 560px) !important; max-height: 72vh; height: auto; }   /* kareler parmakla dokunulacak kadar büyük: telefonda ~50, tablette ~80 px */
+.dokun-kare { fill: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dokun-bitti .dokun-kare { cursor: default; }
+@media (hover: hover) { .stem-dokun:not(.dokun-bitti) .dokun-kare:hover { fill: var(--sun); fill-opacity: .25; } }
+.dokun-alt { display: grid; justify-items: center; gap: 8px; }
+.dokun-alt .btn { min-width: 200px; }
+.dokun-alt .note { margin: 0; }
