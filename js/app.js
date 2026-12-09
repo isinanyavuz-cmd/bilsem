@@ -224,8 +224,13 @@
     view = 'quiz';
     enter();
   }
-  function startPractice(id, kesif) {
+  /* Usta turu: 3 yıldızlı bölümde açılan daha zor tur (B.USTA). Yıldızı ve kilidi değiştirmez. */
+  const TAC = '<svg class="tac" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5 2.5 7.5l5.5 4.5L12 4.5l4 7.5 5.5-4.5-1 11z" fill="#ffc84a" stroke="#b07a10" stroke-width="1.8" stroke-linejoin="round"/><path d="M4.5 21.3h15" stroke="#b07a10" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  const ustaVar = (id) => B.USTA.indexOf(id) >= 0 && catStar(id) >= 3;
+  const ustaOldu = (id) => !!(Store.data.cats[id] && Store.data.cats[id].usta);
+  function startPractice(id, kesif, usta) {
     const n = Store.data.settings.qn;
+    if (usta) { begin({ mode: 'practice', cat: id, kesif: false, usta: true, items: makeItems(B.ustaSpecs(id, n)) }); return; }
     begin({ mode: 'practice', cat: id, kesif: !!kesif, items: makeItems(practiceSpecs(id, n)) });   // kademe seçilmez: 1-2-2, son başarıya göre kayar
   }
   function startDaily(level) {
@@ -350,7 +355,7 @@
     let gained = 0, badges = [];
     /* Bölümde en az 1 yıldız (5 soruda 3 doğru) sıradaki bölümü açar. */
     /* Keşif turu (bilet): yıldız vermez, kilit sırasını değiştirmez */
-    const prac = ses.mode === 'practice' && !ses.kesif, bilet0 = Store.biletKazanilan();
+    const prac = ses.mode === 'practice' && !ses.kesif && !ses.usta, bilet0 = Store.biletKazanilan();
     const nx = prac ? B.nextCat(ses.cat) : null, wasOpen = nx ? catOpen(nx.id) : true;
     if (prac) {
       Store.day().tur = (Store.day().tur || 0) + 1;   // günlük hedef: bugün en az bir bölüm turu
@@ -358,13 +363,18 @@
       const zor = ses.items.filter((it) => it.q.level >= B.TOP);
       if (zor.length && zor.every((it) => it.chosen === it.q.answer)) Store.hardClear();
     }
+    let ustaYeni = false;
+    if (ses.mode === 'practice' && ses.usta) {
+      Store.day().tur = (Store.day().tur || 0) + 1;
+      if (ok >= B.ustaNeed(total)) ustaYeni = Store.setUsta(ses.cat);
+    }
     const unlocked = nx && !wasOpen && catOpen(nx.id) ? nx.id : '';
     if (ses.mode === 'daily') gained = Store.finishDaily(stars);
     if (ses.mode === 'exam') Store.addExam({ date: U.dayKey(), at: Date.now(), n: total, ok: ok, blank: blank, sec: sec });
     else badges = Store.award();   // denemenin sonucu sade kalır; denemeden gelen rozet ana sayfada açılır
     Store.save();
     const rank1 = Odul.rankFor(Store.totalStars());
-    ses.result = { ok: ok, total: total, blank: blank, stars: stars, sec: sec, gained: gained, badges: badges, unlocked: unlocked, rankUp: rank1.i > rank0 ? rank1.name : '', mola: mola, bilet: Store.biletKazanilan() > bilet0 };
+    ses.result = { ok: ok, total: total, blank: blank, stars: stars, sec: sec, gained: gained, badges: badges, unlocked: unlocked, ustaYeni: ustaYeni, rankUp: rank1.i > rank0 ? rank1.name : '', mola: mola, bilet: Store.biletKazanilan() > bilet0 };
     sheet = null;
     view = 'result';
     render();
@@ -402,7 +412,7 @@
   function catCard(c) {
     const yz = catStar(c.id), open = catOpen(c.id), nxt = B.nextToPlay(Store.data.cats, Store.data.eskiAcik), bekle = open && !!Store.gunIsi(), sira = !bekle && !!nxt && nxt.id === c.id;
     return '<button type="button" class="cat' + (open ? '' : ' kilitli') + (bekle ? ' bekle' : '') + (sira ? ' siradaki' : '') + '" data-act="cat" data-id="' + c.id + '"' + (open ? '' : ' aria-label="' + c.name + ', kilitli bölüm"') + '>' +
-      '<span class="bolum-no">' + B.catNo(c.id) + '. bölüm</span>' + (sira ? '<span class="sira-etiket">Sıradaki</span>' : '') +
+      '<span class="bolum-no">' + B.catNo(c.id) + '. bölüm</span>' + (ustaOldu(c.id) ? '<span class="usta-etiket">' + TAC + 'Usta</span>' : ustaVar(c.id) ? '<span class="usta-etiket yeni">' + TAC + 'Usta turu açık</span>' : '') + (sira ? '<span class="sira-etiket">Sıradaki</span>' : '') +
       '<span class="cat-ico">' + icon(c.id) + (open ? '' : '<span class="kilit-ico">' + I.lock + '</span>') + '</span><span class="cat-name">' + c.name + '</span><span class="cat-desc">' + c.desc + '</span>' +
       (open ? '<span class="cat-stars" role="img" aria-label="3 yıldızın ' + yz + ' tanesi kazanıldı">' + [0, 1, 2].map((k) => star(k < yz)).join('') + '</span>'
         : '<span class="cat-stars kilit-not">Kilitli</span>') + '</button>';
@@ -518,7 +528,7 @@
         (exam ? '' : '<button type="button" class="btn btn-ghost" data-act="memo-done">Hazırım</button>') + '</div>';
     }
     const answered = it.chosen != null && !exam, last = ses.idx === ses.items.length - 1;
-    const tag = exam ? '' : '<span class="q-tag' + (it.tekrar ? ' tekrar-tag' : '') + '">' + (it.tekrar ? 'Tekrar · ' : '') + cat.name + ' · ' + B.LEVEL_NAMES[q.level] + '</span>';   // gerçek sınavda tür ve kademe yazmaz
+    const tag = exam ? '' : '<span class="q-tag' + (it.tekrar ? ' tekrar-tag' : '') + '">' + (it.tekrar ? 'Tekrar · ' : '') + cat.name + ' · ' + (q.usta ? 'Usta' : B.LEVEL_NAMES[q.level]) + '</span>';   // gerçek sınavda tür ve kademe yazmaz
     const prompt = '<div class="q-prompt"><h1>' + q.prompt + '</h1>' +
       (trVoice ? '<button type="button" class="icon-btn" data-act="speak" aria-label="Soruyu sesli oku">' + I.sound + '</button>' : '') + '</div>';
     const stem = q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '';
@@ -715,6 +725,7 @@
   function rewardCard(r) {
     const parts = [];
     if (r.unlocked) parts.push('<span class="kazanc kazanc-bolum">' + I.unlock + 'Yeni bölüm açıldı: <b>' + B.catById(r.unlocked).name + '</b></span>');
+    if (r.ustaYeni) parts.push('<span class="kazanc kazanc-usta">' + TAC + 'Usta işareti kazandın: <b>' + B.catById(ses.cat).name + '</b></span>');
     if (r.gained) parts.push('<span class="kazanc">' + star(true) + '+' + r.gained + ' yeni yıldız</span>');
     if (r.bilet) parts.push('<span class="kazanc kazanc-bilet">' + BILET + 'Keşif bileti kazandın! Kilitli bir bölümü bir kez deneyebilirsin.</span>');
     if (r.rankUp) parts.push('<span class="kazanc kazanc-unvan">Yeni unvan: <b>' + r.rankUp + '</b></span>');
@@ -734,7 +745,11 @@
     const r = ses.result, exam = ses.mode === 'exam', p = r.ok / r.total;
     const title = p >= 0.9 ? 'Emeğine sağlık!' : p >= 0.7 ? 'Dikkatli çalıştın!' : p >= 0.5 ? 'Güzel çalıştın!' : 'Her deneme öğretir!';
     let sub;
-    if (ses.mode === 'practice' && ses.kesif) {
+    if (ses.mode === 'practice' && ses.usta) {
+      const need = B.ustaNeed(r.total);
+      sub = B.catById(ses.cat).name + ' · Usta turu. ' + (r.ok >= need ? (r.ustaYeni ? 'Bu bölümün ustası oldun!' : 'Ustalığını bir kez daha gösterdin.')
+        : 'Bunlar bölümün en zor soruları. Usta işareti için ' + r.total + ' sorudan ' + need + ' doğru gerekiyor; açıklamalara bakıp bir daha dene.');
+    } else if (ses.mode === 'practice' && ses.kesif) {
       sub = B.catById(ses.cat).name + ' · Keşif turu. Bu bölümün yıldızı, sırası gelip bölüm açılınca kazanılır.';
     } else if (ses.mode === 'practice') {
       const best = catStar(ses.cat), nx = B.nextCat(ses.cat);
@@ -748,8 +763,9 @@
       sub = EXAMS[ses.exam].name + ' · ' + (ses.fixed ? B.LEVEL_NAMES[ses.fixed] : 'karışık kademe') + ' · ' + r.blank + ' boş · süre ' + fmtTime(r.sec);
     }
     let html = '<div class="page result result-2col"><div class="res-main"><div class="result-art">' + enes(p >= 0.7 ? 'sevinc' : p >= 0.5 ? 'selam' : 'dusun') + (p >= 0.9 ? KUPA : '') + '</div><h1>' + title + '</h1>';
-    if (!exam && !ses.kesif) html += '<div class="big-stars">' + [0, 1, 2].map((i) => star(i < r.stars)).join('') + '</div>';
-    if (!exam && (r.gained || (r.badges && r.badges.length) || r.rankUp || r.unlocked)) html = CONFETTI + html;
+    if (ses.usta) html += '<div class="usta-sonuc' + (r.ok >= B.ustaNeed(r.total) ? ' on' : '') + '">' + TAC + '</div>';
+    else if (!exam && !ses.kesif) html += '<div class="big-stars">' + [0, 1, 2].map((i) => star(i < r.stars)).join('') + '</div>';
+    if (!exam && (r.gained || (r.badges && r.badges.length) || r.rankUp || r.unlocked || r.ustaYeni)) html = CONFETTI + html;
     html += '<div class="score">' + r.ok + '<small> / ' + r.total + ' doğru</small></div><p class="result-sub">' + sub + '</p></div><div class="res-side">';
     if (r.mola) html += molaCard(r.mola);
     if (!exam) html += rewardCard(r);
@@ -932,6 +948,8 @@
         '<p class="tip"><b>İpucu:</b> ' + c.tip + '</p><div class="levels">' +
         '<button type="button" class="level rec" data-act="start" data-id="' + c.id + '"><span>' + (yz ? 'Tekrar oyna' : 'Başla') +
         '<small>' + n + ' soru: ' + mixText(c.id) + '</small></span>' + starsRow(yz) + '</button>' +
+        (ustaVar(c.id) ? '<button type="button" class="level usta-btn" data-act="usta" data-id="' + c.id + '">' + TAC + '<span>Usta turu<small>' + n + ' çok zor soru. ' +
+          (ustaOldu(c.id) ? 'Usta işaretin var, yine de deneyebilirsin.' : B.ustaNeed(n) + ' doğruyla usta işareti kazanırsın. Yıldızların değişmez.') + '</small></span></button>' : '') +
         '</div>' + dilimNote(c.id) + mixNote(c.id);
     } else if (sheet.kind === 'once') {
       const c = B.catById(sheet.id), dn = Store.gunIsi() === 'deneme';
@@ -1046,7 +1064,7 @@
       const lead = st === 'blank' ? 'Bu soruyu boş bıraktın. Doğru cevap yeşil olan ' + LETTERS[q.answer] + ' şıkkı.'
         : st === 'ok' ? 'Doğru cevapladın.' : 'Sen ' + LETTERS[it.chosen] + ' şıkkını seçtin. Doğru cevap ' + LETTERS[q.answer] + ' şıkkı.';
       const n = ses.items.length;
-      body = '<div class="sheet-head"><div><h2>Soru ' + (i + 1) + ' <span class="rv-state rv-' + st + '">' + badge + '</span></h2><p>' + cat.name + ' · ' + B.LEVEL_NAMES[q.level] + '</p></div>' + closeBtn + '</div>' +
+      body = '<div class="sheet-head"><div><h2>Soru ' + (i + 1) + ' <span class="rv-state rv-' + st + '">' + badge + '</span></h2><p>' + cat.name + ' · ' + (q.usta ? 'Usta' : B.LEVEL_NAMES[q.level]) + '</p></div>' + closeBtn + '</div>' +
         '<p class="rv-prompt">' + q.prompt + '</p>' +
         (q.memo ? '<div class="paper stem">' + q.memo.html + '</div>' : '') +
         (q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '') +
@@ -1156,6 +1174,7 @@
     'daily-go'(el) { startDaily(Number(el.dataset.level)); },
     close() { if (locked()) return; sheet = null; render(); },
     start(el) { if (catOpen(el.dataset.id) && !Store.gunIsi()) startPractice(el.dataset.id); },
+    usta(el) { if (ustaVar(el.dataset.id) && !Store.gunIsi()) startPractice(el.dataset.id, false, true); },
     kesif(el) {
       const id = el.dataset.id;
       if (!B.catById(id) || catOpen(id) || Store.gunIsi() || !Store.biletKullan(id)) return;
@@ -1194,7 +1213,7 @@
     again() {
       if (ses.mode === 'practice' && ses.kesif && !catOpen(ses.cat)) { sheet = { kind: 'kilit', id: ses.cat }; render(); return; }   // keşif turu tek sefer
       if (ses.mode === 'practice' && Store.gunIsi()) { sheet = { kind: 'once', id: ses.cat }; render(); return; }   // "Tekrar oyna" da yönlendirmeyi atlamaz
-      if (ses.mode === 'practice') { startPractice(ses.cat); return; }   // bölüm tek tur: doğrudan yeniden başlar
+      if (ses.mode === 'practice') { startPractice(ses.cat, false, !!ses.usta && ustaVar(ses.cat)); return; }   // bölüm tek tur: doğrudan yeniden başlar
       sheet = ses.mode === 'daily' ? { kind: 'daily' } : { kind: 'exam', level: ses.fixed || 0 };
       render();
     },

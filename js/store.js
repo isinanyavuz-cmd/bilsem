@@ -237,6 +237,7 @@
       const base = (o.seen || 0) > (n.seen || 0) ? JSON.parse(JSON.stringify(o)) : n;
       base.stars = [0, 1, 2].map((i) => Math.max((o.stars || [])[i] || 0, (n.stars || [])[i] || 0));
       base.yz = Math.max(o.yz || 0, n.yz || 0);
+      if (o.usta || n.usta) base.usta = 1;
       out.cats[k] = base;
     });
     // tek sıraya geçişte açık bırakılan bölümler iki cihazda da açık kalır
@@ -397,6 +398,8 @@
       if (stars > old) { c.yz = stars; return stars - old; }
       return 0;
     },
+    /* Usta turu geçildi: bölüm kartına usta işareti. Yıldızı değiştirmez; ilk kez kazanıldıysa true döner. */
+    setUsta(id) { const c = this.cat(id); if (c.usta) return false; c.usta = 1; return true; },
     /* Konudaki seviye tahmini (Bilsem.Seviye.estimate); hiç çözülmemiş konuda null. */
     level(id) {
       const c = this.cat(id);

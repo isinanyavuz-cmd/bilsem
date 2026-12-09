@@ -1121,3 +1121,14 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .ipucu-row { display: flex; justify-content: center; }
 .tip.ipucu { text-align: center; }
 .set-not { display: block; font-size: 13px; color: var(--ink-soft); }
+
+/* Usta turu (2026-12-09): 3 yıldızlı bölümde açılan daha zor tur */
+.tac { width: 1.25em; height: 1.25em; flex: none; vertical-align: -0.22em; }
+.usta-etiket { position: absolute; z-index: 1; top: -9px; right: 12px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: #3d2a6b; color: #fff6d8; font: 800 11px/1.1 var(--font-body); box-shadow: 0 2px 0 #24173f; }
+.usta-etiket.yeni { background: var(--sun); color: var(--sun-ink); box-shadow: 0 2px 0 var(--sun-dark); }
+.level.usta-btn { display: flex; align-items: center; gap: 12px; text-align: left; }
+.level.usta-btn .tac { width: 34px; height: 34px; }
+.usta-sonuc { display: flex; justify-content: center; margin: 6px 0 2px; opacity: .3; filter: grayscale(1); }
+.usta-sonuc.on { opacity: 1; filter: none; }
+.usta-sonuc .tac { width: 72px; height: 72px; }
+.kazanc-usta .tac { width: 22px; height: 22px; }

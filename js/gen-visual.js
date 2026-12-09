@@ -274,9 +274,10 @@
     };
   }
 
-  B.GEN.matrix = function (rng, level) {
+  B.GEN.matrix = function (rng, level, secenek) {
     const q = { prompt: 'Tablodaki boş kutuya hangisi gelmeli?' };
-    const kind = rng.pick([null, ['rc1', 'rc1', 'latin1'], ['latin2', 'latin2', 'rc'], ['latin3', 'sum', 'union'], ['xor', 'xor', 'latin4']][level]);
+    // Usta turu: bugün hiç çıkmayan iki kural (üst üste binince silinen şekiller, dört özellikli tablo) + Zor'un en zoru
+    const kind = secenek && secenek.usta ? rng.pick(['xor', 'xor', 'latin4', 'latin4', 'latin3']) : rng.pick([null, ['rc1', 'rc1', 'latin1'], ['latin2', 'latin2', 'rc'], ['latin3', 'sum', 'union'], ['xor', 'xor', 'latin4']][level]);
 
     if (kind === 'union' || kind === 'xor') {
       const m = overlayMatrix(rng, kind === 'xor');
@@ -326,6 +327,7 @@
     }
     q.stem = tableSvg(hole, (i, x, y, s) => S.figAt(cells[i], x, y, s));
     q.explain = why + ' Boş kutuya ' + S.name(cells[hole]) + ' gelmeli.';
+    q.meta = { kind: kind, hole: hole };
     return Q.finish(rng, q, opt(cells[hole]), figSpread(rng, cells[hole], pools).map(opt));
   };
 

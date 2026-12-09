@@ -224,14 +224,15 @@
   };
 
   /* Bir soru üretir; üretici nadiren tıkanırsa yeniden dener. */
-  Bilsem.generate = function (type, level, rng) {
+  Bilsem.generate = function (type, level, rng, opt) {
     const gen = Bilsem.GEN[type];
     if (!gen) throw new Error('bilinmeyen soru tipi: ' + type);
     let last;
     for (let i = 0; i < 80; i++) {
       try {
-        const q = gen(rng, level);
+        const q = gen(rng, level, opt);
         q.type = type;
+        if (opt && opt.usta) q.usta = true;
         q.level = level;
         if (q.stem == null) q.stem = '';
         // "= 3. 4 + 3" gibi sayıdan sonra gelen nokta çarpım/ondalık gibi okunur: sayı ya da emojiyle başlayan cümleler arasına virgül koy
@@ -284,6 +285,14 @@
     return Array.from({ length: n }, (_, i) => ({ type: type, level: i < kolay ? 1 : i < kolay + orta ? 2 : 3 }));
   };
 
+  /* Usta turu (2026-12-09, pilot): bölümde 3 yıldız alındıktan sonra açılan daha zor tur. Yalnız USTA listesindeki türlerde.
+     Sorular Zor kademesi sayılır (seviye modeli 1-3 ölçeğinde kalır) ama üretici {usta:true} ile en zor ailelerini kullanır.
+     Yıldızı ve kilidi değiştirmez; USTA_PASS oranında doğru (5'te 4) bölüme usta işareti kazandırır. */
+  Bilsem.USTA = ['matrix', 'overlay'];
+  Bilsem.USTA_PASS = 0.8;
+  Bilsem.ustaNeed = (n) => Math.ceil(n * Bilsem.USTA_PASS - 1e-9);
+  Bilsem.ustaSpecs = (type, n) => Array.from({ length: n }, () => ({ type: type, level: Bilsem.TOP, usta: true }));
+
   /* Şartnamelerden soru listesi kurar. Aynı soru (qKey) turda iki kez çıkmaz; benzer soru (qSim) mümkün
      olduğunca hiç, olmazsa en uzun aradan sonra tekrar eder. */
   Bilsem.makeRound = function (specs, rng, o) {
@@ -293,7 +302,7 @@
       let best = null, bestGap = -1, dup = null;
       for (let t = 0; t < tries; t++) {
         let q;
-        try { q = Bilsem.generate(sp.type, sp.level, rng); } catch (e) { continue; }
+        try { q = Bilsem.generate(sp.type, sp.level, rng, sp.usta ? { usta: true } : undefined); } catch (e) { continue; }
         if (keys.has(Bilsem.qKey(q))) { dup = dup || q; continue; }
         const s = Bilsem.qSim(q), gap = lastSim.has(s) ? i - lastSim.get(s) : Infinity;
         if (gap > bestGap) { best = q; bestGap = gap; }
