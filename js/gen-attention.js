@@ -133,7 +133,7 @@
     if (level > 1 && rng.chance(0.5)) return nested(rng, level - 1);
     // dağınık şekiller: renk ve şekle (en zor düzeyde boya da) göre say
     const cols = [0, 5, 6, 7, 7][level], rows = level === 1 ? 3 : 4, bySize = level === 4 || level === 3 && rng.chance(0.3);   // boya göre sayma En Zor'dan Zor'a taşındı
-    const total = level === 1 ? rng.int(12, 14) : level === 2 ? rng.int(18, 21) : rng.int(23, 26), k = rng.int(level === 1 ? 2 : 3, level < 3 ? 6 : 7);
+    const total = level === 1 ? rng.int(12, 14) : level === 2 ? rng.int(18, 21) : rng.int(23, 26), k = rng.int(4, level < 3 ? 7 : 8);   // en az 4: doğru şık D'ye de gelebilsin (2-3 iken D'ye hiç gelemiyordu, A/B %63'tü)
     const shapes = S.pickShapes(rng, CNT, level < 3 ? 4 : 5), colors = S.pickColors(rng, 4);   // renk ayırt edici: renk körlüğünde karışan çift yok
     const tShape = shapes[0], tColor = colors[0], tSmall = rng.chance(0.5);
     const isTarget = (f) => f.shape === tShape && f.color === tColor && (!bySize || f.small === tSmall);

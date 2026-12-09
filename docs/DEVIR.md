@@ -184,6 +184,10 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
   açıklamada yanlış şıkların üst üste binen kareleri kırmızı gösterilir. Meyveli İşlem Zor'da iki bilinmeyenli denklemler (swap, sumdiff) 4. kademeye gitti;
   Zor = four, mix, geri (çıkarmalı uzun zincir). Küpün Yüzünü Bul açıklaması komşuları resim resim sayar; Kolay bilerek 3 görünümde kaldı
   (2 görünümde cevap "resimde olmayan renk" oluyordu). Denetim panelinde bu üç türün soru numaraları kaydı.
+- Kademe ayrımı (2026-12-09, Grok incelemesi doğrulandı): komşu kademe testi artık 30 türün hepsine bakar. Döndürme'de resimli soru Kolay'da yalnız kil resim,
+  Orta'da harf/rakam/bayrak, Zor'da iki çeyrek tur. Ayna'da saat Orta'da çeyreklerde, Zor'da ara dakikalarda. Simetriyi bozan kare Orta'da tek renk dikey/yatay,
+  Zor'da çapraz ya da iki renk. Gölge'de her parametrik siluet tek kademede; Kolay'ın yarısı iki nesneli ama şıklar bambaşka nesneler (havuz 74'ten ~1500'e).
+  Şekil Sayma'da sayılan en az 4 (doğru şık D'ye de gelebilsin). Denetim panelinde bu beş türün soru numaraları kaydı.
 
 ## 7. Tur yapısı ve bölüm kilidi
 
