@@ -127,11 +127,13 @@
      kareler (çapraz eksende köşegen) kendi eşidir, aday olmaz. Harf rozeti karenin ortasında; karenin rengi çevresinde görünür. */
   const LETTERS = ['A', 'B', 'C', 'D'];
   function symBreak(rng, level) {
-    const kind = level === 2 ? rng.pick(['V', 'H']) : rng.pick(['V', 'H', 'D', 'D']), N = kind === 'D' ? 5 : 6;
-    // Orta tek renk, dikey/yatay; Zor çapraz eksen ya da iki renk (renk de yansır): iki kademe aynı deseni sormaz
-    const two = level === 2 ? false : kind === 'D' ? rng.chance(0.4) : true, K = two ? 2 : 1, pal = two ? S.pickColors(rng, 2) : [rng.pick(PAL)];
-    const mirror = (r, c) => (kind === 'V' ? [r, N - 1 - c] : kind === 'H' ? [N - 1 - r, c] : [c, r]);
-    const side = (r, c) => { const p = mirror(r, c); return p[0] === r && p[1] === c ? 0 : (kind === 'V' ? c < N / 2 : kind === 'H' ? r < N / 2 : c > r) ? 1 : 2; };
+    // Sinan 2026-12-09: harfli dört aday "inanılmaz kolay" (dört kareye bakmak yetiyor, adaylar da aynı sütuna diziliyordu).
+    // Orta: 6x6, harfli dört aday ama ayrı satır ve sütunlarda, iki yana dağılmış. Zor: 8x8, aday yok; bütün desen taranır ve
+    // yanlış karenin satırı (dikey aynada) ya da sütunu (yatay aynada) sorulur. Yanlış kare ile eşi aynı satırda/sütunda olduğu için cevap tektir.
+    const scan = level >= 3, kind = rng.pick(['V', 'H']), N = scan ? 8 : 6;
+    const two = scan ? rng.chance(0.5) : false, K = two ? 2 : 1, pal = two ? S.pickColors(rng, 2) : [rng.pick(PAL)];
+    const mirror = (r, c) => (kind === 'V' ? [r, N - 1 - c] : [N - 1 - r, c]);
+    const side = (r, c) => ((kind === 'V' ? c < N / 2 : r < N / 2) ? 1 : 2);
     let full, n;
     for (let t = 0; ; t++) {
       if (t > 300) throw new Error('simetrik desen üretilemedi');
@@ -141,36 +143,60 @@
       n = full.reduce((a, row) => a + row.filter(Boolean).length, 0);
       if (n < N * 2 || n > N * N - N * 2) continue;
       if (two && new Set([].concat(...full).filter(Boolean)).size < 2) continue;
-      // eksene göre simetrik olmayan, yalnız başka eksende simetrik desen olmasın: tek eksen belirgin kalsın
+      // yalnız sorulan eksende simetrik olsun: tek eksen belirgin kalsın
       if (['V', 'H', 'D', 'A'].filter((o) => invariant(full, OPS[o])).length > 1) continue;
       break;
     }
     // bozuk kare: dolu ya da boş (yarı yarıya), iki renkte bazen yalnız rengi değişir
     const cells = [];
-    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (side(r, c)) cells.push([r, c]);
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) cells.push([r, c]);
     const filledWant = rng.chance(0.5), cand = cells.filter((p) => !!full[p[0]][p[1]] === filledWant);
     const bad = rng.pick(cand.length ? cand : cells), m = full.map((row) => row.slice()), v0 = m[bad[0]][bad[1]];
     let how;
     if (two && v0 && rng.chance(0.4)) { m[bad[0]][bad[1]] = 3 - v0; how = 'recolor'; }
     else if (v0) { m[bad[0]][bad[1]] = 0; how = 'remove'; }
     else { m[bad[0]][bad[1]] = rng.int(1, K); how = 'add'; }
+    const neden = how === 'add' ? 'bir kare boyanmış ama aynadaki eşi boş' : how === 'remove' ? 'bir kare boş ama aynadaki eşi boyalı' : 'bir karenin rengi aynadaki eşinin renginden farklı';
+
+    if (scan) {
+      // satır/sütun numaraları ızgaranın yanında; ayna çizgisi ortada
+      const ox = kind === 'V' ? 32 : 6, oy = kind === 'V' ? 6 : 32, g = G.geom(N, 288);
+      let inner = G.draw(m, pal, ox, oy, 288);
+      inner += S.dash(kind === 'V' ? 'M' + (ox + 144) + ' ' + (oy - 6) + 'V' + (oy + 296) : 'M' + (ox - 6) + ' ' + (oy + 144) + 'H' + (ox + 296), { w: T.W.bold, dash: '10 8' });
+      for (let i = 0; i < N; i++) {
+        const k = g.pad + (i + 0.5) * g.c;
+        inner += kind === 'V' ? S.label(16, oy + k + 6, i + 1, 17) : S.label(ox + k, 22, i + 1, 17);
+      }
+      const q = { stem: S.svg(kind === 'V' ? 326 : 300, kind === 'V' ? 306 : 332, inner, { maxW: 340 }) };
+      const ad = kind === 'V' ? 'satır' : 'sütun', no = (kind === 'V' ? bad[0] : bad[1]) + 1;
+      q.prompt = 'Turuncu çizgi bir ayna gibi ama desende bir kare yanlış. Yanlış kare kaçıncı ' + (kind === 'V' ? 'satırda' : 'sütunda') + '?';
+      q.meta = { mode: 'bozan', sor: ad, N: N, kind: kind, m: m, full: full, bad: bad, how: how, two: two, no: no };
+      q.sim = 'bs' + kind + ':' + G.key(full);
+      q.explain = (kind === 'V' ? 'Her satırı tek tek kontrol et: çizginin solu ile sağı aynı mı? ' : 'Her sütunu tek tek kontrol et: çizginin üstü ile altı aynı mı? ') +
+        no + '. ' + (kind === 'V' ? 'satırda' : 'sütunda') + ' ' + neden + '. Öbür ' + (kind === 'V' ? 'satırların' : 'sütunların') + ' iki yanı birbirinin ayna görüntüsü.';
+      return Q.finishNum(rng, q, no, { min: 1, max: N });
+    }
+
+    // harfli adaylar: bozuk karenin eşi aday olmaz (o da değişse simetri dönerdi, iki cevap olurdu).
+    // Dördü de ayrı satır ve ayrı sütunda, ikisi bir yanda ikisi öbür yanda: tek bir sıraya bakarak bulunmaz.
     const twin = mirror(bad[0], bad[1]), same = (p, q) => p[0] === q[0] && p[1] === q[1];
-    // çeldirici kareler: iki yanda, dolu ve boş karışık; bozuk kareye yakın olanlar önce (göz gezdirmekle bulunmasın)
-    const others = rng.shuffle(cells.filter((p) => !same(p, bad) && !same(p, twin)));
-    const near = (p) => Math.abs(p[0] - bad[0]) + Math.abs(p[1] - bad[1]);
-    const pickD = [];
-    const wantFilled = rng.int(0, 3);   // çeldiricilerden kaçı dolu kare
-    const fl = others.filter((p) => m[p[0]][p[1]]).sort((a, b) => near(a) - near(b)), em = others.filter((p) => !m[p[0]][p[1]]).sort((a, b) => near(a) - near(b));
-    const takeFrom = (arr, k) => { const top = arr.slice(0, 5); rng.shuffle(top).slice(0, k).forEach((p) => pickD.push(p)); };
-    takeFrom(fl, Math.min(wantFilled, fl.length));
-    takeFrom(em, 3 - pickD.length);
-    if (pickD.length < 3) takeFrom(fl.filter((p) => pickD.indexOf(p) < 0), 3 - pickD.length);
-    // aynı yanda üç ya da dört aday olmasın: hangi yanın bozuk olduğu sezilmesin
-    const marks = rng.shuffle([bad].concat(pickD));
+    let marks = null;
+    for (let t = 0; t < 400 && !marks; t++) {
+      const pickD = [bad];
+      rng.shuffle(cells).forEach((p) => {
+        if (pickD.length >= 4 || same(p, twin) || pickD.some((x) => x[0] === p[0] || x[1] === p[1])) return;
+        const tw = mirror(p[0], p[1]);
+        if (pickD.some((x) => same(x, tw) || (kind === 'V' ? x[0] === tw[0] : x[1] === tw[1]))) return;
+        if (pickD.filter((x) => side(x[0], x[1]) === side(p[0], p[1])).length >= 2) return;
+        pickD.push(p);
+      });
+      const dolu = pickD.filter((p) => m[p[0]][p[1]]).length;
+      if (pickD.length === 4 && dolu >= 1 && dolu <= 3) marks = rng.shuffle(pickD);
+    }
+    if (!marks) throw new Error('aday kareler seçilemedi');
     const g = G.geom(N, 288), cc = (p) => [6 + g.pad + (p[1] + 0.5) * g.c, 6 + g.pad + (p[0] + 0.5) * g.c];
     let inner = G.draw(m, pal, 6, 6, 288);
-    const axisLine = kind === 'V' ? 'M150 0V302' : kind === 'H' ? 'M0 150H300' : 'M2 2L298 298';
-    inner += S.dash(axisLine, { w: T.W.bold, dash: '10 8' });
+    inner += S.dash(kind === 'V' ? 'M150 0V302' : 'M0 150H300', { w: T.W.bold, dash: '10 8' });
     marks.forEach((p, i) => { const xy = cc(p); inner += S.badge(xy[0], xy[1], LETTERS[i], r1(g.c * 0.27)); });
     const q = { stem: S.svg(300, 306, inner, { maxW: 320 }) };
     q.prompt = 'Turuncu çizgi bir ayna gibi ama desende bir kare yanlış. Harfli karelerden hangisi değişirse desen iki yanda aynı olur?';

@@ -193,6 +193,9 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
   Şekil Tablosu'nda xor / latin4 / latin3 (ilk ikisi başka yerde çıkmaz), Şeffaf Kâğıt'ta 5x5 üç kâğıt ya da yarım kareli üç kâğıt; çevirme yok.
   Yıldızı ve kilidi değiştirmez; 5'te 4 doğru (`B.USTA_PASS` %80) `cats[id].usta = 1` yazar, kartta taç etiketi çıkar. Günlük yönlendirme usta turunu da bekletir.
   Yeni türe açmak için: üreticiye üçüncü parametreyi ekle, `B.USTA` listesine yaz, teste ekle.
+- Simetriyi bozan kare (Sinan 2026-12-09: "inanılmaz kolay"): Orta'da harfli dört aday ayrı satır ve sütunlarda, iki yana ikişer (eskiden aynı sütuna diziliyordu).
+  Zor'da aday yok: 8x8 desen taranır, yanlış karenin satırı (dikey ayna) ya da sütunu (yatay ayna) sorulur (`meta.sor`, `meta.no`); çapraz eksenli bozan kare kalktı.
+  Şimşek resminin üstü sivri çizildi (düz uç "kutuya sığmamış" gibi görünüyordu) ve Döndürme/Ayna resim listesinden (FACING) çıkarıldı.
 
 ## 7. Tur yapısı ve bölüm kilidi
 

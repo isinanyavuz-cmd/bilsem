@@ -82,6 +82,18 @@ test('simetriyi bozan kare: desen bir kare dışında simetrik; yalnız cevap ka
     m.m.forEach((row, r) => row.forEach((v, c) => { if (v !== m.full[r][c]) diff++; }));
     assert.strictEqual(diff, 1);
     assert.strictEqual(q.options.length, 4);
+    if (lv === 3) {
+      // Zor: aday harf yok, 8x8 desen taranır; yanlış karenin satırı (dikey ayna) ya da sütunu (yatay ayna) sorulur
+      assert.strictEqual(N, 8);
+      assert.strictEqual(q.options[q.answer].value, (m.kind === 'V' ? m.bad[0] : m.bad[1]) + 1);
+      assert.ok(q.explain.includes(m.no + '. '));
+      return;
+    }
+    // Orta: adaylar ayrı satır ve sütunlarda, iki yana ikişer
+    assert.strictEqual(N, 6);
+    assert.strictEqual(new Set(m.marks.map((p) => p[0])).size, 4);
+    assert.strictEqual(new Set(m.marks.map((p) => p[1])).size, 4);
+    assert.strictEqual(m.marks.filter((p) => (m.kind === 'V' ? p[1] < 3 : p[0] < 3)).length, 2);
     q.options.forEach((o, i) => assert.strictEqual(o.key, 't' + 'ABCD'[i]));
     // her işaretli kare "düzeltilince" (eşine eşitlenince) simetri yalnız cevapta döner
     m.marks.forEach((p, i) => {
