@@ -226,8 +226,29 @@
      büyüğüdür, günler gün gün birleşir, deneme sonuçları birleşip yinelenenler atılır. Ayarlar ve profil
      en son değiştiren cihazdan gelir (sts). İlerleme bir cihazda sıfırlandıysa (epoch) sıfırlamadan önceki kayıt
      birleştirilmez; sıfırlanan taraf kazanır.
-     Not: iki cihaz aynı konuda ayrı ayrı çalıştıysa o konunun sayaçları toplanmaz, büyük olan alınır;
-     böylece aynı çalışma iki kez sayılmaz, ama bir cihazdaki birkaç soru istatistiklere girmeyebilir. */
+     İki cihaz aynı konuda ayrı ayrı çalıştıysa: çok soru çözülen kayıt temel alınır, öbür cihazda olup temelde
+     olmayan cevaplar (cevap anı damgasıyla tanınır, addMissing) sayaçlara ve geçmişe eklenir; aynı cevap iki kez
+     sayılmaz. Damgasız eski cevaplar ortak sayılır (eklenmez). Gün sayaçlarında (days) büyük olan alınır. */
+  const histKey = (h) => h[4] + ':' + h[0] + h[1] + ':' + h[2];
+  function addMissing(base, other) {
+    if (!Array.isArray(other.hist) || !other.hist.length) return;
+    const KEEP = Bilsem.Seviye.KEEP, bh = Array.isArray(base.hist) ? base.hist : [];
+    /* Temelin geçmişi doluysa en eskisinden önceki cevaplar ondan düşmüş olabilir: onlar ortak sayılır. */
+    const esik = bh.length >= KEEP ? (Number(bh[0][4]) || 0) : 0;
+    const have = {};
+    bh.forEach((h) => { if (h[4]) have[histKey(h)] = 1; });
+    const extra = other.hist.filter((h) => Array.isArray(h) && h[4] && h[4] > esik && !have[histKey(h)]);
+    if (!extra.length) return;
+    if (!Array.isArray(base.hist)) base.base = base.seen ? base.skill : null;
+    extra.forEach((h) => { base.seen = (base.seen || 0) + 1; if (h[1]) base.ok = (base.ok || 0) + 1; base.ms = (base.ms || 0) + Math.round((h[2] || 0) * 1000); });
+    const all = bh.map((h, i) => ({ h: h, t: Number(h[4]) || 0, i: i })).concat(extra.map((h, i) => ({ h: h.slice(), t: h[4], i: bh.length + i })));
+    all.sort((x, y) => x.t - y.t || x.i - y.i);
+    base.hist = all.map((x) => x.h).slice(-KEEP);
+    const son = base.hist.map((h) => (h[1] ? 1 : 0));
+    const once = (base.recent || []).slice(0, Math.max(0, (base.recent || []).length - bh.length));   // geçmişten eski cevaplar
+    base.recent = once.concat(son).slice(-20);
+    base.skill = Bilsem.Seviye.estimate(base.hist, base.base).theta;
+  }
   function merge(a, b) {
     if (a.epoch !== b.epoch) return JSON.parse(JSON.stringify(a.epoch > b.epoch ? a : b));
     const newer = (b.ts || 0) > (a.ts || 0) ? b : a;
@@ -245,7 +266,9 @@
     Object.keys(older.cats).forEach((k) => {
       const o = older.cats[k], n = out.cats[k];
       if (!n) { out.cats[k] = JSON.parse(JSON.stringify(o)); return; }
-      const base = (o.seen || 0) > (n.seen || 0) ? JSON.parse(JSON.stringify(o)) : n;
+      const oWins = (o.seen || 0) > (n.seen || 0);
+      const base = oWins ? JSON.parse(JSON.stringify(o)) : n;
+      addMissing(base, oWins ? n : o);
       base.stars = [0, 1, 2].map((i) => Math.max((o.stars || [])[i] || 0, (n.stars || [])[i] || 0));
       base.yz = Math.max(o.yz || 0, n.yz || 0);
       if (o.usta || n.usta) base.usta = 1;
@@ -395,7 +418,8 @@
       c.recent.push(ok ? 1 : 0);
       if (c.recent.length > 20) c.recent.shift();
       const h = [level, ok ? 1 : 0, Math.round(Math.max(0, Math.min(ms || 0, 120000)) / 100) / 10];
-      if (hint) h.push(1);   // ipucuyla verilen cevap: seviye modeli doğruyu yarım sayar (js/seviye.js)
+      h.push(hint ? 1 : 0);   // ipucuyla verilen cevap: seviye modeli doğruyu yarım sayar (js/seviye.js)
+      h.push(Date.now());     // cevap anı: iki cihaz birleşirken aynı cevabı tanımak için (mergeCat)
       c.hist.push(h);
       if (c.hist.length > Bilsem.Seviye.KEEP) c.hist.splice(0, c.hist.length - Bilsem.Seviye.KEEP);
       c.skill = this.level(id).theta;

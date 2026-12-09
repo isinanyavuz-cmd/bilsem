@@ -48,7 +48,7 @@ test('kayıt: cevap geçmişi tutulur, öneri kademesi geçmişten gelir, geçmi
   for (let i = 0; i < 7; i++) S.recordAnswer('cubes', 1, true, 9000);
   for (let i = 0; i < 3; i++) S.recordAnswer('cubes', 2, true, 11000);
   const c = S.cat('cubes');
-  assert.deepStrictEqual(c.hist[0], [1, 1, 9]);
+  assert.deepStrictEqual(c.hist[0].slice(0, 3), [1, 1, 9]);
   assert.strictEqual(S.workLevel('cubes'), 2);
   for (let i = 0; i < 50; i++) S.recordAnswer('cubes', 2, i % 2 === 0, 15000);
   assert.strictEqual(c.hist.length, V.KEEP);

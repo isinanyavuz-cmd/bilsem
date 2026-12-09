@@ -254,21 +254,50 @@
     const before = Store.todayTime(), after = Store.addTime((Date.now() - ses.startedAt) / 1000);
     return Math.floor(after / (MOLA_DK * 60)) > Math.floor(before / (MOLA_DK * 60)) ? Math.floor(after / 60) : 0;
   }
-  function stopTimers() { clearInterval(clock); clearTimeout(memoT); clock = null; memoT = null; }
+  function stopTimers() { clearInterval(clock); clock = null; memoSil(); }
+  /* Tek seferlik sayaç (hafıza resmi, sayı hafızası): sayfa gizlenince kalan süresiyle bekletilebilsin diye işi ve bitişi saklanır. */
+  let memoFn = null, memoBitis = 0, gizliP = 0, gizliD = 0, memoKalan = 0;
+  function memoSil() { clearTimeout(memoT); memoT = null; memoFn = null; }
+  function memoKur(fn, ms) {
+    clearTimeout(memoT);
+    memoFn = fn; memoBitis = performance.now() + ms;
+    memoT = setTimeout(() => { memoT = null; memoFn = null; fn(); }, ms);
+  }
+  /* Sayfa arka plandayken (başka sekme, ana ekran, kilit) süre işlemez: soru süresi, deneme geri sayımı,
+     hafıza sayaçları ve günlük çalışma süresi gizli kalınan kadar ötelenir. */
+  function gizlen() {
+    if (gizliP) return;
+    gizliP = performance.now(); gizliD = Date.now();
+    if (memoFn) { memoKalan = Math.max(0, memoBitis - gizliP); clearTimeout(memoT); memoT = null; }
+  }
+  function gorun() {
+    if (!gizliP) return;
+    const dp = performance.now() - gizliP, dd = Date.now() - gizliD;
+    gizliP = 0; gizliD = 0;
+    if (ses) {
+      ses.startedAt += dd;
+      if (ses.deadline) ses.deadline += dd;
+      const it = cur();
+      if (it && it.t0) it.t0 += dp;
+    }
+    if (span && span.t0) span.t0 += dp;
+    if (memoFn) { const fn = memoFn; memoKur(fn, memoKalan); if (view === 'span' || view === 'quiz') render(); }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) gizlen(); else gorun(); });
 
   function enter() {
-    clearTimeout(memoT);
+    memoSil();
     clearInterval(clock); clock = null;   // önceki sorunun süresi; yenisi soru görününce başlar
     if (ses.mode === 'exam') ses.left = EXAM_Q_SEC;
     const it = cur();
     if (it.intro) { it.example = it.example || introExample(it.q.type); render(); window.scrollTo(0, 0); return; }   // süre örnekten sonra başlar
-    if (it.q.memo && !it.memoSeen) memoT = setTimeout(memoDone, it.q.memo.seconds * 1000);
+    if (it.q.memo && !it.memoSeen) memoKur(memoDone, it.q.memo.seconds * 1000);
     else { it.t0 = performance.now(); qClock(); }
     render();
     window.scrollTo(0, 0);
   }
   function memoDone() {
-    clearTimeout(memoT);
+    memoSil();
     const it = cur();
     if (!it || it.memoSeen || view !== 'quiz') return;
     it.memoSeen = true;
@@ -289,7 +318,7 @@
     clock = setInterval(tick, 250);
   }
   function tick() {
-    if (!ses || ses.mode !== 'exam' || view !== 'quiz') return;
+    if (!ses || ses.mode !== 'exam' || view !== 'quiz' || gizliP) return;
     const left = Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000));
     if (left !== ses.left) {
       ses.left = left;
@@ -524,7 +553,7 @@
     if (q.memo && !it.memoSeen) {
       return '<div class="page quiz memo"' + area + '>' + quizTop() + '<h1>' + (q.memo.title || 'Resimlere iyi bak!') + '</h1>' +
         '<div class="paper stem">' + q.memo.html + '</div>' +
-        '<div class="memo-bar"><i style="animation-duration:' + q.memo.seconds + 's"></i></div>' +
+        '<div class="memo-bar"><i style="animation-duration:' + q.memo.seconds + 's;animation-delay:-' + (memoFn ? Math.max(0, q.memo.seconds - (memoBitis - performance.now()) / 1000) : 0).toFixed(2) + 's"></i></div>' +
         (exam ? '' : '<button type="button" class="btn btn-ghost" data-act="memo-done">Hazırım</button>') + '</div>';
     }
     const answered = it.chosen != null && !exam, last = ses.idx === ses.items.length - 1;
@@ -586,15 +615,15 @@
   }
   /* süre sayacı: gösterme ve her yazım için aynı süre (düzeye göre) */
   function spanTimer(fn) {
-    clearTimeout(memoT);
+    memoSil();
     span.total = Span.seconds(span.g.len, span.g.level);
     span.t0 = performance.now();
-    memoT = setTimeout(fn, span.total * 1000);
+    memoKur(fn, span.total * 1000);
   }
   /* Yazma süresi isteğe bağlı: kapalıysa sayaç kurulmaz, çocuk "Tamam"a basana kadar bekler. */
   function spanTypeTimer() {
     if (span.typeTimed) spanTimer(spanTimeout);
-    else { clearTimeout(memoT); span.total = 0; }
+    else { memoSil(); span.total = 0; }
   }
   function spanShow() {
     span.number = Span.makeNumber(rng, span.g.len);
@@ -604,7 +633,7 @@
     window.scrollTo(0, 0);
   }
   function spanHide() {
-    clearTimeout(memoT);
+    memoSil();
     if (!span || view !== 'span' || span.phase !== 'show') return;
     span.phase = 'type';
     spanTypeTimer();
@@ -627,7 +656,7 @@
     if (!span || view !== 'span' || span.phase !== 'type') return;
     const list = Span.asks(span.g.mode), len = span.g.len;
     if (!timeout && span.typed.length !== len) return;
-    clearTimeout(memoT);
+    memoSil();
     span.entries.push(span.typed);
     span.late.push(span.typed.length < len);
     span.typed = '';

@@ -604,3 +604,16 @@ test('usta turu: yalnız pilot türlerde, sorular en zor ailelerden ve Zor kadem
   // usta seçeneği verilmezse üreticiler eskisi gibi
   for (let seed = 1; seed <= 100; seed++) assert.ok(['latin3', 'sum', 'union'].includes(gen('matrix', 3, seed).meta.kind));
 });
+
+test('meyveli işlem Zor: doğru şık dört konuma dengeli dağılır, cevap en az 3', () => {
+  const pos = [0, 0, 0, 0], N = 2000;
+  for (let s = 1; s <= N; s++) { const q = B.generate('fruit', 3, new B.RNG(s)); pos[q.answer]++; assert.ok(q.meta.ans >= 3 && q.meta.ans <= 30); }
+  pos.forEach((n, i) => assert.ok(n / N > 0.2 && n / N < 0.3, 'ABCD'[i] + ' konumu %' + Math.round(100 * n / N)));
+});
+
+test('küp açılımı: Orta ve Zor\'da "küp olmaz" biçimi de çıkar, Kolay\'da çıkmaz', () => {
+  const oran = (lv) => { let n = 0; for (let s = 1; s <= 600; s++) if (B.generate('net', lv, new B.RNG(s)).meta.kind === 'olmaz') n++; return n / 600; };
+  assert.strictEqual(oran(1), 0);
+  assert.ok(oran(2) > 0.25 && oran(2) < 0.45);
+  assert.ok(oran(3) > 0.25 && oran(3) < 0.42);
+});
