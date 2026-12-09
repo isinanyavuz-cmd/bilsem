@@ -196,7 +196,9 @@ test('yönlendirme: günün ilk işi Günün Görevi, deneme günü kısa deneme
   S.data.days = { '2026-12-08': { n: 5 } };
   assert.strictEqual(S.gunIsi(T), 'gorev');
   S.data.days[T] = { n: 5, daily: true };
-  assert.strictEqual(S.gunIsi(T), null, 'görev bitince bölümler açık');
+  assert.strictEqual(S.gunIsi(T), 'tur', 'görev bitince program bölüm turu ister (bölüm turları serbest)');
+  S.data.days[T].pt = 1;
+  assert.strictEqual(S.gunIsi(T), null, 'program bitince başka zorunlu iş yok');
   // bölümler bitti: deneme günü; deneme Günün Görevi'nin yerine geçer
   B.SEQ.forEach((id) => S.setStar(id, 1));
   assert.strictEqual(S.gunIsi(T), 'deneme', 'görev yapılmış olsa da deneme günü');

@@ -14,7 +14,7 @@
   /* settings.pin: eski veli şifresinin özeti. Veli paneli artık şifresiz; alan yalnızca eski kayıtlar ve
      cihazlar arası birleştirme bozulmasın diye durur, hiçbir yerde okunmaz. */
   function blank() {
-    return { v: 3, settings: { denemeSinir: true, yonlendir: true, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: 1, tekrar: {}, tanit: {}, bilet: { n: 0, ids: [] }, ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { denemeSinir: true, yonlendir: true, sinav: null, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: 1, tekrar: {}, tanit: {}, bilet: { n: 0, ids: [] }, ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -85,6 +85,18 @@
   const BILET_HER = 3;          // keşif bileti: her 3 geçilen bölümde 1
   const DENEME_ILK_GUN = 14;    // deneme sınavı ilk çalışma gününden bu kadar gün sonra açılır (bütün bölümler geçildiyse beklenmez)
   const DENEME_ARA = 3;         // sonra bu kadar günde bir kısa deneme (Sinan 2026-12-09: "3 günde bir deneme olsun")
+  /* İlerleme programı (2026-12-09, Sinan: "program Enes'e Enes'in programını uygulatacak"). Aşamalar sınav gününe (S) göre:
+     hazirlik (tarih yok ya da S-14'ten önce), prova (S-14..S-3: haftada 1 orta deneme), son (S-2, S-1: yalnız Günün Görevi),
+     sinav (S günü: program yok), sonra (S'den sonra: deneme yok). */
+  const PROVA_GUN = 14, SON_GUN = 2, ORTA_ARA = 7;
+  const SPAN_GUN = [2, 5];      // Sayı Hafızası salı ve cuma programa girer
+  const dayDiff = (a, b) => { const p = (k) => { const x = k.split('-').map(Number); return Date.UTC(x[0], x[1] - 1, x[2]); }; return Math.round((p(b) - p(a)) / 864e5); };
+  const weekDay = (k) => { const x = k.split('-').map(Number); return new Date(Date.UTC(x[0], x[1] - 1, x[2])).getUTCDay(); };
+  function asamaFor(sinav, today) {
+    if (!sinav) return { id: 'hazirlik', kalan: null };
+    const k = dayDiff(today, sinav);
+    return { id: k < 0 ? 'sonra' : k === 0 ? 'sinav' : k <= SON_GUN ? 'son' : k <= PROVA_GUN ? 'prova' : 'hazirlik', kalan: k };
+  }
   function normTekrar(t) {
     const out = {};
     if (!t || typeof t !== 'object' || Array.isArray(t)) return out;
@@ -168,6 +180,7 @@
         set.spanLevel = Sp.levelOf(set.spanLevel).id;
         set.spanTypeTimed = set.spanTypeTimed !== false;
         set.yonlendir = set.yonlendir !== false;
+        set.sinav = typeof set.sinav === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(set.sinav) ? set.sinav : null;   // sınav günü (veli girer)
         /* Kaldırılmış (ya da bilinmeyen) kategorilerin kayıtları toplamlara karışmasın diye atılır. */
         /* Soru sayısı ayarı: eski 'len' (10/15 varsayılanı) bırakılır, herkes yeni varsayılan 5 ile başlar. */
         delete set.len;
@@ -254,6 +267,7 @@
       if (sure) base.sure = sure;
       const tur = Math.max(o.tur || 0, n.tur || 0);
       if (tur) base.tur = tur;
+      ['pt', 'pu', 'sp'].forEach((f) => { const v = Math.max(o[f] || 0, n[f] || 0); if (v) base[f] = v; });   // programın adım sayaçları
       out.days[k] = base;
     });
     // denemeler
@@ -448,14 +462,20 @@
     /* Deneme sıklığı: ilk çalışma gününden 14 gün sonra ya da bütün bölümler geçilince açılır, sonra 3 günde bir kısa deneme.
        Veli panelinden kapatılabilir (settings.denemeSinir = false). Dönen: { ok, kisa: yalnız kısa mı, acilis: gün, sonraki: gün } */
     allPassed() { return Bilsem.SEQ.every((id) => Bilsem.catPassed(this.data.cats, id)); },
-    denemeDurum(today) {
+    denemeDurum(today, exams) {
       today = today || dayKey();
+      exams = exams || this.data.exams || [];
       if (this.data.settings.denemeSinir === false) return { ok: true, kisa: false };
+      const as = asamaFor(this.data.settings.sinav, today).id;
+      if (as === 'son' || as === 'sinav') return { ok: false, kisa: true, dinlen: true };   // sınavdan önceki son günler: deneme yok
+      if (as === 'sonra') return { ok: false, kisa: true, bitti: true };
       const ks = Object.keys(this.data.days).filter((k) => worked(this.data.days, k)).sort();
       const ilk = ks[0] && ks[0] < today ? ks[0] : today, acilis = addDays(ilk, DENEME_ILK_GUN);
       if (today < acilis && !this.allPassed()) return { ok: false, kisa: true, acilis: acilis };
-      const son = (this.data.exams || []).map((e) => e.date).filter(Boolean).sort().pop();
+      const son = exams.map((e) => e.date).filter(Boolean).sort().pop();
       if (son && addDays(son, DENEME_ARA) > today) return { ok: false, kisa: true, sonraki: addDays(son, DENEME_ARA) };
+      /* Sınav provası: son 7 günde orta (40 soru) deneme yoksa bu deneme orta olur */
+      if (as === 'prova' && !exams.some((e) => e.n >= 40 && e.date && addDays(e.date, ORTA_ARA) > today)) return { ok: true, kisa: true, orta: true };
       return { ok: true, kisa: true };
     },
     /* Yönlendirme (Sinan 2026-12-09: "Günün Görevi ve deneme Enes'in keyfine kalmasın"): günün ilk işi.
@@ -466,12 +486,65 @@
       today = today || dayKey();
       if (this.data.settings.yonlendir === false) return null;
       if (!Object.keys(this.data.days).some((k) => k < today && worked(this.data.days, k))) return null;
-      if ((this.data.exams || []).some((e) => e.date === today)) return null;
-      const dd = this.denemeDurum(today);
-      if (dd.ok && dd.kisa) return 'deneme';
-      const d = this.data.days[today];
-      return d && d.daily ? null : 'gorev';
+      const a = this.program(today).adimlar.filter((x) => !x.done)[0];
+      return a ? a.id : null;
     },
+    /* Usta turu hedefi: taç alınmamış ilk Usta türü (3 yıldızlı); hepsinde taç varsa null */
+    ustaHedef() {
+      return (Bilsem.USTA || []).filter((id) => Bilsem.catStar(this.data.cats, id) >= 3 && !(this.data.cats[id] && this.data.cats[id].usta))
+        .sort((a, b) => Bilsem.SEQ.indexOf(a) - Bilsem.SEQ.indexOf(b))[0] || null;
+    },
+    /* Bölüm turu hedefi: sıradaki açık bölüm; bölümler bittiyse son 10 cevapta en zayıf geçilmiş tür */
+    turHedef() {
+      const nx = Bilsem.nextToPlay(this.data.cats, this.data.eskiAcik);
+      if (nx) return nx.id;
+      let best = null, bw = 2;
+      Bilsem.SEQ.forEach((id) => {
+        const r = (this.data.cats[id] && this.data.cats[id].recent || []).slice(-10);
+        const acc = r.length ? r.reduce((x, y) => x + y, 0) / r.length : 1;
+        if (acc < bw) { bw = acc; best = id; }
+      });
+      return best;
+    },
+    /* Günün programı: sıralı adımlar ({ id, hedef, done }). id: gorev | deneme | usta | tur | span.
+       Deneme günü deneme Günün Görevi'nin yerine geçer ve o gün başka tur yok. exams/kayit verilirse (gelecek günler için)
+       onlar kullanılır; kayit yoksa günün yapılanları days[today]'den okunur. */
+    program(today, exams, kayit) {
+      today = today || dayKey();
+      exams = exams || this.data.exams || [];
+      const set = this.data.settings, as = asamaFor(set.sinav, today);
+      const d = kayit || this.data.days[today] || {}, adimlar = [];
+      const out = { asama: as.id, kalan: as.kalan, sinav: set.sinav, adimlar: adimlar, orta: false };
+      if (as.id === 'sinav') return out;
+      const denemeBugun = exams.some((e) => e.date === today), dd = this.denemeDurum(today, exams.filter((e) => e.date !== today));
+      const dn = denemeBugun || (dd.ok && dd.kisa && set.denemeSinir !== false);
+      if (dn) { out.orta = !!dd.orta; adimlar.push({ id: 'deneme', done: denemeBugun }); }
+      else adimlar.push({ id: 'gorev', done: !!d.daily });
+      if (as.id === 'son') return out;
+      if (!dn) {
+        const u = this.ustaHedef();
+        // adım yapıldıysa o gün oynanan tür gösterilir (taç alınınca hedef değişmesin)
+        if ((d.pu || 0) > 0 && d.puId) adimlar.push({ id: 'usta', hedef: d.puId, done: true });
+        else if ((d.pt || 0) > 0 && d.ptId && !u) adimlar.push({ id: 'tur', hedef: d.ptId, done: true });
+        else if (u) adimlar.push({ id: 'usta', hedef: u, done: (d.pu || 0) > 0 });
+        else adimlar.push({ id: 'tur', hedef: this.turHedef(), done: (d.pt || 0) > 0 });
+      }
+      if (SPAN_GUN.indexOf(weekDay(today)) >= 0) adimlar.push({ id: 'span', done: (d.sp || 0) > 0 });
+      return out;
+    },
+    /* Önümüzdeki günlerin programı (bugün dahil n gün): planlanan denemelerin çözüleceği varsayılır */
+    haftaProgrami(n, today) {
+      today = today || dayKey();
+      const exams = (this.data.exams || []).slice(), out = [];
+      for (let i = 0; i < (n || 7); i++) {
+        const k = addDays(today, i), p = this.program(k, exams, i ? {} : null);
+        if (i && p.adimlar.some((a) => a.id === 'deneme')) exams.push({ date: k, n: p.orta ? 40 : 20 });
+        out.push(Object.assign({ gun: k }, p));
+      }
+      return out;
+    },
+    /* Programın adım sayaçları: pt = bölüm turu, pu = usta turu, sp = Sayı Hafızası oyunu */
+    adimSay(f, id) { const d = this.day(); d[f] = (d[f] || 0) + 1; if (id) d[f + 'Id'] = id; },
     dailyDone() { const d = this.data.days[dayKey()]; return !!(d && d.daily); },
     addExam(sum) {
       this.data.exams.push(sum);
@@ -571,7 +644,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
+  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, asamaFor: asamaFor, dayDiff: dayDiff, weekDay: weekDay, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);
