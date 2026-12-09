@@ -127,8 +127,9 @@
      kareler (çapraz eksende köşegen) kendi eşidir, aday olmaz. Harf rozeti karenin ortasında; karenin rengi çevresinde görünür. */
   const LETTERS = ['A', 'B', 'C', 'D'];
   function symBreak(rng, level) {
-    const kind = level === 2 ? rng.pick(['V', 'H']) : rng.pick(['V', 'H', 'D']), N = kind === 'D' ? 5 : 6;
-    const two = rng.chance(0.4), K = two ? 2 : 1, pal = two ? S.pickColors(rng, 2) : [rng.pick(PAL)];
+    const kind = level === 2 ? rng.pick(['V', 'H']) : rng.pick(['V', 'H', 'D', 'D']), N = kind === 'D' ? 5 : 6;
+    // Orta tek renk, dikey/yatay; Zor çapraz eksen ya da iki renk (renk de yansır): iki kademe aynı deseni sormaz
+    const two = level === 2 ? false : kind === 'D' ? rng.chance(0.4) : true, K = two ? 2 : 1, pal = two ? S.pickColors(rng, 2) : [rng.pick(PAL)];
     const mirror = (r, c) => (kind === 'V' ? [r, N - 1 - c] : kind === 'H' ? [N - 1 - r, c] : [c, r]);
     const side = (r, c) => { const p = mirror(r, c); return p[0] === r && p[1] === c ? 0 : (kind === 'V' ? c < N / 2 : kind === 'H' ? r < N / 2 : c > r) ? 1 : 2; };
     let full, n;

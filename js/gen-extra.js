@@ -286,7 +286,8 @@
     },
   };
   // kademeye göre parametrik türler: Kolay'da farkı büyük olanlar
-  const PARAM_LV = { 1: ['tac', 'dugme', 'disli'], 2: ['tac', 'dugme', 'disli', 'kaktus', 'evler'], 3: ['kaktus', 'evler', 'disli', 'tac'] };
+  // her parametrik tür tek kademede: komşu kademeler aynı gölgeyi sormaz
+  const PARAM_LV = { 1: ['dugme'], 2: ['tac', 'disli'], 3: ['kaktus', 'evler'] };
 
   function shadowParam(rng, level) {
     const id = rng.pick(PARAM_LV[Math.min(level, 3)]), T = PARAMS[id], p = T.make(rng);
@@ -313,15 +314,18 @@
   B.GEN.shadow = function (rng, level) {
     // Kolay: tek nesne, öbür şıklar başka nesnelerin gölgesi. Orta: iki nesne; biri benzeriyle değişmiş, ters dönmüş, deliği kapanmış ya da yerler değişmiş.
     // Zor: üç nesne; ayrıca boyu küçülmüş gölgeler. Her kademede bir kısmı parametrik siluet (taç, dişli, düğme, kaktüs, evler).
-    if (rng.chance([0, 0.25, 0.35, 0.4, 0.4][level])) return shadowParam(rng, level);
-    const n = Math.min(level, 3), lay = rng.pick(LAYOUTS[n]);
+    if (rng.chance([0, 0.12, 0.35, 0.4, 0.4][level])) return shadowParam(rng, level);
+    // Kolay havuzu tek nesneyle 74 soruda bitiyordu: yarısında iki nesne var ama öbür şıklar yine bambaşka nesneler (kolay ayırt edilir).
+    // Bu çiftlerde yandan hayvan yok; Orta'daki çiftlerde hep var, yani iki kademe aynı resmi sormaz.
+    const duo = level === 1 && rng.chance(0.5);
+    const n = duo ? 2 : Math.min(level, 3), lay = rng.pick(LAYOUTS[n]);
     // döndürülmüş gölge: En Zor kalkınca Zor'a taşındı (yalnız çeyrek ya da yarım tur)
     const turn = level === 4 ? rng.pick([90, 180, 270]) : level === 3 && rng.chance(0.3) ? rng.pick([90, 180]) : 0;
     const q = { prompt: turn ? 'Bu resmin gölgesi döndürülmüş. Hangisi bu resmin gölgesi?' : 'Bu resmin gölgesi hangisi?' };
-    const fams = (n === 1 ? [] : ['yan']).concat(rng.shuffle(FAMS)).filter((f, i, a) => a.indexOf(f) === i).slice(0, n);
+    const fams = (n === 1 ? [] : duo ? rng.shuffle(FAMS.filter((f) => f !== 'yan')) : ['yan']).concat(rng.shuffle(FAMS)).filter((f, i, a) => a.indexOf(f) === i).slice(0, n);
     const parts = rng.shuffle(fams).map((f) => { const e = rng.pick(SH_FAMS[f]); return { e: e, flip: !!OB[e].flip && rng.chance(0.3), k: 1 }; });
     const used = () => parts.map((p) => p.e);
-    const kinds = level === 1 ? ['near', 'near', 'far'] : level === 2 ? ['near', 'flip', 'swap', 'near', 'hole'] : ['flip', 'size', 'near', 'swap', 'size', 'hole'];
+    const kinds = duo ? ['far'] : level === 1 ? ['near', 'near', 'far'] : level === 2 ? ['near', 'flip', 'swap', 'near', 'hole'] : ['flip', 'size', 'near', 'swap', 'size', 'hole'];
     const mk = (ps) => ({
       html: S.svg(100, 100, '<g transform="rotate(' + turn + ' 50 50)">' + partsDraw(ps, lay, true) + '</g>', { cls: 'opt-svg' }),
       key: partsKey(ps),

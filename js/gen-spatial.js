@@ -40,14 +40,16 @@
   /* ---------- Döndürme ---------- */
   B.GEN.rotate = function (rng, level) {
     // üçüncü dalga (Kolay/Orta/Zor %35): kareli şekil yerine yöne bakan kil resim, harf/rakam ya da bayrak/L şekli
-    const pic = level < 4 && rng.chance(0.35) ? rng.pick(['obj', 'obj', 'glyph', 'shape']) : null;
-    const s = 150, o = pic === 'obj' ? { kind: 'obj', id: rng.pick(FACING) } : pic ? S.randObj(rng, { kind: pic }) : gridObj(rng, level === 1 ? 3 : level === 3 ? 5 : 4);
+    // Kademeler ayrışsın (2026-12-09): resimli soruda Kolay yalnız kil resim, Orta harf/rakam ya da bayrak/L, Zor hepsi ama iki çeyrek tur.
+    // Eskiden üç kademe de aynı resim havuzundan tek çeyrek tur soruyordu: Orta soruların beşte biri Kolay'da da çıkıyordu.
+    const pic = level < 4 && rng.chance(0.35) ? (level === 1 ? 'obj' : level === 2 ? rng.pick(['glyph', 'shape']) : rng.pick(['obj', 'obj', 'glyph', 'shape'])) : null;
+    const s = 150, o = pic === 'obj' ? { kind: 'obj', id: rng.pick(level === 3 ? FACING.filter((id) => id !== 'simsek') : FACING) }   /* şimşek yarım turda neredeyse kendisine benzer */ : pic ? S.randObj(rng, { kind: pic }) : gridObj(rng, level === 1 ? 3 : level === 3 ? 5 : 4);
     const figure = S.objTile(o, tf(0), 6, 6, s);
     const q = {};
 
     if (level < 4) {
       // sağa ya da sola; bir, iki ya da üç kez çeyrek tur. İki çeyrek tur bazen "yarım tur" diye sorulur.
-      const right = rng.chance(0.5), k = level < 3 ? 1 : rng.pick([1, 2, 2])   /* Sinan 2026-12-05: Kolay ve Orta'da en çok 1, Zor'da en çok 2 çeyrek tur */, half = k === 2 && rng.chance(0.3);
+      const right = rng.chance(0.5), k = level < 3 ? 1 : pic ? 2 : rng.pick([1, 2, 2])   /* Sinan 2026-12-05: Kolay ve Orta'da en çok 1, Zor'da en çok 2 çeyrek tur */, half = k === 2 && rng.chance(0.3);
       const turn = (right ? 90 * k : 360 - 90 * k) % 360, yon = right ? 'sağa' : 'sola', KEZ = ['', 'bir', 'iki', 'üç'];
       q.prompt = half ? 'Şekil yarım tur dönerse (baş aşağı) hangisi olur?' : 'Şekil ' + yon + ' doğru ' + KEZ[k] + ' kez çeyrek tur dönerse hangisi olur?';
       const cx = s + 100, label = half ? 'yarım tur' : k === 1 ? 'çeyrek tur ' + yon : yon + ' ' + k + ' kez çeyrek tur';
@@ -134,7 +136,8 @@
     for (let t = 0; ; t++) {
       if (t > 300) throw new Error('ayna resmi üretilemedi');
       if (kind === 'clock') {
-        const h = rng.int(1, 12), m = rng.pick([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]);
+        // Orta'da yelkovan çeyreklerde (12, 3, 6, 9), Zor'da ara sayılarda: iki kademe aynı saati sormaz
+        const h = rng.int(1, 12), m = rng.pick(level === 2 ? [0, 15, 30, 45] : level === 3 ? [5, 10, 20, 25, 35, 40, 50, 55] : [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]);
         hm = [(h % 12) * 30 + m / 2, m * 6];
         if (Math.abs(hm[0] - hm[1]) < 40 || Math.abs(hm[0] - hm[1]) > 320) continue;       // akrep ile yelkovan üst üste binmesin
         pic = clockPic(hm[0], hm[1]);

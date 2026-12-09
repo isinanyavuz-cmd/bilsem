@@ -412,7 +412,8 @@ test('sayısal türlerde sayılar küçük kalır (kâğıt kalem gerekmez)', ()
 /* ---------- Kademe ayrışması (2026-12-05 denetimi) ---------- */
 test('kademeler ayrışır: komşu kademeler aynı soruyu üretmez', () => {
   // eskiden Küp Görünümü'nde Orta soruların ~%90'ı Kolay'da, Küp Sayma'da ~%15'i birebir çıkıyordu
-  for (const type of ['view', 'cubes', 'count', 'fillgap', 'pattern']) {
+  // 2026-12-09: beş türden bütün türlere yayıldı (Döndürme'de Orta'nın %21'i Kolay'da, Ayna'da Zor'un %19'u Orta'da çıkıyordu)
+  for (const type of B.CATS.map((c) => c.id)) {
     const keys = [1, 2, 3].map((lv) => { const s = new Set(); for (let seed = 1; seed <= 400; seed++) s.add(B.qKey(gen(type, lv, seed))); return s; });
     for (const pair of [[1, 0], [2, 1]]) {
       let hit = 0;
@@ -568,4 +569,18 @@ test('terazi Zor: "kaç şekil" sorusunun açıklaması sayıyı ve sayılan şe
     assert.ok(q.meta.answer === 0 ? /Cevap 0\./.test(q.explain) : q.explain.includes(q.meta.answer + ' şekil var: '), q.explain);
   }
   assert.ok(n > 50);
+});
+
+test('şekil sayma: doğru şık dört konuma da dengeli gelir', () => {
+  for (const lv of [1, 2, 3]) {
+    const at = [0, 0, 0, 0];
+    for (let seed = 1; seed <= 2000; seed++) at[gen('count', lv, seed).answer]++;
+    at.forEach((n, i) => assert.ok(n / 2000 > 0.2 && n / 2000 < 0.3, 'kademe ' + lv + ' konum ' + i + ': %' + Math.round(n / 20)));
+  }
+});
+
+test('gölge Kolay: havuz geniş (eskiden 74 soruda bitiyordu)', () => {
+  const s = new Set();
+  for (let seed = 1; seed <= 2000; seed++) s.add(B.qKey(gen('shadow', 1, seed)));
+  assert.ok(s.size > 600, 'farklı soru: ' + s.size);
 });
