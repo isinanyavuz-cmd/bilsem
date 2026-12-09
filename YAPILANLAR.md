@@ -3,6 +3,32 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-09 (akşam) · PR 80
+
+Yeni cevap biçimleri ve yeni şekiller (araştırma raporu S-05 ve S-04'ün ilk adımı).
+
+### Sayı şeridi (S-05)
+- Usta'da cevabı sayı olan sorularda dört şık yerine 0-9 rakam şeridi: yazılan sayı, sil ve Tamam; klavyeyle de olur.
+- Farkı Bul ve Şifre Çözme'nin bütün, Terazi ve Üst Üste Çizgiler'in yarıdan fazla Usta sorusu. Şans başarısı
+  %25'ten %10'un altına iner. Bölüm turları, Günün Görevi ve deneme dört şıklı kalır.
+
+### Kareye dokun (S-05)
+- Ok Yolu Usta sorusunda hedef karede meyve yok; çocuk robotun varacağı kareye dokunur (36 kareden biri) ve
+  Tamam ile onaylar. Bitince doğru kare yeşil, yanlış dokunulan kırmızı. Kareler telefonda ~47, tablette ~69 px.
+- Motor genel: soru gövdesindeki `data-act="kare"` alanları; başka türlere de bağlanabilir.
+
+### Yeni şekil aileleri, ilk dalga (S-04)
+- Dört aile: çeyrek boyalı şekil (daire ya da kare, dört dilim), çizgi demeti (1-5 çizgi, dört yön), nokta düzeni
+  (3×3 yerde dolu noktalar), çerçeve türü (tek, çift ya da kesik kenar).
+- Şekil Tablosu: Orta'da çizgi demeti (satırda yön, sütunda sayı); Zor'da çeyrek dilimlerin birleşimi ve nokta
+  toplamı; Usta'da çeyrek dilimlerde "ikisinde de boyalıysa boşalır" kuralı; Zor'un üç özellikli tablosunda
+  üçüncü özellik kenar çizgisi olabilir.
+- Şekil Örüntüsü: Orta'da saat yönünde dönen boyalı dilim; Zor'da sayısı artan, yönü ve rengi değişen çizgiler.
+- Şık sızıntısı testi yeni sorularla da geçiyor.
+
+### Doğrulama
+- `npm test`: 336 test, hata yok. Tarayıcıda 390 ve 820 px'te üç yeni biçim ve yedi yeni soru çeşidi denendi.
+
 ## 2026-12-09 · PR 79 · sürüm d439c61
 
 Araştırma raporundaki "Hemen" dalgası, ardından "Bugünün yolu" ve "Bugünlük tamam". Her madde ayrı commit.
@@ -62,6 +88,7 @@ Araştırma raporundaki "Hemen" dalgası, ardından "Bugünün yolu" ve "Bugünl
 - Sınav tarihi açıklanınca (giriş belgeleri 15 Aralık) veli panelindeki "Sınav günü" alanına girin.
 
 ### Sıradaki işler
-- Yeni cevap biçimleri (S-05) ve ilk dört şekil ailesi.
+- Yeni şekil ailelerini Farklı Olan, Aynısını Bul, Şifre Çözme ve Benzetme'ye de bağlamak; "kareye dokun"u
+  Simetri ve Desen Tamamlama'ya açmak.
 - Karışık Usta ve taç rafı (M-02 madde 5, M-07).
 - Güçlendirme turu ve veli sabitlemesi (Y-04, Y-06); Usta dalga 2.
