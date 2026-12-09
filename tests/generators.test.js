@@ -431,10 +431,43 @@ test('şekil örüntüsü: Kolay tek, Orta iki, Zor üç özellik izletir', () =
   }
 });
 
-test('eşitlik: sorulan taraf verilen satırların hiçbiriyle aynı değil', () => {
+test('eşitlik: cevap verilen satırların hiçbirinden doğrudan okunmaz', () => {
+  // sorulan taraf bir satırın bir yanıyla aynıysa öbür yanı sorulan birim şekil cinsinden olmamalı
   for (const lv of [1, 2, 3]) for (let seed = 1; seed <= 300; seed++) {
-    const m = gen('equiv', lv, seed).meta, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    assert.ok(!m.rows.some((r) => same(r.left, m.ask) || same(r.right, m.ask)), 'kademe ' + lv + ' tohum ' + seed);
+    const m = gen('equiv', lv, seed).meta, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), sum = (a) => a.reduce((p, c) => p + c, 0);
+    const reads = (x, y) => same(x, m.ask) && y[m.unit] === sum(y);
+    assert.ok(!m.rows.some((r) => reads(r.left, r.right) || reads(r.right, r.left)), 'kademe ' + lv + ' tohum ' + seed);
+  }
+});
+
+/* Eşitlik kademeleri (2026-12-09): Enes'in verisinde en zayıf tür; Orta ve Zor üç bilinmeyenli denklem sistemiydi
+   (soruların dörtte biri kesirli oran istiyordu). Zorluk artık yerine koyma adımından gelir. */
+test('eşitlik: Orta zincir, Zor iki adım; şekiller birim şeklin tam katı, kesirli oran yok', () => {
+  const kinds = { 2: new Set(), 3: new Set() }, answers = new Set();
+  for (const lv of [2, 3]) for (let seed = 1; seed <= 600; seed++) {
+    const q = gen('equiv', lv, seed), m = q.meta, w = m.small, where = 'kademe ' + lv + ' tohum ' + seed;
+    kinds[lv].add(m.kind);
+    if (lv === 2) answers.add(m.answer);
+    assert.strictEqual(w[m.unit], 1, 'birim şekil 1 değil: ' + where);
+    assert.strictEqual(m.rows.length, 2, where);
+    // her satırın bir yanı tek cins şekil: iki yandan şekil silmek gerekmez
+    m.rows.forEach((r) => assert.ok([r.left, r.right].some((s) => s.filter((c) => c > 0).length === 1), 'iki yanı da karışık satır: ' + where));
+    assert.ok(m.answer >= 2 && m.answer <= 12, where);
+    assert.ok(!/değer verelim/.test(q.explain), 'açıklama adım adım olmalı: ' + where);
+    assert.ok(q.explain.includes(String(m.answer)), where);
+    assert.strictEqual(q.options[q.answer].value, m.rows.length && m.ask.reduce((p, c, i) => p + c * w[i], 0), where);
+  }
+  assert.deepStrictEqual([...kinds[2]], ['zincir']);
+  assert.deepStrictEqual([...kinds[3]].sort(), ['cikar', 'katman', 'toplam']);
+  assert.deepStrictEqual([...answers].sort((a, b) => a - b), [4, 6, 8, 9, 12]);
+});
+
+test('eşitlik: Kolay tek eşitlik ve açıklaması tek adım; kullanılmayan 4. kademe de üretilebilir', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const q = gen('equiv', 1, seed);
+    assert.strictEqual(q.meta.rows.length, 1);
+    assert.ok(!/değer verelim/.test(q.explain), 'tohum ' + seed + ': ' + q.explain);
+    assert.doesNotThrow(() => gen('equiv', 4, seed), 'kademe 4 tohum ' + seed);
   }
 });
 

@@ -107,66 +107,108 @@
     return out;
   }
 
+  /* Eşitlik sistemi sağlam mı: değerler 1..14 arasında tarandığında sorulan sayı tek mi, verilen her satır gerekli mi?
+     Sağlamsa satırları sağlayan değer listesini (toplamı en küçük olan başta) döndürür, değilse null. */
+  function eqCheck(nT, rows, ask, u) {
+    const fits = (rs, vv) => rs.every((r) => valueOf(r.left, vv) === valueOf(r.right, vv));
+    const scan = (rs, stopAt) => {
+      const as = new Set(), good = [];
+      const rec = (i, cur) => {
+        if (as.size >= stopAt) return;
+        if (i === nT) { if (fits(rs, cur)) { const tt = valueOf(ask, cur); as.add(tt % cur[u] === 0 ? tt / cur[u] : -1); good.push(cur.slice()); } return; }
+        for (let x = 1; x <= 14; x++) { cur.push(x); rec(i + 1, cur); cur.pop(); }
+      };
+      rec(0, []);
+      return { as: as, good: good };
+    };
+    const all = scan(rows, Infinity);
+    if (all.as.size !== 1 || all.as.has(-1)) return null;
+    // bir satır atılınca cevap hâlâ tekse o satır boşunadır (aynı satırın tekrarı da böyle yakalanır)
+    if (!rows.every((_, skip) => scan(rows.filter((__, i) => i !== skip), 2).as.size > 1)) return null;
+    return all.good.sort((x, y) => MULTI(x) - MULTI(y));
+  }
+  const sameSide = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  /* Kolay ve (uygulamada kullanılmayan) 4. kademe: rastgele eşitlik sistemi. Kolay tek eşitlik, iki şekil.
+     4. kademe eski Zor'dur: üç bilinmeyenli iki eşitlik, sadeleştirme ve kesirli oran isteyebilir (3. sınıf için ağır). */
+  function eqRandom(rng, level) {
+    const easy = level <= 1, nT = easy ? 2 : 3, nRows = easy ? 1 : 2, hi = easy ? 4 : 8;
+    const all = multisets(nT, 4);
+    for (let t = 0; t < 4000; t++) {
+      const v = Array.from({ length: nT }, () => rng.int(1, hi));
+      if (new Set(v).size < nT) continue;
+      const rows = [];
+      for (let r = 0; r < nRows; r++) {
+        const left = rng.pick(all.filter((c) => MULTI(c) >= 1 && MULTI(c) <= (easy ? 3 : 4)));
+        const rights = all.filter((c) => valueOf(c, v) === valueOf(left, v) && !sameSide(c, left) && !c.some((x, i) => x > 0 && left[i] > 0));
+        if (!rights.length) break;
+        rows.push({ left: left, right: rng.pick(rights) });
+      }
+      if (rows.length < nRows) continue;
+      const ask = rng.pick(all.filter((c) => MULTI(c) >= 1 && MULTI(c) <= (easy ? 3 : 4) && c.filter((x) => x > 0).length <= (easy ? 1 : 2)));
+      const Tn = valueOf(ask, v), cand = [];
+      for (let u = 0; u < nT; u++) if (!ask[u] && Tn % v[u] === 0 && Tn / v[u] >= 2 && Tn / v[u] <= 12) cand.push(u);
+      if (!cand.length) continue;
+      return { nT: nT, rows: rows, ask: ask, unit: rng.pick(cand) };
+    }
+    throw new Error('eşitlik sistemi üretilemedi');
+  }
+
+  /* Orta ve Zor (2026-12-09): zorluk hesaptan değil, yerine koyma adımından gelir. Bütün şekiller birim şeklin tam katıdır;
+     kesirli oran ve iki yandan şekil silme yoktur.
+     Orta 'zincir': A = B'ler, B = C'ler; A kaç C? (bir yerine koyma, sonra çarpma)
+     Zor 'toplam': A ve C ayrı ayrı B cinsinden; sorulan tarafta ikisi birden
+         'katman': C = A ile B'ler, A = B'ler; C'yi bulmak için önce A yerine konur
+         'cikar' : A ile B birlikte C'ler eder, B = C'ler; A'yı bulmak için B'nin payı çıkarılır
+     Şekil sırası: 0 = A, 1 = B, 2 = C. w: her şeklin birim şekil cinsinden değeri (açıklama için). */
+  function eqPlan(rng, level) {
+    const side = (a, b, c) => [a, b, c];
+    const row = (l, r) => (rng.chance(0.5) ? { left: l, right: r } : { left: r, right: l });
+    if (level === 2) {
+      // önce cevap seçilir (4, 6, 8, 9, 12 eşit olasılıkla), sonra ona uyan zincir: yoksa cevapların yarıdan çoğu 12 olurdu
+      const combos = [];
+      for (let a = 2; a <= 4; a++) for (let b = 2; b <= 4; b++) for (let c = 1; c <= 3; c++) if (a * b * c <= 12) combos.push([a, b, c]);
+      const target = rng.pick([4, 6, 8, 9, 12]), pickC = rng.pick(combos.filter((x) => x[0] * x[1] * x[2] === target));
+      const k1 = pickC[0], k2 = pickC[1], m = pickC[2];
+      const s1 = k1 === 2 && rng.chance(0.3) ? 2 : 1, s2 = k2 === 2 && rng.chance(0.3) ? 2 : 1;
+      return { kind: 'zincir', k1: k1, k2: k2, s1: s1, s2: s2, unit: 2, w: [k1 * k2, k2, 1],
+        rows: [row(side(s1, 0, 0), side(0, s1 * k1, 0)), row(side(0, s2, 0), side(0, 0, s2 * k2))], ask: side(m, 0, 0) };
+    }
+    const kind = rng.pick(['toplam', 'katman', 'cikar']);
+    if (kind === 'toplam') {
+      const k1 = rng.int(2, 4), k2 = rng.int(2, 4), a = rng.int(1, 2), c = rng.int(1, 2);
+      return { kind: kind, k1: k1, k2: k2, unit: 1, w: [k1, 1, k2], rows: [row(side(1, 0, 0), side(0, k1, 0)), row(side(0, 0, 1), side(0, k2, 0))], ask: side(a, 0, c) };
+    }
+    if (kind === 'katman') {
+      const k1 = rng.int(2, 3), j = rng.int(1, 2), c = rng.int(1, 2), a = rng.int(0, 1);
+      return { kind: kind, k1: k1, j: j, unit: 1, w: [k1, 1, k1 + j], rows: [row(side(1, 0, 0), side(0, k1, 0)), row(side(0, 0, 1), side(1, j, 0))], ask: side(a, 0, c) };
+    }
+    // A ile B birlikte 5 C; B = 2 ya da 3 C (üç şekil de farklı ağırlıkta kalsın diye toplam 5)
+    const j = rng.int(2, 3), t = 5, a = rng.int(1, 3), b = rng.int(0, 1);
+    return { kind: kind, j: j, t: t, unit: 2, w: [t - j, j, 1], rows: [row(side(1, 1, 0), side(0, 0, t)), row(side(0, 1, 0), side(0, 0, j))], ask: side(a, b, 0) };
+  }
+
   B.GEN.equiv = function (rng, level) {
-    const nT = level <= 1 ? 2 : 3,   /* Orta'da da üç şekil: iki şekille ikinci satır ilkinin tekrarı oluyordu */
-      nRows = [0, 1, 2, 2, 3][level], hi = [0, 4, 6, 8, 9][level];
+    const planned = level === 2 || level === 3, nT = planned ? 3 : level <= 1 ? 2 : 3;
     // artı yok (toplama işaretiyle karışır), yarım daire yok ("iki yarım bir daire" sezgisi); beşgen-altıgen, damla-kalp birlikte gelmez
     const shapes = S.pickShapes(rng, ['circle', 'square', 'triangle', 'star', 'heart', 'hexagon', 'diamond', 'pentagon', 'moon', 'drop'], nT), colors = rng.sample(PAL, nT);
     const figs = shapes.map((s, i) => ({ shape: s, color: colors[i] }));
-    const all = multisets(nT, 4);
-    let v, rows, ask, T, unit, n, consistent;
+    let P, consistent;
     for (let t = 0; ; t++) {
-      if (t > 2000) throw new Error('eşitlik sistemi üretilemedi');
-      v = Array.from({ length: nT }, () => rng.int(1, hi));
-      if (new Set(v).size < nT) continue;
-      rows = [];
-      let bad = false;
-      for (let r = 0; r < nRows && !bad; r++) {
-        const left = rng.pick(all.filter((c) => MULTI(c) >= 1 && MULTI(c) <= (level === 1 ? 3 : 4)));
-        const rights = all.filter((c) => valueOf(c, v) === valueOf(left, v) && JSON.stringify(c) !== JSON.stringify(left) && !c.some((x, i) => x > 0 && left[i] > 0));
-        if (!rights.length) { bad = true; break; }
-        rows.push({ left: left, right: rng.pick(rights) });
-      }
-      if (bad) continue;
-      // sorulan: sol tarafın toplamı, hangi şekilden kaç tanedir?
-      const qLeft = rng.pick(all.filter((c) => MULTI(c) >= 1 && MULTI(c) <= (level <= 2 ? 3 : 4) && c.filter((x) => x > 0).length <= (level >= 3 ? 2 : 1)));
+      if (t > 400) throw new Error('eşitlik sistemi üretilemedi');
+      P = planned ? eqPlan(rng, level) : eqRandom(rng, level);
+      if (planned && new Set(P.w).size < nT) continue;          // iki şekil aynı ağırlıkta olmasın
+      const n0 = valueOf(P.ask, planned ? P.w : [1, 1, 1]);
+      if (planned && (n0 < 2 || n0 > 12 || MULTI(P.ask) > 4)) continue;
       // sorulan taraf verilen bir satırın aynısıysa cevap o satırdan okunur: en az bir adım düşünmek gereksin
-      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-      if (rows.some((r) => same(r.left, qLeft) || same(r.right, qLeft))) continue;
-      const Tn = valueOf(qLeft, v), cand = [];
-      for (let u = 0; u < nT; u++) if (!qLeft[u] && Tn % v[u] === 0 && Tn / v[u] >= 2 && Tn / v[u] <= 12) cand.push(u);
-      if (!cand.length) continue;
-      const u = rng.pick(cand);
-      // her değer üçlüsü (1..14) satırları sağlıyorsa sorulan sayı aynı mı?
-      const answers = new Set(), good = [];
-      const tri = (vv) => {
-        if (rows.every((r) => valueOf(r.left, vv) === valueOf(r.right, vv))) {
-          const tt = valueOf(qLeft, vv);
-          answers.add(tt % vv[u] === 0 ? tt / vv[u] : -1);
-          good.push(vv.slice());
-        }
-      };
-      const rec = (i, cur) => { if (i === nT) { tri(cur); return; } for (let x = 1; x <= 14; x++) { cur.push(x); rec(i + 1, cur); cur.pop(); } };
-      rec(0, []);
-      if (answers.size !== 1 || answers.has(-1)) continue;
-      // her satır gerekli olmalı: bir satır atılınca cevap hâlâ tekse o satır boşunadır (aynı satırın tekrarı da böyle yakalanır)
-      const needed = rows.every((_, skip) => {
-        const rest = rows.filter((__, i) => i !== skip), as = new Set();
-        const rec2 = (i, cur) => {
-          if (as.size > 1) return;
-          if (i === nT) { if (rest.every((r) => valueOf(r.left, cur) === valueOf(r.right, cur))) { const tt = valueOf(qLeft, cur); as.add(tt % cur[u] === 0 ? tt / cur[u] : -1); } return; }
-          for (let x = 1; x <= 14; x++) { cur.push(x); rec2(i + 1, cur); cur.pop(); }
-        };
-        rec2(0, []);
-        return as.size > 1;
-      });
-      if (!needed) continue;
-      ask = qLeft; unit = u; T = Tn; n = Tn / v[u]; consistent = good;
-      break;
+      // (zincirde A = B'ler satırı varken "A kaç C?" sorulabilir: cevap o satırda yazmıyor)
+      const reads = (x, y) => sameSide(x, P.ask) && (!planned || y[P.unit] === MULTI(y));
+      if (P.rows.some((r) => reads(r.left, r.right) || reads(r.right, r.left))) continue;
+      consistent = eqCheck(nT, P.rows, P.ask, P.unit);
+      if (consistent) break;
     }
-    // en küçük tam sayı çözümü (açıklama için)
-    consistent.sort((a, b) => a.reduce((x, y) => x + y, 0) - b.reduce((x, y) => x + y, 0));
-    const small = consistent[0], size = 34, gap = 6;
+    const rows = P.rows, ask = P.ask, unit = P.unit, small = consistent[0], n = valueOf(ask, small) / small[unit];
+    const size = 34, gap = 6;
     const items = (counts) => { const a = []; counts.forEach((c, i) => { for (let k = 0; k < c; k++) a.push(i); }); return a; };
     const width = (list) => list.length * (size + gap);
     const eq = (x, y) => S.label(x, y, '=', 34);
@@ -183,11 +225,42 @@
       drawList(items(ask), 8 + maxL - width(items(ask)), yq) + eq(8 + maxL + 20, yq + size / 2) + S.qtile(8 + maxL + 40, yq - 3, size + 6) + S.figAt(figs[unit], 8 + maxL + 40 + size + 12, yq, size);
     const q = { stem: S.svg(W, H + 14, inner, { maxW: Math.min(W * 1.25, 420) }) };
     q.prompt = 'Aynı şekiller hep aynı ağırlıkta. Son eşitlikte soru işaretinin yerine kaç tane gelmeli?';
-    q.meta = { nT: nT, rows: rows, ask: ask, unit: unit, answer: n, small: small };
-    const nm = (i) => S.name(figs[i]);
-    q.explain = 'Şekillere değer verelim: ' + figs.map((f, i) => S.name(f) + ' = ' + small[i]).join(', ') + '. ' +
-      rows.map((r) => valueOf(r.left, small) + ' = ' + valueOf(r.right, small)).join(', ') + ' eşitlikleri bu değerlerle doğru. Sorudaki sol taraf ' + valueOf(ask, small) + ' eder; bir ' + nm(unit) + ' ' + small[unit] + ' olduğu için ' + valueOf(ask, small) + ' ÷ ' + small[unit] + ' = ' + n + ' tane gerekir.';
-    return Q.finishNum(rng, q, n, { min: 1, prefer: [n + 1, n - 1, n + 2, MULTI(ask)] });
+    q.meta = { nT: nT, rows: rows, ask: ask, unit: unit, answer: n, small: small, kind: P.kind || 'serbest' };
+    const nm = (i) => S.name(figs[i]), U = nm(unit);
+    // "bir X = k Y" (satır iki katıyla verildiyse önce yarıya indirilir)
+    const one = (x, k, y, s) => (s > 1 ? s + ' ' + nm(x) + ' = ' + s * k + ' ' + nm(y) + ', yani bir ' + nm(x) + ' = ' + k + ' ' + nm(y) + '. ' : 'Bir ' + nm(x) + ' = ' + k + ' ' + nm(y) + '. ');
+    // sorulan taraf, birim şekil cinsinden: "2 A ve 1 C var: 2 × 3 + 4 = 10 B"
+    const total = (w) => {
+      const parts = [], sum = [];
+      ask.forEach((c, i) => { if (c) { parts.push(c + ' ' + nm(i)); sum.push(c > 1 ? c + ' × ' + w[i] : String(w[i])); } });
+      if (parts.length === 1 && MULTI(ask) === 1) return 'Cevap ' + n + '.';
+      return 'Soruda ' + parts.join(' ve ') + ' var: ' + sum.join(' + ') + ' = ' + n + ' ' + U + '.';
+    };
+    const prefer = [n + 1, n - 1, n + 2, MULTI(ask)];
+    if (P.kind === 'zincir') {
+      q.explain = one(0, P.k1, 1, P.s1) + one(1, P.k2, 2, P.s2) + 'Her ' + nm(1) + ' yerine ' + P.k2 + ' ' + U + ' koy: bir ' + nm(0) + ' = ' + P.k1 + ' × ' + P.k2 + ' = ' + P.w[0] + ' ' + U + '. ' + total(P.w);
+      prefer.push(P.k1 + P.k2, ask[0] * P.k1, ask[0] * P.k2);          // çarpmak yerine toplamak, tek eşitlikte kalmak
+    } else if (P.kind === 'toplam') {
+      q.explain = one(0, P.k1, 1) + one(2, P.k2, 1) + total(P.w);
+      prefer.push(P.k1 + P.k2, ask[0] * P.k1, ask[2] * P.k2);
+    } else if (P.kind === 'katman') {
+      q.explain = one(0, P.k1, 1) + 'Bir ' + nm(2) + ' = bir ' + nm(0) + ' ve ' + P.j + ' ' + U + '; ' + nm(0) + ' yerine ' + P.k1 + ' ' + U + ' koy: ' + P.k1 + ' + ' + P.j + ' = ' + P.w[2] + ' ' + U + '. ' + total(P.w);
+      prefer.push(ask[2] * P.k1, ask[2] * (P.j + 1), P.w[2]);
+    } else if (P.kind === 'cikar') {
+      q.explain = one(1, P.j, 2) + 'Bir ' + nm(0) + ' ile bir ' + nm(1) + ' birlikte ' + P.t + ' ' + U + ' ediyor. ' + 'Bunun ' + P.j + ' tanesi ' + nm(1) + '; kalan ' + P.t + ' − ' + P.j + ' = ' + P.w[0] + ' ' + U + ' bir ' + nm(0) + ' eder. ' + total(P.w);
+      prefer.push(ask[0] * P.t, ask[0] * P.j, P.t);
+    } else {
+      // tek eşitlik (Kolay): sorulan şeklin bir tanesi kaç birim eder?
+      const r = rows[0], x = ask.findIndex((c) => c > 0), sx = r.left[x] ? r.left : r.right, su = sx === r.left ? r.right : r.left;
+      if (level <= 1 && sx[x] === MULTI(sx) && su[unit] === MULTI(su) && su[unit] % sx[x] === 0) {
+        const k = su[unit] / sx[x];
+        q.explain = one(x, k, unit, sx[x]) + (ask[x] > 1 ? 'Soruda ' + ask[x] + ' ' + nm(x) + ' var: ' + ask[x] + ' × ' + k + ' = ' + n + ' ' + U + '.' : 'Cevap ' + n + '.');
+      } else {
+        q.explain = 'Şekillere değer verelim: ' + figs.map((f, i) => S.name(f) + ' = ' + small[i]).join(', ') + '. ' +
+          rows.map((rr) => valueOf(rr.left, small) + ' = ' + valueOf(rr.right, small)).join(', ') + ' eşitlikleri bu değerlerle doğru. Sorudaki sol taraf ' + valueOf(ask, small) + ' eder; bir ' + U + ' ' + small[unit] + ' olduğu için ' + valueOf(ask, small) + ' ÷ ' + small[unit] + ' = ' + n + ' tane gerekir.';
+      }
+    }
+    return Q.finishNum(rng, q, n, { min: 1, prefer: prefer });
   };
 
   if (typeof module !== 'undefined') module.exports = B;

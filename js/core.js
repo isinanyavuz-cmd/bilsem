@@ -61,7 +61,7 @@
     { id: 'shadow', core: true, area: 'dikkat', name: 'Gölge Bulma', desc: 'Resmin gölgesi hangisi?', tip: 'Renkleri unut, yalnızca dış çizgiye bak. Parçaların yerini, yönünü ve boyunu tek tek kontrol et.' },
     { id: 'sudoku', area: 'sozel', name: 'Mini Sudoku', desc: 'Her renk bir kez', tip: 'Soru işaretinin satırına ve sütununa bak: orada olan renkler olamaz. Kutudaki renkleri de ele.' },
     { id: 'cipher', core: true, area: 'sozel', name: 'Şekil Şifresi', desc: 'Şifre kuralını bul', tip: 'Örnekte her şeklin yerine hangi şeklin yazıldığına bak. Bir şeklin yeni şeklini bulunca aynı kuralı alttaki satıra uygula. Şifreli satır tersten yazılıyorsa sondan başa doğru oku.' },
-    { id: 'equiv', core: true, area: 'sayisal', name: 'Eşitlik', desc: 'Şekillerle denge kur', tip: 'Her şekle bir sayı değeri ver ve eşitlikleri tutturmaya çalış. Sonra son eşitliğin sol tarafının değerini bul.' },
+    { id: 'equiv', core: true, area: 'sayisal', name: 'Eşitlik', desc: 'Şekillerle denge kur', tip: 'Bir eşitlikte öğrendiğini öbüründe kullan: bir şeklin yerine ona eşit olan şekilleri koy. Hepsi aynı cins şekle dönünce say.' },
     { id: 'path', area: 'sozel', name: 'Ok Yolu', desc: 'Okları takip et', tip: 'Parmağını başlangıç karesine koy ve her ok için bir kare ilerle.' },
     { id: 'balance', area: 'sozel', name: 'Terazi', desc: 'Hangisi daha ağır?', tip: 'Terazinin aşağı inen kefesi daha ağırdır. Şekilleri ağırdan hafife doğru sıraya diz.' },
   ];
