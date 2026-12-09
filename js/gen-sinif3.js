@@ -457,11 +457,12 @@
     return Q.finish(rng, q, right, ds, 4, { need: { ok: few, count: Math.min(ds.slice(0, 8).filter(few).length, rng.int(1, 2)) } });
   }
 
-  B.GEN.overlay = function (rng, level) {
+  B.GEN.overlay = function (rng, level, opt) {
+    const usta = !!(opt && opt.usta);   // Usta turu: 5x5 üç kâğıt (çevirme yok, zorluk kalabalıktan)
     // dördüncü dalga: Orta ve Zor'da %35 yarım kareli kâğıtlar
     if ((level === 2 || level === 3) && rng.chance(0.35)) return halfOverlay(rng, level);
     // Zorluk çevirmeden değil kalabalıktan gelir (Sinan 2026-12-05): Kolay 3x3 iki kâğıt, Orta 4x4 iki kâğıt, Zor 4x4 üç kâğıt.
-    const n = level === 1 ? 3 : 4, ns = level === 3 ? 3 : level === 4 ? rng.int(2, 3) : 2, p = n === 3 ? 0.3 : ns === 3 ? 0.2 : 0.24;
+    const n = usta ? 5 : level === 1 ? 3 : 4, ns = level === 3 ? 3 : level === 4 ? rng.int(2, 3) : 2, p = usta ? 0.17 : n === 3 ? 0.3 : ns === 3 ? 0.2 : 0.24;
     let sheets, rots, result, plain;
     for (let t = 0; ; t++) {
       if (t > 400) throw new Error('kâğıtlar üretilemedi');

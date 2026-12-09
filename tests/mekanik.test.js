@@ -230,3 +230,18 @@ test('birleştirme: günün bölüm turu sayacı (günlük hedef) kaybolmaz', ()
   assert.strictEqual(U.merge(a, b).days[k].tur, 1);
   assert.strictEqual(U.merge(b, a).days[k].tur, 1);
 });
+
+test('usta işareti: yıldızı değiştirmez, kayıtta ve iki cihaz birleşiminde korunur', () => {
+  const s = fresh();
+  s.setStar('matrix', 3);
+  assert.strictEqual(s.setUsta('matrix'), true);
+  assert.strictEqual(s.setUsta('matrix'), false, 'ikinci kez yeni sayılmaz');
+  assert.strictEqual(s.data.cats.matrix.yz, 3);
+  const a = JSON.parse(JSON.stringify(s.data)), b = U.blank();
+  b.cats.matrix = Object.assign(JSON.parse(JSON.stringify(a.cats.matrix)), { seen: 9 });
+  delete b.cats.matrix.usta;
+  a.ts = 1; b.ts = 2;
+  assert.strictEqual(U.merge(a, b).cats.matrix.usta, 1);
+  assert.strictEqual(U.merge(b, a).cats.matrix.usta, 1);
+  assert.strictEqual(U.parse(JSON.stringify(a)).cats.matrix.usta, 1);
+});

@@ -289,7 +289,7 @@ test('şekil tablosu (üst üste koyma): üçüncü sütun ilk ikisinin birleşi
   let seen = 0;
   for (const lv of [3, 4]) for (let seed = 1; seed <= RUNS; seed++) {
     const q = gen('matrix', lv, seed), m = q.meta;
-    if (!m) continue;
+    if (!m || !m.rows) continue;
     seen++;
     m.rows.forEach((row) => row[2].forEach((line, r) => line.forEach((v, c) => {
       const a = row[0][r][c], b = row[1][r][c];
@@ -583,4 +583,24 @@ test('gölge Kolay: havuz geniş (eskiden 74 soruda bitiyordu)', () => {
   const s = new Set();
   for (let seed = 1; seed <= 2000; seed++) s.add(B.qKey(gen('shadow', 1, seed)));
   assert.ok(s.size > 600, 'farklı soru: ' + s.size);
+});
+
+/* ---------- Usta turu (2026-12-09) ---------- */
+test('usta turu: yalnız pilot türlerde, sorular en zor ailelerden ve Zor kademesi sayılır', () => {
+  assert.deepStrictEqual(B.USTA, ['matrix', 'overlay']);
+  assert.deepStrictEqual([5, 7, 10].map(B.ustaNeed), [4, 6, 8]);
+  for (let seed = 1; seed <= 60; seed++) {
+    const round = B.makeRound(B.ustaSpecs('matrix', 5), new B.RNG(seed));
+    assert.strictEqual(round.length, 5);
+    round.forEach((q) => { assert.ok(q.usta && q.level === 3); assert.ok(['xor', 'latin4', 'latin3'].includes(q.meta.kind), q.meta.kind); });
+    assert.strictEqual(new Set(round.map(B.qKey)).size, 5);
+  }
+  const mk = {};
+  for (let seed = 1; seed <= 300; seed++) mk[B.generate('matrix', 3, new B.RNG(seed), { usta: true }).meta.kind] = 1;
+  assert.deepStrictEqual(Object.keys(mk).sort(), ['latin3', 'latin4', 'xor']);
+  const kinds = {};
+  for (let seed = 1; seed <= 200; seed++) { const q = B.generate('overlay', 3, new B.RNG(seed), { usta: true }); kinds[q.meta.n] = 1; if (q.meta.rots) assert.ok(q.meta.rots.every((v) => !v), 'usta turunda çevirme yok'); if (q.meta.n === 5) assert.strictEqual(q.meta.sheets.length, 3); }
+  assert.ok(kinds[5], '5x5 üç kâğıt çıkmalı');
+  // usta seçeneği verilmezse üreticiler eskisi gibi
+  for (let seed = 1; seed <= 100; seed++) assert.ok(['latin3', 'sum', 'union'].includes(gen('matrix', 3, seed).meta.kind));
 });
