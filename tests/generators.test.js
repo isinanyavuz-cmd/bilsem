@@ -549,13 +549,15 @@ test('desen tamamlama (Zor): döner desen yok', () => {
   for (let seed = 1; seed <= 300; seed++) { const m = gen('fillgap', 3, seed).meta; assert.ok(m.pic ? ['halka', 'duvar', 'capraz'].includes(m.kind) : ['mirror', 'half'].includes(m.kind)); }
 });
 
-test('meyve işlemleri: Zor kademede iki bilinmeyenli denklem yok, zincir adım adım çözülür', () => {
+test('meyve işlemleri: Zor kademede iki bilinmeyenli denklem yok; üç satır, karşılaştırma ve yerine koyma', () => {
   const kinds = {};
   for (let i = 0; i < 300; i++) {
     const q = gen('fruit', 3, 4000 + i);
     kinds[q.meta.kind] = 1;
-    assert.ok(['four', 'mix', 'geri'].includes(q.meta.kind), q.meta.kind);
+    assert.ok(['ikili', 'kat', 'mix'].includes(q.meta.kind), q.meta.kind);
     assert.ok(q.meta.ans > 0);
+    assert.strictEqual(q.meta.lines.length, 4, 'Zor: üç bilgi satırı ve soru (uzun zincir 4. kademede)');
+    assert.strictEqual(new Set(Object.values(q.meta.vals)).size, 4, 'resimlerin değerleri farklı');
   }
   assert.strictEqual(Object.keys(kinds).length, 3);
 });

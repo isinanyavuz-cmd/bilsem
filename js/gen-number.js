@@ -155,7 +155,7 @@
     const vmax = [0, 5, 6, 6, 7][level], v = rng.sample(Array.from({ length: vmax }, (_, i) => i + 1), 4);   // kâğıt kalem gerekmesin
     let a = v[0], b = v[1], c = v[2], d = v[3];
     let lines, ans, why, prefer;
-    const kind = rng.pick([null, ['chain', 'sum', 'triple'], ['all', 'sub', 'elim'], ['four', 'mix', 'geri'], ['tri', 'ratio', 'swap', 'sumdiff']][level]);   // iki bilinmeyenli denklem (swap, sumdiff) 3. sınıf için ağır: yalnız 4. kademede
+    const kind = rng.pick([null, ['chain', 'sum', 'triple'], ['all', 'sub', 'elim'], ['ikili', 'kat', 'mix'], ['tri', 'ratio', 'swap', 'sumdiff', 'four', 'geri']][level]);   // iki bilinmeyenli denklem (swap, sumdiff) 3. sınıf için ağır: yalnız 4. kademede
     const A = S.Obj.icon(fr.A), Bq = S.Obj.icon(fr.B), C = S.Obj.icon(fr.C), D = S.Obj.icon(fr.D);
 
     if (kind === 'chain') {
@@ -196,6 +196,22 @@
       lines = [['A', '+', 'A', '=', 2 * a], ['B', '+', 'B', '=', 'A'], ['A', '+', 'B', '+', 'C', '=', a + b + c], ['C', '=', '?']];
       ans = c; prefer = [a, b, a + b];
       why = A + ' + ' + A + ' = ' + 2 * a + ' ise ' + A + ' = ' + a + '. İki ' + Bq + ' bir ' + A + ' ediyorsa ' + Bq + ' = ' + b + '. ' + a + ' + ' + b + ' + ' + C + ' = ' + (a + b + c) + ' ise ' + C + ' = ' + c + '.';
+    } else if (kind === 'ikili') {
+      /* Zor (Sinan 2026-12-09): satır az, sayı küçük, ama satırlar cevabı doğrudan vermez.
+         İki satır karşılaştırılır (fark bir resim), sonra bir resim öbürünün cinsinden bulunur. */
+      b = rng.pick([2, 4, 6]); c = b / 2;
+      const rest = rng.shuffle([1, 2, 3, 4, 5, 6].filter((x) => x !== b && x !== c)); a = rest[0]; d = rest[1];
+      lines = [['A', '+', 'A', '+', 'B', '=', 2 * a + b], ['A', '+', 'B', '=', a + b], ['C', '+', 'C', '=', 'B'], ['A', '+', 'B', '+', 'C', '=', '?']];
+      ans = a + b + c; prefer = [a + b, 2 * a + b, a + 2 * b, a + c];
+      why = 'İlk iki satırın farkı bir ' + A + ': ' + (2 * a + b) + ' − ' + (a + b) + ' = ' + a + '. ' + a + ' + ' + Bq + ' = ' + (a + b) + ' ise ' + Bq + ' = ' + b + '. İki ' + C + ' bir ' + Bq + ' ediyorsa ' + C + ' = ' + c + '. Toplam ' + a + ' + ' + b + ' + ' + c + ' = ' + ans + '.';
+    } else if (kind === 'kat') {
+      /* Bir resim öbürünün cinsinden verilir; ikinci satırda yerine konur (üç B), sonra üçüncü resim bulunur. */
+      b = rng.pick([1, 2, 3]); a = 2 * b;
+      const rest = rng.shuffle([1, 2, 3, 4, 5, 6].filter((x) => x !== a && x !== b)); c = rest[0]; d = rest[1];
+      lines = [['B', '+', 'B', '=', 'A'], ['A', '+', 'B', '=', a + b], ['A', '+', 'C', '+', 'C', '=', a + 2 * c], ['A', '+', 'C', '=', '?']];
+      ans = a + c; prefer = [a + b, b + c, a + 2 * c, c];
+      why = 'Bir ' + A + ' iki ' + Bq + ' ediyor; ikinci satırda ' + A + ' yerine iki ' + Bq + ' koyunca üç ' + Bq + ' ' + (a + b) + ' eder, yani ' + Bq + ' = ' + b + ' ve ' + A + ' = ' + a + '. ' +
+        a + ' + ' + C + ' + ' + C + ' = ' + (a + 2 * c) + ' ise ' + C + ' = ' + c + '. ' + a + ' + ' + c + ' = ' + ans + '.';
     } else if (kind === 'four') {
       if (c < d) { const t = c; c = d; d = t; }
       lines = [['A', '+', 'A', '+', 'A', '=', 3 * a], ['A', '+', 'B', '+', 'B', '=', a + 2 * b], ['B', '+', 'C', '+', 'C', '=', b + 2 * c], ['C', '−', 'D', '=', c - d], ['A', '+', 'D', '=', '?']];

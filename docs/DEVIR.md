@@ -182,7 +182,8 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
 - Küp Açılımı, Meyveli İşlem, Küpün Yüzünü Bul (2026-12-09, Enes'in verisiyle): Küp Açılımı'nda Orta (üç ince çeldirici) Zor'dan zordu.
   Şimdi Kolay 3 bariz yanlış, Orta 1 ince + 2 bariz, Zor yarı yarıya 3 ince çeldirici ya da renkli açılımda karşı yüz (`meta.kind` hangi/karsi);
   açıklamada yanlış şıkların üst üste binen kareleri kırmızı gösterilir. Meyveli İşlem Zor'da iki bilinmeyenli denklemler (swap, sumdiff) 4. kademeye gitti;
-  Zor = four, mix, geri (çıkarmalı uzun zincir). Küpün Yüzünü Bul açıklaması komşuları resim resim sayar; Kolay bilerek 3 görünümde kaldı
+  Zor = ikili, kat, mix: üç bilgi satırı, sayılar en çok 6, satırlar karşılaştırılır ya da bir resim öbürünün cinsinden verilir
+  (Sinan 2026-12-09: rakam basit, satır az, düşünme adımı çok). Uzun zincirler (four, geri) 4. kademede, Usta turu için bekliyor. Küpün Yüzünü Bul açıklaması komşuları resim resim sayar; Kolay bilerek 3 görünümde kaldı
   (2 görünümde cevap "resimde olmayan renk" oluyordu). Denetim panelinde bu üç türün soru numaraları kaydı.
 - Kademe ayrımı (2026-12-09, Grok incelemesi doğrulandı): komşu kademe testi artık 30 türün hepsine bakar. Döndürme'de resimli soru Kolay'da yalnız kil resim,
   Orta'da harf/rakam/bayrak, Zor'da iki çeyrek tur. Ayna'da saat Orta'da çeyreklerde, Zor'da ara dakikalarda. Simetriyi bozan kare Orta'da tek renk dikey/yatay,
