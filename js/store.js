@@ -91,6 +91,7 @@
   const TEKRAR_GUN = [1, 3, 7];
   const BILET_HER = 3;          // keşif bileti: her 3 geçilen bölümde 1
   const DENEME_ILK_GUN = 14;    // deneme sınavı ilk çalışma gününden bu kadar gün sonra açılır (bütün bölümler geçildiyse beklenmez)
+  const UZUN_GUN = 7;           // Günün Görevi'nde "Uzun zaman oldu" etiketi: tür en az bu kadar gündür görülmediyse
   const DENEME_ARA = 3;         // sonra bu kadar günde bir kısa deneme (Sinan 2026-12-09: "3 günde bir deneme olsun")
   function normTekrar(t) {
     const out = {};
@@ -564,13 +565,40 @@
       return d.sure;
     },
     todayTime() { const d = this.data.days[dayKey()]; return (d && d.sure) || 0; },
+    /* Türlerin son görülme anı (ms): geçmişteki son cevabın damgası; hiç çözülmemiş ya da damgasız: 0. */
+    lastSeen() {
+      const out = {};
+      Bilsem.CATS.forEach((c) => {
+        const h = (this.data.cats[c.id] || {}).hist;
+        out[c.id] = Array.isArray(h) && h.length && Array.isArray(h[h.length - 1]) ? Number(h[h.length - 1][4]) || 0 : 0;
+      });
+      return out;
+    },
+    /* Günün Görevi'nde sorunun kademesi (rapor M-03): seviyenin (θ) tam kısmı, kesir kısmı kadar olasılıkla bir üstü.
+       θ = 2,7 ise %70 Zor, %30 Orta. Eskiden yalnız tam kısım kullanılıyordu: tek yanlış çocuğu günlerce Orta'da tutuyordu. */
+    gorevKademe(id, rng) {
+      const th = Number(this.cat(id).skill) || 1, f = Math.floor(th);
+      return Math.max(1, Math.min(Bilsem.TOP || 3, f + (rng.next() < th - f ? 1 : 0)));
+    },
     /* Günün görevi: az çalışılan ve zorlanılan kategoriler daha sık gelir. Tekrar zamanı gelen türler (planlı tekrar)
        önce yerleşir: n sorunun en çok %60'ı (5 soruda 3; 2026-12-09'a kadar %40), `tekrar: true` işaretli.
-       Kalan yerler ağırlıklı çekilir: son cevaplarda zorlanılan tür 4 kata kadar sık gelir. */
+       Sonra (5 ve daha uzun görevde) bir yer, en az bir kez çözülmüş türler arasında en uzun süredir görülmeyene ayrılır
+       (rapor M-03: doğru yapılan türe de geri dönülsün); 7 günden eskiyse `uzun: true` işaretli.
+       Kalan yerler ağırlıklı çekilir: son cevaplarda zorlanılan tür 4 kata kadar sık gelir. Kademe: gorevKademe. */
     dailyPlan(rng, n) {
       const due = this.dueReviews().slice(0, Math.max(1, Math.floor(n * 0.6)));
-      const plan0 = due.map((id) => ({ type: id, level: this.workLevel(id), tekrar: true }));
-      const pool = Bilsem.CATS.filter((c) => due.indexOf(c.id) < 0).map((c) => {
+      const plan0 = due.map((id) => ({ type: id, level: this.gorevKademe(id, rng), tekrar: true }));
+      if (n >= 5 && plan0.length < n) {
+        const last = this.lastSeen();
+        const aday = rng.shuffle(Bilsem.CATS.map((c) => c.id).filter((id) => due.indexOf(id) < 0 && (this.data.cats[id] || {}).seen > 0))
+          .sort((a, b) => last[a] - last[b]);
+        if (aday.length) {
+          const id = aday[0], sp = { type: id, level: this.gorevKademe(id, rng) };
+          if (Date.now() - last[id] >= UZUN_GUN * 86400000) sp.uzun = true;
+          plan0.push(sp);
+        }
+      }
+      const pool = Bilsem.CATS.filter((c) => !plan0.some((p) => p.type === c.id)).map((c) => {
         const s = this.cat(c.id);
         const recent = s.recent.slice(-10);
         const acc = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0.5;
@@ -581,7 +609,7 @@
         let r = rng.next() * pool.reduce((a, p) => a + p.w, 0), i = 0;
         while (i < pool.length - 1 && r >= pool[i].w) { r -= pool[i].w; i++; }
         const p = pool.splice(i, 1)[0];
-        plan.push({ type: p.id, level: this.workLevel(p.id) });
+        plan.push({ type: p.id, level: this.gorevKademe(p.id, rng) });
       }
       return plan;
     },
@@ -611,7 +639,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
+  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -210,8 +210,9 @@
   function makeItems(specs) {
     // tekrar engeli ve benzer soruları aralama core.js'de (B.makeRound); testler de aynı yolu kullanır
     // tekrar: Günün Görevi'nde planlı tekrar sorusu (planda her tür bir kez geçer, türüne göre eşlenir)
-    const rev = specs.filter((sp) => sp.tekrar).map((sp) => sp.type);
-    return B.makeRound(specs, rng).map((q) => ({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '', tekrar: rev.indexOf(q.type) >= 0 }));
+    // uzun: Günün Görevi'nde uzun süredir görülmeyen tür (Store.dailyPlan)
+    const rev = specs.filter((sp) => sp.tekrar).map((sp) => sp.type), uzun = specs.filter((sp) => sp.uzun).map((sp) => sp.type);
+    return B.makeRound(specs, rng).map((q) => ({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '', tekrar: rev.indexOf(q.type) >= 0, uzun: uzun.indexOf(q.type) >= 0 }));
   }
   function begin(s) {
     stopTimers();
@@ -557,7 +558,7 @@
         (exam ? '' : '<button type="button" class="btn btn-ghost" data-act="memo-done">Hazırım</button>') + '</div>';
     }
     const answered = it.chosen != null && !exam, last = ses.idx === ses.items.length - 1;
-    const tag = exam ? '' : '<span class="q-tag' + (it.tekrar ? ' tekrar-tag' : '') + '">' + (it.tekrar ? 'Tekrar · ' : '') + cat.name + ' · ' + (q.usta ? 'Usta' : B.LEVEL_NAMES[q.level]) + '</span>';   // gerçek sınavda tür ve kademe yazmaz
+    const tag = exam ? '' : '<span class="q-tag' + (it.tekrar || it.uzun ? ' tekrar-tag' : '') + '">' + (it.tekrar ? 'Tekrar · ' : it.uzun ? 'Uzun zaman oldu · ' : '') + cat.name + ' · ' + (q.usta ? 'Usta' : B.LEVEL_NAMES[q.level]) + '</span>';   // gerçek sınavda tür ve kademe yazmaz
     const prompt = '<div class="q-prompt"><h1>' + q.prompt + '</h1>' +
       (trVoice ? '<button type="button" class="icon-btn" data-act="speak" aria-label="Soruyu sesli oku">' + I.sound + '</button>' : '') + '</div>';
     const stem = q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '';
