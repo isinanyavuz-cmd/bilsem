@@ -212,7 +212,8 @@
     // tekrar: Günün Görevi'nde planlı tekrar sorusu (planda her tür bir kez geçer, türüne göre eşlenir)
     // uzun: Günün Görevi'nde uzun süredir görülmeyen tür (Store.dailyPlan)
     const rev = specs.filter((sp) => sp.tekrar).map((sp) => sp.type), uzun = specs.filter((sp) => sp.uzun).map((sp) => sp.type);
-    return B.makeRound(specs, rng).map((q) => ({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '', tekrar: rev.indexOf(q.type) >= 0, uzun: uzun.indexOf(q.type) >= 0 }));
+    // serit: Usta'da sayı cevaplı soru rakam şeridiyle yazılır (B.seritMi); girdi: yazılan rakamlar, girilen: onaylanan sayı
+    return B.makeRound(specs, rng).map((q) => ({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '', tekrar: rev.indexOf(q.type) >= 0, uzun: uzun.indexOf(q.type) >= 0, serit: B.seritMi(q), girdi: '' }));
   }
   function begin(s) {
     stopTimers();
@@ -589,6 +590,34 @@
     const burst = mode === 'done' && i === it.chosen && i === q.answer ? '<span class="burst" aria-hidden="true">' + '<i></i>'.repeat(8) + '</span>' : '';
     return '<button type="button" class="' + cls + '"' + attr + '><span class="opt-letter">' + LETTERS[i] + '</span>' + q.options[i].html + burst + '</button>';
   }
+  /* Sayı şeridi (S-05): üstte yazılan sayı, altta 1-9, 0, sil ve Tamam. Bitince yazılan sayı yeşil ya da kırmızı. */
+  const dogruSayi = (q) => q.options[q.answer].value;
+  function seritHtml(q, it, done) {
+    if (done) {
+      const ok = it.chosen === q.answer;
+      return '<div class="serit serit-bitti"><span class="serit-goster ' + (ok ? 'ok' : 'no') + '">' + (it.girilen != null ? it.girilen : '–') + '</span>' +
+        (ok ? '' : '<span class="serit-dogru">Doğru cevap: <b>' + dogruSayi(q) + '</b></span>') + '</div>';
+    }
+    const tus = (d) => '<button type="button" class="serit-tus" data-act="rakam" data-d="' + d + '">' + d + '</button>';
+    return '<div class="serit" role="group" aria-label="Cevabı rakamlarla yaz"><span class="serit-goster" aria-live="polite">' + (it.girdi ? esc(it.girdi) : '<i>?</i>') + '</span>' +
+      '<div class="serit-tuslar">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(tus).join('') +
+      '<button type="button" class="serit-tus serit-sil" data-act="rakam-sil" aria-label="Son rakamı sil"' + (it.girdi ? '' : ' disabled') + '>⌫</button></div>' +
+      '<button type="button" class="btn btn-sun serit-tamam" data-act="rakam-tamam"' + (it.girdi ? '' : ' disabled') + '>Tamam</button></div>';
+  }
+  function seritYaz(d) {
+    const it = cur();
+    if (!it || !it.serit || view !== 'quiz' || it.chosen != null || it.intro || (it.q.memo && !it.memoSeen)) return;
+    if (d === 'sil') it.girdi = it.girdi.slice(0, -1);
+    else if (it.girdi === '0') it.girdi = d;
+    else if (it.girdi.length < B.SERIT_MAX) it.girdi += d;
+    render();
+  }
+  function seritTamam() {
+    const it = cur();
+    if (!it || !it.serit || view !== 'quiz' || it.chosen != null || !it.girdi) return;
+    it.girilen = Number(it.girdi);
+    pick(B.seritCevap(it.q, it.girilen));
+  }
   function optsHtml(q, it, mode) {
     return '<div class="opts opts-' + q.options.length + (q.layout === 'wide' ? ' opts-wide' : '') + '">' +
       q.options.map((_, i) => optBtn(q, it, i, mode)).join('') + '</div>';
@@ -619,14 +648,14 @@
     const stem = q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '';
     let html = '<div class="page quiz' + (q.type === 'cubes' ? ' quiz-cubes' : '') + '"' + area + '>' + quizTop() +
       '<div class="q-head">' + tag + prompt + '</div>' + stem +
-      optsHtml(q, it, exam ? 'exam' : answered ? 'done' : 'live');
+      (it.serit && !exam ? seritHtml(q, it, answered) : optsHtml(q, it, exam ? 'exam' : answered ? 'done' : 'live'));
     /* İsteğe bağlı ipucu (önerisi 9): yalnız alıştırma ve Günün Görevi'nde; yıldızı düşürmez */
     if (!exam && !answered) html += it.hint ? '<p class="tip ipucu" role="status"><b>İpucu:</b> ' + cat.tip + '</p>'
       : '<div class="ipucu-row"><button type="button" class="btn btn-ghost btn-sm" data-act="hint">İpucu</button></div>';
     if (answered) {
       const ok = it.chosen === q.answer;
       html += '<div class="fb ' + (ok ? 'fb-ok' : 'fb-no') + '" role="status">' + enes(ok ? 'sevinc' : 'selam') +
-        '<div class="fb-msg"><b>' + it.msg + '</b>' + (it.combo ? '<span class="combo">' + I.flame + it.combo + '</span>' : '') + (ok ? '' : 'Doğru cevap ' + LETTERS[q.answer] + ' şıkkı. ') + q.explain + '</div>' +
+        '<div class="fb-msg"><b>' + it.msg + '</b>' + (it.combo ? '<span class="combo">' + I.flame + it.combo + '</span>' : '') + (ok ? '' : it.serit ? 'Doğru cevap ' + dogruSayi(q) + '. ' : 'Doğru cevap ' + LETTERS[q.answer] + ' şıkkı. ') + q.explain + '</div>' +
         '<button type="button" class="btn btn-sun" data-act="next">' + (last ? 'Bitir' : 'Devam') + '</button></div>';
     }
     if (exam) {
@@ -1173,13 +1202,13 @@
       const st = it.chosen == null ? 'blank' : it.chosen === q.answer ? 'ok' : 'no';
       const badge = { blank: 'Boş bıraktın', ok: 'Doğru', no: 'Yanlış' }[st];
       const lead = st === 'blank' ? 'Bu soruyu boş bıraktın. Doğru cevap yeşil olan ' + LETTERS[q.answer] + ' şıkkı.'
-        : st === 'ok' ? 'Doğru cevapladın.' : 'Sen ' + LETTERS[it.chosen] + ' şıkkını seçtin. Doğru cevap ' + LETTERS[q.answer] + ' şıkkı.';
+        : st === 'ok' ? 'Doğru cevapladın.' : it.serit ? 'Sen ' + it.girilen + ' yazdın. Doğru cevap ' + dogruSayi(q) + '.' : 'Sen ' + LETTERS[it.chosen] + ' şıkkını seçtin. Doğru cevap ' + LETTERS[q.answer] + ' şıkkı.';
       const n = ses.items.length;
       body = '<div class="sheet-head"><div><h2>Soru ' + (i + 1) + ' <span class="rv-state rv-' + st + '">' + badge + '</span></h2><p>' + cat.name + ' · ' + (q.usta ? 'Usta' : B.LEVEL_NAMES[q.level]) + '</p></div>' + closeBtn + '</div>' +
         '<p class="rv-prompt">' + q.prompt + '</p>' +
         (q.memo ? '<div class="paper stem">' + q.memo.html + '</div>' : '') +
         (q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '') +
-        optsHtml(q, it, 'done') +
+        (it.serit ? seritHtml(q, it, true) : optsHtml(q, it, 'done')) +
         '<p class="tip' + (st === 'blank' ? ' tip-blank' : '') + '"><b>' + lead + '</b> ' + q.explain + '</p>' +
         '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="review" data-i="' + (i - 1) + '"' + (i === 0 ? ' disabled' : '') + '>Önceki soru</button>' +
         '<span class="rv-pos">Soru ' + (i + 1) + ' / ' + n + '</span>' +
@@ -1307,6 +1336,9 @@
       startExam(i, sheet.level || 0);
     },
     pick(el) { pick(Number(el.dataset.i)); },
+    rakam(el) { seritYaz(String(el.dataset.d).slice(0, 1)); },
+    'rakam-sil'() { seritYaz('sil'); },
+    'rakam-tamam'() { seritTamam(); },
     next: next,
     'intro-ok'() {
       const it = cur();
@@ -1620,6 +1652,13 @@
       return;
     }
     if (view !== 'quiz') return;
+    const sc = cur();
+    if (sc && sc.serit && sc.chosen == null && !sc.intro) {
+      // sayı şeridi: rakamlar yazar, Geri siler, Enter onaylar
+      if (/^[0-9]$/.test(e.key)) { seritYaz(e.key); return; }
+      if (e.key === 'Backspace') { e.preventDefault(); seritYaz('sil'); return; }
+      if (e.key === 'Enter') { e.preventDefault(); seritTamam(); return; }
+    }
     const k = e.key.toLowerCase();
     const i = '1234'.indexOf(k) >= 0 ? '1234'.indexOf(k) : 'abcd'.indexOf(k);
     if (k.length === 1 && i >= 0) { pick(i); return; }

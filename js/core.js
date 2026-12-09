@@ -298,6 +298,12 @@
   Bilsem.USTA_LV = 4;   // Usta cevabının kayıttaki kademesi
   Bilsem.ustaNeed = (n) => Math.ceil(n * Bilsem.USTA_PASS - 1e-9);
   Bilsem.ustaSpecs = (type, n) => Array.from({ length: n }, () => ({ type: type, level: Bilsem.USTA_ZOR.indexOf(type) >= 0 ? Bilsem.TOP : Bilsem.USTA_LV, usta: true }));
+  /* Sayı şeridi (araştırma raporu S-05): Usta sorusunun cevabı sayıysa (bütün şıklar 0 ya da daha büyük tam sayı)
+     dört şık yerine 0-9 rakam şeridiyle yazılır; şans başarısı %25'ten %10'un altına iner. Şıklar soruda durur
+     (yazılan sayı bir şıkka denk geliyorsa o şık seçilmiş sayılır), ama ekranda gösterilmez. */
+  Bilsem.SERIT_MAX = 3;   // en çok basamak (cevabın uzunluğunu ele vermesin diye hep aynı)
+  Bilsem.seritMi = (q) => !!(q && q.usta && q.options && q.options.length && q.options.every((o) => Number.isInteger(o.value) && o.value >= 0 && o.value < 1000));
+  Bilsem.seritCevap = (q, v) => q.options.findIndex((o) => o.value === v);
 
   /* Şartnamelerden soru listesi kurar. Aynı soru (qKey) turda iki kez çıkmaz; benzer soru (qSim) mümkün
      olduğunca hiç, olmazsa en uzun aradan sonra tekrar eder. */
