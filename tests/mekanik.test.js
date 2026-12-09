@@ -187,7 +187,7 @@ test('deneme: bütün bölümler geçildiyse 14 gün beklenmez', () => {
   assert.deepStrictEqual(S.denemeDurum('2026-12-09'), { ok: true, kisa: true });
 });
 
-test('yönlendirme: günün ilk işi Günün Görevi, deneme günü kısa deneme; ilk gün ve kapalıyken serbest', () => {
+test('yönlendirme: günün ilk işi Günün Görevi, deneme günü ondan sonra kısa deneme; ilk gün ve kapalıyken serbest', () => {
   fresh();
   const T = '2026-12-09';
   assert.strictEqual(S.gunIsi(T), null, 'ilk çalışma günü serbest');
@@ -204,9 +204,13 @@ test('yönlendirme: günün ilk işi Günün Görevi, deneme günü kısa deneme
   assert.strictEqual(S.gunIsi(T), null, 'deneme çözülünce o gün başka zorunlu iş yok');
   assert.strictEqual(S.gunIsi('2026-12-10'), 'gorev');
   assert.strictEqual(S.gunIsi('2026-12-11'), 'gorev');
-  assert.strictEqual(S.gunIsi('2026-12-12'), 'deneme', '3 gün sonra yine deneme günü');
+  assert.strictEqual(S.gunIsi('2026-12-12'), 'gorev', '3 gün sonra deneme günü: önce ısınma');
+  S.data.days['2026-12-12'] = { n: 5, daily: true };
+  assert.strictEqual(S.gunIsi('2026-12-12'), 'deneme', 'ısınmadan sonra kısa deneme');
   S.data.settings.denemeSinir = false;
-  assert.strictEqual(S.gunIsi('2026-12-12'), 'gorev', 'deneme sınırı kapalıyken zorunlu deneme yok');
+  assert.strictEqual(S.gunIsi('2026-12-12'), null, 'deneme sınırı kapalıyken zorunlu deneme yok');
+  delete S.data.days['2026-12-12'];
+  assert.strictEqual(S.gunIsi('2026-12-12'), 'gorev');
   S.data.settings.yonlendir = false;
   assert.strictEqual(S.gunIsi('2026-12-12'), null, 'veli yönlendirmeyi kapatabilir');
   assert.strictEqual(U.parse(JSON.stringify({ v: 3, settings: { qn: 5 }, cats: {}, days: {}, exams: [] })).settings.yonlendir, true);

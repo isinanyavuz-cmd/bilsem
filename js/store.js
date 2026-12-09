@@ -308,6 +308,8 @@
       if (sure) base.sure = sure;
       const tur = Math.max(o.tur || 0, n.tur || 0);
       if (tur) base.tur = tur;
+      if (o.y2 || n.y2) base.y2 = n.y2 || o.y2;   // bugünün yolu: biten durak iki cihazda da bitmiş sayılır
+      if (o.y3 || n.y3) base.y3 = n.y3 || o.y3;
       out.days[k] = base;
     });
     // denemeler
@@ -543,10 +545,88 @@
       if (this.data.settings.yonlendir === false) return null;
       if (!Object.keys(this.data.days).some((k) => k < today && worked(this.data.days, k))) return null;
       if ((this.data.exams || []).some((e) => e.date === today)) return null;
-      const dd = this.denemeDurum(today);
-      if (dd.ok && dd.kisa) return 'deneme';
+      /* Deneme gününde de önce ısınma (Günün Görevi), sonra deneme (araştırma raporu Y-01; Sinan geri alabilir). */
       const d = this.data.days[today];
-      return d && d.daily ? null : 'gorev';
+      if (!(d && d.daily)) return 'gorev';
+      const dd = this.denemeDurum(today);
+      return dd.ok && dd.kisa ? 'deneme' : null;
+    },
+    /* Bugünün yolu (araştırma raporu Y-01): üç durak. 1 Isınma (Günün Görevi), 2 Bugünün işi, 3 Sen seç (üç seçenek).
+       Deneme gününde yol iki duraklı: ısınma ve kısa deneme. Yol bir öneridir; kilitler gunIsi'de, eskisi gibi.
+       Durak 2 gün içinde değişmesin diye seçilen iş bitince gün kaydına yazılır (days[gün].y2 = anahtar); durak 3
+       biterse days[gün].y3 = 'tür:kimlik' (seçilen tur). Anahtar: 'tür:kimlik:amaç' (ör. 'usta:parts:usta', 'cat:span:span').
+       Dönen: { duraklar: [{ id, is | secenek, tamam }], sira: ilk bitmemiş durak (yoksa -1), bitti } */
+    yol(today) {
+      today = today || dayKey();
+      const d = this.data.days[today] || {}, out = [{ id: 'isinma', is: { kind: 'daily' }, tamam: !!d.daily }];
+      const denemeBugun = (this.data.exams || []).some((e) => e.date === today), dd = this.denemeDurum(today);
+      if (denemeBugun || (dd.ok && dd.kisa)) out.push({ id: 'is', is: { kind: 'exam', key: 'exam::deneme' }, tamam: denemeBugun });
+      else {
+        const is = d.y2 ? yolIs(d.y2) : this.yolIkinci();
+        out.push({ id: 'is', is: is, tamam: !!d.y2 });
+        out.push({ id: 'sec', secenek: this.yolSecenek(is, today), tamam: !!d.y3 });
+      }
+      const sira = out.findIndex((x) => !x.tamam);
+      return { duraklar: out, sira: sira, bitti: sira < 0 };
+    },
+    /* Durak 2 kuralı, ilk uyan: bölümler bitmediyse sıradaki bölüm; taçsız Usta türü varsa Usta turu (en az taçlı
+       alandan, çocuğun en hızlı olduğu tür önce; Usta'sı açılmamışsa o bölümde 3 yıldız turu); hepsi taçlıysa en
+       zayıf türde güçlendirme turu. (Veli sabitlemesi, "zorlanıyor" etiketi ve Karışık Usta sonraki işler.) */
+    yolIkinci() {
+      const cats = this.data.cats;
+      if (!this.allPassed()) {
+        const n = Bilsem.nextToPlay(cats, this.data.eskiAcik);
+        if (n) return yolYap('cat', n.id, 'sira');
+      }
+      const yz = (id) => (cats[id] && cats[id].yz) || 0, tac = (id) => !!(cats[id] && cats[id].usta);
+      const tacsiz = Bilsem.USTA.filter((id) => !tac(id));
+      if (tacsiz.length) {
+        const alanTac = (id) => { const a = Bilsem.catById(id).area; return Bilsem.CATS.filter((c) => c.area === a && tac(c.id)).length; };
+        const acik = tacsiz.filter((id) => yz(id) >= 3);
+        if (acik.length) return yolYap('usta', acik.sort((a, b) => alanTac(a) - alanTac(b) || this.hiz(a) - this.hiz(b))[0], 'usta');
+        return yolYap('cat', tacsiz.sort((a, b) => yz(b) - yz(a) || this.hiz(a) - this.hiz(b))[0], 'yildiz');
+      }
+      return yolYap('cat', this.zayif(), 'guclendir');
+    },
+    /* Durak 3: en çok üç seçenek. (a) başka bir Usta turu (taçsız ve hızlı olan önce), (b) bu hafta 10'dan az
+       Sayı Hafızası cevabı varsa Sayı Hafızası, yoksa en uzun düşünülen tür, (c) istediğin bölümden bir tur. */
+    yolSecenek(is2, today) {
+      const cats = this.data.cats, acik = (id) => Bilsem.catOpen(cats, id, this.data.eskiAcik), sec = [];
+      const ayni = (id) => is2 && is2.id === id;
+      const usta = Bilsem.USTA.filter((id) => ((cats[id] && cats[id].yz) || 0) >= 3 && !(ayni(id) && is2.kind === 'usta'))
+        .sort((a, b) => (cats[a].usta ? 1 : 0) - (cats[b].usta ? 1 : 0) || this.hiz(a) - this.hiz(b));
+      if (usta.length) sec.push(yolYap('usta', usta[0], 'usta'));
+      const p = weekStart(today || dayKey()).split('-').map(Number), t0 = new Date(p[0], p[1] - 1, p[2]).getTime();
+      const spanHafta = ((cats.span && cats.span.hist) || []).filter((h) => (h[4] || 0) >= t0).length;
+      if (spanHafta < 10 && acik('span') && !ayni('span')) sec.push(yolYap('cat', 'span', 'span'));
+      else { const y = this.yavas((id) => acik(id) && !ayni(id)); if (y) sec.push(yolYap('cat', y, 'yavas')); }
+      sec.push(yolYap('bolumler', '', 'serbest'));
+      return sec;
+    },
+    /* Türdeki son 10 cevabın süre ortancası (sn); hiç cevap yoksa 999 (bilinmeyen en sona). */
+    hiz(id) {
+      const h = ((this.data.cats[id] && this.data.cats[id].hist) || []).slice(-10).map((x) => x[2]).sort((a, b) => a - b);
+      return h.length ? h[Math.floor(h.length / 2)] : 999;
+    },
+    /* En az 5 cevabı olan türler arasında süre ortancası en uzun olan (uygunsa). */
+    yavas(uygun) {
+      const ids = Bilsem.CATS.map((c) => c.id).filter((id) => uygun(id) && ((this.data.cats[id] && this.data.cats[id].hist) || []).length >= 5);
+      return ids.sort((a, b) => this.hiz(b) - this.hiz(a))[0] || null;
+    },
+    /* Seviyesi en düşük tür (çözülmüş türler arasında); eşitlikte son 10 cevaptaki doğruluğu düşük olan. */
+    zayif() {
+      const ids = Bilsem.CATS.map((c) => c.id).filter((id) => this.data.cats[id] && this.data.cats[id].seen);
+      if (!ids.length) return Bilsem.SEQ[0];
+      const acc = (id) => { const r = this.data.cats[id].recent.slice(-10); return r.length ? r.reduce((a, b) => a + b, 0) / r.length : 0.5; };
+      return ids.sort((a, b) => this.level(a).theta - this.level(b).theta || acc(a) - acc(b))[0];
+    },
+    /* Bir bölüm ya da Usta turu bitti: yolun durağını işaretler. bas: tur başlarken { key: durak 2 anahtarı, y2: durak 2
+       o an bitmiş miydi }. Durak 2'nin işi bittiyse 2, durak 2'den sonra başlayan herhangi bir tur bittiyse 3 döner. */
+    yolTur(kind, id, bas, today) {
+      const d = this.day(today), key = bas && bas.key;
+      if (!d.y2 && key && key.indexOf(kind + ':' + id + ':') === 0) { d.y2 = key; return 2; }
+      if (bas && bas.y2 && d.y2 && !d.y3) { d.y3 = kind + ':' + id; return 3; }
+      return 0;
     },
     dailyDone() { const d = this.data.days[dayKey()]; return !!(d && d.daily); },
     addExam(sum) {
@@ -652,6 +732,9 @@
 
   /* Deneme sınavı planı (saf: rastgele sayı üreteci dışarıdan gelir).
      Kademe sıraya göre: ilk %20 Kolay, sonraki %40 Orta, son %40 Zor. */
+  /* Yol durağının işi ve anahtarı */
+  function yolYap(kind, id, amac) { return { kind: kind, id: id, amac: amac, key: kind + ':' + id + ':' + amac }; }
+  function yolIs(key) { const p = String(key).split(':'); return yolYap(p[0], p[1] || '', p[2] || ''); }
   function examLevel(k, n) { return k * 5 < n ? 1 : k * 5 < n * 3 ? 2 : 3; }
   /* Konu seçimi: asıl (core) konular yaklaşık iki kat sık gelir. n yeterliyse her asıl konu bir kez garantidir;
      kalan yerler torbadan çekilir (asıl konu 2, diğerleri 1 kopya; garanti edilen kopyalar torbadan düşülür).

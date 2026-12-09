@@ -217,6 +217,8 @@
   function begin(s) {
     stopTimers();
     ses = Object.assign({ idx: 0, startedAt: Date.now(), result: null }, s);
+    const y = Store.yol(), d2 = y.duraklar[1];   // bugünün yolu: tur başlarken durak 2 neydi, bitmiş miydi
+    ses.yolBas = { key: d2 && d2.is.kind !== 'exam' ? d2.is.key : '', y2: !!(d2 && d2.tamam), bitti: y.bitti };
     /* İlk kez görülen tür (önerisi 1): sorusundan önce tek ekranlık çözümlü örnek. Denemede gösterilmez (gerçek sınav gibi). */
     if (ses.mode !== 'exam') {
       const shown = {};
@@ -402,13 +404,15 @@
       Store.day().tur = (Store.day().tur || 0) + 1;
       if (ok >= B.ustaNeed(total)) ustaYeni = Store.setUsta(ses.cat);
     }
+    if (ses.mode === 'practice' && !ses.kesif) Store.yolTur(ses.usta ? 'usta' : 'cat', ses.cat, ses.yolBas);
     const unlocked = nx && !wasOpen && catOpen(nx.id) ? nx.id : '';
     if (ses.mode === 'daily') gained = Store.finishDaily(stars);
     if (ses.mode === 'exam') Store.addExam({ date: U.dayKey(), at: Date.now(), n: total, ok: ok, blank: blank, sec: sec });
     else badges = Store.award();   // denemenin sonucu sade kalır; denemeden gelen rozet ana sayfada açılır
     Store.save();
     const rank1 = Odul.rankFor(Store.totalStars());
-    ses.result = { ok: ok, total: total, blank: blank, stars: stars, sec: sec, gained: gained, badges: badges, unlocked: unlocked, ustaYeni: ustaYeni, rankUp: rank1.i > rank0 ? rank1.name : '', mola: mola, bilet: Store.biletKazanilan() > bilet0 };
+    const yolBitti = !(ses.yolBas && ses.yolBas.bitti) && Store.yol().bitti;   // bu tur yolun son durağıydı
+    ses.result = { ok: ok, total: total, blank: blank, stars: stars, sec: sec, gained: gained, badges: badges, unlocked: unlocked, ustaYeni: ustaYeni, rankUp: rank1.i > rank0 ? rank1.name : '', mola: mola, bilet: Store.biletKazanilan() > bilet0, yolBitti: yolBitti };
     sheet = null;
     view = 'result';
     render();
@@ -499,14 +503,51 @@
     const n = Store.weekCount(), t = U.HAFTA_HEDEF;
     return n >= t ? 'Bu hafta ' + n + ' gün çalıştın, haftalık hedef tamam!' : 'Bu hafta ' + n + ' / ' + t + ' gün çalıştın.';
   }
-  /* Günlük hedef (önerisi 4): Günün Görevi + 1 bölüm turu; 20 dakikayı geçince nazik mola notu */
-  function goalStrip() {
-    const d = Store.data.days[U.dayKey()] || {}, g1 = !!d.daily, g2 = (d.tur || 0) > 0, dk = Math.floor((d.sure || 0) / 60);
-    const ok = (on, txt) => '<span class="hedef-adim' + (on ? ' on' : '') + '"><i aria-hidden="true">' + (on ? '✓' : '') + '</i>' + txt + '</span>';
-    const bv = Store.allPassed() ? 0 : Store.biletVar(), is = Store.gunIsi(), dn = is === 'deneme' || Store.data.exams.some((e) => e.date === U.dayKey());
-    return '<section class="hedef' + (is ? ' hedef-once' : '') + '" aria-label="Bugünkü hedef"><b>Bugünkü hedef</b>' + (dn ? ok(is !== 'deneme', 'Kısa deneme') : ok(g1, 'Günün Görevi')) + ok(g2, '1 bölüm turu') +
-      (bv ? '<span class="hedef-bilet">' + BILET + bv + ' keşif bileti</span>' : '') +
-      '<span class="hedef-not">' + (is === 'deneme' ? 'Bugün deneme günü. Önce kısa deneme, sonra bölümler açılır.' : is ? 'Önce Günün Görevi, sonra bölümler açılır.' : dk >= MOLA_DK ? 'Bugün ' + dk + ' dakika çalıştın. Mola iyi gelir!' : g1 && g2 ? 'Bugünkü hedef tamam, aferin emeğine!' : 'Günde 15-20 dakika yeter.') + '</span></section>';
+  /* Bugünün yolu (araştırma raporu Y-01): üç durak, sıradaki durakta tek büyük düğme. Kural Store.yol'da. */
+  const yolAd = (is) => {
+    const c = is.id ? B.catById(is.id) : null, n = c ? c.name : '';
+    if (is.kind === 'daily') return 'Günün Görevi';
+    if (is.kind === 'exam') return 'Kısa deneme';
+    if (is.kind === 'usta') return 'Usta turu: ' + n;
+    if (is.kind === 'bolumler') return 'İstediğin bölümden bir tur';
+    return is.amac === 'yildiz' ? n + ': 3 yıldız, Usta açılsın' : is.amac === 'guclendir' ? 'Güçlendirme: ' + n
+      : is.amac === 'span' ? n : is.amac === 'yavas' ? n + ': acele etmeden hızlan' : 'Sıradaki bölüm: ' + n;
+  };
+  const yolKisa = (is) => (is.kind === 'daily' ? 'ısınma' : is.kind === 'exam' ? 'kısa deneme' : is.kind === 'usta' ? 'Usta turu (' + B.catById(is.id).name + ')' : is.kind === 'bolumler' ? 'kendi seçtiğin tur' : B.catById(is.id).name);
+  const DURAK = { isinma: 'Isınma', is: 'Bugünün işi', sec: 'Sen seç' };
+  /* Durak 3'te seçilip bitirilen tur (days[gün].y3 = 'tür:kimlik') */
+  const secilen = (k) => { const p = String(k).split(':'); return B.catById(p[1]) ? yolKisa({ kind: p[0], id: p[1] }) : 'kendi seçtiğin tur'; };
+  function yolGit(key) {
+    const p = String(key).split(':'), kind = p[0], id = p[1];
+    if (kind === 'daily') { if (Store.dailyDone()) sheet = { kind: 'daily' }; else { startDaily(0); return; } }
+    else if (kind === 'exam') sheet = { kind: 'exam', level: 0 };
+    else if (kind === 'usta' && B.catById(id)) { if (ustaVar(id) && !Store.gunIsi()) { startPractice(id, false, true); return; } sheet = { kind: sheetKind(id), id: id }; }
+    else if (kind === 'cat' && B.catById(id)) { if (catOpen(id) && !Store.gunIsi()) { startPractice(id); return; } sheet = { kind: sheetKind(id), id: id }; }
+    else if (kind === 'bolumler') { ses = null; sheet = null; view = 'home'; render(); const a = app.querySelector('.area'); if (a && a.scrollIntoView) a.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    else return;
+    if (view !== 'home' && view !== 'result') view = 'home';
+    render();
+  }
+  /* Yarının yolu: bugünkü duruma göre yarının ilk iki durağı */
+  function yarinMetni() {
+    const y = Store.yol(U.addDays(U.dayKey(), 1)), d2 = y.duraklar[1];
+    return 'Yarınki yolun: ısınma, sonra ' + yolKisa(d2.is) + '.';
+  }
+  function yolStrip() {
+    const y = Store.yol(), d = Store.data.days[U.dayKey()] || {}, dk = Math.floor((d.sure || 0) / 60);
+    const bv = Store.allPassed() ? 0 : Store.biletVar();
+    const durak = y.duraklar.map((x, i) => {
+      const cur = i === y.sira, cls = 'durak' + (x.tamam ? ' on' : cur ? ' sira' : '');
+      let alt;
+      if (x.secenek) alt = cur ? '<span class="durak-sec">' + x.secenek.map((o) => '<button type="button" class="btn btn-ghost btn-sm" data-act="yol" data-key="' + o.key + '">' + yolAd(o) + '</button>').join('') + '</span>'
+        : '<span class="durak-alt">' + (x.tamam ? 'Seçtiğin: ' + secilen(d.y3) : 'Üç seçenekten biri') + '</span>';
+      else alt = '<span class="durak-alt">' + yolAd(x.is) + (x.is.kind === 'daily' ? ' · ' + Store.data.settings.qn + ' soru' : x.is.kind === 'exam' ? ' · 20 soru' : '') + '</span>' +
+        (cur ? '<button type="button" class="btn btn-sun durak-git" data-act="yol" data-key="' + x.is.key + '">Başla' + I.back + '</button>' : '');
+      return '<li class="' + cls + '"' + (cur ? ' aria-current="step"' : '') + '><span class="durak-no" aria-hidden="true">' + (x.tamam ? '✓' : i + 1) + '</span><span class="durak-txt"><b>' + DURAK[x.id] + '</b>' + alt + '</span></li>';
+    }).join('');
+    const not = y.bitti ? 'Bugünlük tamam. ' + yarinMetni() : dk >= MOLA_DK ? 'Bugün ' + dk + ' dakika çalıştın. Mola iyi gelir!' : Store.gunIsi() === 'deneme' ? 'Bugün deneme günü. Denemeden sonra bölümler açılır.' : Store.gunIsi() ? (y.duraklar.length === 2 ? 'Bugün deneme günü: önce ısınma, sonra kısa deneme.' : 'Isınmadan sonra bölümler açılır.') : 'Günde 15-20 dakika yeter.';
+    return '<section class="yol' + (y.bitti ? ' yol-bitti' : '') + '" aria-label="Bugünün yolu"><h2 class="yol-baslik">Bugünün yolu</h2><ol class="duraklar duraklar-' + y.duraklar.length + '">' + durak + '</ol>' +
+      '<p class="yol-not">' + (bv ? '<span class="hedef-bilet">' + BILET + bv + ' keşif bileti</span>' : '') + '<span>' + not + '</span></p></section>';
   }
   function homeView() {
     const done = Store.dailyDone(), hafta = Store.weekCount(), bugun = !!(Store.data.days[U.dayKey()] && Store.data.days[U.dayKey()].n > 0), tekrar = Store.dueReviews().length;
@@ -520,7 +561,7 @@
       '<span class="chip">' + I.flame + '<b>' + Store.weekCount() + ' / ' + U.HAFTA_HEDEF + '</b><small>gün bu hafta</small></span></span></div>' +
       '<span class="brand-sub">2. ve 3. sınıf genel yetenek alıştırmaları</span></div></div>' +
       '<button type="button" class="btn btn-ghost btn-sm parent-corner" data-act="parent">Veli paneli</button></header>' +
-      progressCard() + goalStrip() +
+      progressCard() + yolStrip() +
       '<section class="hero">' +
       '<button type="button" class="hero-card hero-daily' + (is === 'gorev' ? ' ilk' : '') + '" data-act="daily">' +
       '<span class="hc">' + (is === 'gorev' ? ilk : '') + '<span class="hc-title">Günün Görevi</span><span class="hc-text">' +
@@ -819,8 +860,15 @@
       return '<button type="button" class="qchip ' + cls + '" data-act="review" data-i="' + i + '" aria-label="Soru ' + (i + 1) + '">' + (i + 1) + '</button>';
     }).join('') + '</div></div>';
     html += '<div class="result-actions">';
-    const sira = ses.kesif ? B.nextToPlay(Store.data.cats, Store.data.eskiAcik) : null;
-    if (sira) {
+    const sira = ses.kesif ? B.nextToPlay(Store.data.cats, Store.data.eskiAcik) : null, y = Store.yol(), yd = y.sira >= 0 ? y.duraklar[y.sira] : null;
+    /* Bugünün yolu: birincil düğme sıradaki durak (ya da günün kapanışı); "Tekrar oyna" ikincil */
+    if (r.yolBitti) {
+      html += '<button type="button" class="btn btn-sun" data-act="tamam">Bugünü bitir</button><button type="button" class="btn btn-ghost" data-act="again">' + (exam ? 'Yeni deneme' : 'Tekrar oyna') + '</button>';
+    } else if (yd && !sira && !(ses.mode === 'practice' && r.unlocked && !(yd.is && yd.is.id === r.unlocked))) {
+      html += (yd.secenek ? '<button type="button" class="btn btn-sun" data-act="home">Sıradaki durak: Sen seç</button>'
+        : '<button type="button" class="btn btn-sun" data-act="yol" data-key="' + yd.is.key + '">Sıradaki durak: ' + yolKisa(yd.is) + '</button>') +
+        '<button type="button" class="btn btn-ghost" data-act="again">' + (exam ? 'Yeni deneme' : 'Tekrar oyna') + '</button>';
+    } else if (sira) {
       html += '<button type="button" class="btn btn-sun" data-act="go-cat" data-id="' + sira.id + '">Sıradaki bölüm</button>';
     } else if (ses.mode === 'practice' && r.unlocked) {
       html += '<button type="button" class="btn btn-sun" data-act="cat" data-id="' + r.unlocked + '">Yeni bölüm</button><button type="button" class="btn btn-ghost" data-act="again">Tekrar oyna</button>';
@@ -828,6 +876,20 @@
       html += '<button type="button" class="btn btn-sun" data-act="again">' + (exam ? 'Yeni deneme' : 'Tekrar oyna') + '</button>';
     }
     return html + '<button type="button" class="btn btn-ghost" data-act="home">Ana sayfa</button></div></div></div>';
+  }
+
+  /* "Bugünlük tamam" (araştırma raporu Y-03): yolun son durağı bitince sakin kapanış. Engel ya da ceza yok;
+     "Biraz daha" bölümlere götürür. Konfeti yok. */
+  function tamamView() {
+    const y = Store.yol(), d = Store.data.days[U.dayKey()] || {};
+    const isler = y.duraklar.map((x) => (x.secenek ? secilen(d.y3) : yolKisa(x.is)));
+    const liste = isler.length > 1 ? isler.slice(0, -1).join(', ') + ' ve ' + isler[isler.length - 1] : isler[0];
+    return '<div class="page tamam"><div class="card tamam-kart">' + enes('selam') +
+      '<h1>Bugünlük tamam.</h1><p class="tamam-ozet">' + (isler.length === 3 ? 'Üç' : 'İki') + ' durağı da geçtin: ' + liste + '.</p>' +
+      '<p class="tamam-yarin">' + yarinMetni() + '</p>' +
+      ((d.sure || 0) >= 60 ? '<p class="note">Bugün ' + Math.round(d.sure / 60) + ' dakika çalıştın.</p>' : '') +
+      '<div class="result-actions"><button type="button" class="btn btn-sun" data-act="home">Kapat</button>' +
+      '<button type="button" class="btn btn-ghost" data-act="yol" data-key="bolumler::serbest">Biraz daha oynamak istiyorum</button></div></div></div>';
   }
 
   /* ---------- veli paneli ---------- */
@@ -944,7 +1006,7 @@
       '<div class="set-row"><span>Ses efektleri</span>' + seg('sound', [[true, 'Açık'], [false, 'Kapalı']], set.sound) + '</div>' +
       '<div class="set-row"><span>Sayı Hafızası\'nda yazarken süre</span>' + seg('spanTypeTimed', [[true, 'Süreli'], [false, 'Süresiz']], set.spanTypeTimed !== false) + '</div>' +
       '<div class="set-row"><span>Alıştırma ve Günün Görevi\'nde soru sayısı</span>' + seg('qn', B.ROUND_CHOICES.map((v) => [v, String(v)]), set.qn) + '</div>' +
-      '<div class="set-row"><span>Günlük yönlendirme <small class="set-not">bölümlerden önce Günün Görevi; deneme günü önce kısa deneme</small></span>' + seg('yonlendir', [[true, 'Açık'], [false, 'Kapalı']], set.yonlendir !== false) + '</div>' +
+      '<div class="set-row"><span>Günlük yönlendirme <small class="set-not">bölümlerden önce Günün Görevi; deneme günü ondan sonra kısa deneme</small></span>' + seg('yonlendir', [[true, 'Açık'], [false, 'Kapalı']], set.yonlendir !== false) + '</div>' +
       '<div class="set-row"><label for="sinav-gunu">Sınav günü <small class="set-not" data-sinav-not>' + sinavNotu() + '</small></label>' +
         '<span class="sinav-gir"><input type="date" id="sinav-gunu" class="pin-input login-input sinav-input" data-sinav value="' + (set.sinav || '') + '" min="' + U.dayKey() + '">' +
         (set.sinav ? '<button type="button" class="btn btn-ghost btn-sm" data-act="sinav-sil">Sil</button>' : '') + '</span></div>' +
@@ -1002,10 +1064,10 @@
     } else if (sheet.kind === 'once') {
       const c = B.catById(sheet.id), dn = Store.gunIsi() === 'deneme';
       body = '<div class="sheet-head"><span class="cat-ico">' + icon(c.id) + '</span><div><h2>' + c.name + '</h2><p>' + (dn ? 'Bugün deneme günü.' : 'Önce Günün Görevi.') + '</p></div>' + closeBtn + '</div>' +
-        '<p class="tip">' + (dn ? 'Üç günde bir kısa deneme var: 20 soru, en fazla 20 dakika. Denemeyi bitirince bölümler açılır.'
+        '<p class="tip">' + (dn ? denemeSiklik() + ' kısa deneme var: 20 soru, en fazla 20 dakika. Denemeyi bitirince bölümler açılır.'
           : 'Her gün ilk iş Günün Görevi: ' + Store.data.settings.qn + ' karışık soru. Bitirince bölümler açılır.') + '</p>' +
         '<div class="levels"><button type="button" class="level rec" data-act="' + (dn ? 'exam-pick' : 'daily') + '"><span>' + (dn ? 'Kısa denemeye git' : 'Günün Görevi\'ni başlat') +
-        '<small>' + (dn ? 'Deneme Günün Görevi\'nin yerine geçer' : 'Yaklaşık ' + Store.data.settings.qn + ' dakika') + '</small></span></button></div>';
+        '<small>' + (dn ? 'Isınma bitti, sıra denemede' : 'Yaklaşık ' + Store.data.settings.qn + ' dakika') + '</small></span></button></div>';
     } else if (sheet.kind === 'kilit') {
       const c = B.catById(sheet.id), p = B.prevCat(c.id), n = Store.data.settings.qn, t = B.nextToPlay(Store.data.cats, Store.data.eskiAcik);
       body = '<div class="sheet-head"><span class="cat-ico kilitli-ico">' + icon(c.id) + '<span class="kilit-ico">' + I.lock + '</span></span><div><h2>' + c.name + '</h2><p>Bu bölüm henüz kilitli.</p></div>' + closeBtn + '</div>' +
@@ -1186,7 +1248,7 @@
     if (user === null) { app.innerHTML = S.defs() + loginView(); return; }
     /* deneme sırasında süssüz sınav görünümü (css: html.exam-on); sonuç ekranı normal temada */
     document.documentElement.classList.toggle('exam-on', view === 'quiz' && !!ses && ses.mode === 'exam');
-    const html = view === 'quiz' ? quizView() : view === 'result' ? resultView() : view === 'parent' ? parentView() : view === 'analiz' ? analizView() : view === 'span' ? spanView() : homeView();
+    const html = view === 'quiz' ? quizView() : view === 'result' ? resultView() : view === 'parent' ? parentView() : view === 'analiz' ? analizView() : view === 'span' ? spanView() : view === 'tamam' ? tamamView() : homeView();
     app.innerHTML = S.defs() + html + sheetView();
     /* Pencere açıkken odak pencerede durur (ekran okuyucu ve klavye için); kapanınca açan düğmeye döner. */
     const box = app.querySelector('.sheet');
@@ -1219,6 +1281,8 @@
     cat(el) { sheet = { kind: sheetKind(el.dataset.id), id: el.dataset.id }; render(); },
     'go-cat'(el) { const id = el.dataset.id; if (B.catById(id)) { sheet = { kind: sheetKind(id), id: id }; render(); } },
     'exam-pick'() { sheet = { kind: 'exam', level: 0 }; render(); },
+    yol(el) { if (view === 'home' || view === 'result' || view === 'tamam') yolGit(el.dataset.key); },
+    tamam() { if (view !== 'result') return; stopTimers(); ses = null; sheet = null; view = 'tamam'; render(); window.scrollTo(0, 0); },
     'exam-level'(el) { sheet.level = Number(el.dataset.level); render(); },
     'daily-go'(el) { startDaily(Number(el.dataset.level)); },
     close() { if (locked()) return; sheet = null; render(); },
