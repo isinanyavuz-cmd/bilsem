@@ -286,13 +286,18 @@
     return Array.from({ length: n }, (_, i) => ({ type: type, level: i < kolay ? 1 : i < kolay + orta ? 2 : 3 }));
   };
 
-  /* Usta turu (2026-12-09, pilot): bölümde 3 yıldız alındıktan sonra açılan daha zor tur. Yalnız USTA listesindeki türlerde.
-     Sorular Zor kademesi sayılır (seviye modeli 1-3 ölçeğinde kalır) ama üretici {usta:true} ile en zor ailelerini kullanır.
+  /* Usta turu (2026-12-09; dalga 1 ile 12 tür): bölümde 3 yıldız alındıktan sonra açılan daha zor tur. Yalnız USTA listesindeki türlerde.
+     Sorular 4. kademe dalından (USTA_ZOR türlerinde Zor kademede {usta:true} aileleri). Cevaplar kayda USTA_LV (4) kademesiyle yazılır (js/seviye.js):
+     Usta'da zorlanmak seviyeyi düşürmez, önerilen kademe en çok Zor kalır.
      Yıldızı ve kilidi değiştirmez; USTA_PASS oranında doğru (5'te 4) bölüme usta işareti kazandırır. */
-  Bilsem.USTA = ['matrix', 'overlay'];
+  /* Dalga 1 (2026-12-09, araştırma raporu M-02): bu on türün 4. kademe dalı Zor'la hiç çakışmıyor; Usta sorusu o daldan
+     gelir. Şekil Tablosu ve Şeffaf Kâğıt, Zor kademede {usta:true} ile seçilen ailelerle kalır (USTA_ZOR). */
+  Bilsem.USTA_ZOR = ['matrix', 'overlay'];
+  Bilsem.USTA = Bilsem.USTA_ZOR.concat(['stack', 'parts', 'diff', 'same', 'memory', 'sudoku', 'code', 'path', 'balance', 'span']);
   Bilsem.USTA_PASS = 0.8;
+  Bilsem.USTA_LV = 4;   // Usta cevabının kayıttaki kademesi
   Bilsem.ustaNeed = (n) => Math.ceil(n * Bilsem.USTA_PASS - 1e-9);
-  Bilsem.ustaSpecs = (type, n) => Array.from({ length: n }, () => ({ type: type, level: Bilsem.TOP, usta: true }));
+  Bilsem.ustaSpecs = (type, n) => Array.from({ length: n }, () => ({ type: type, level: Bilsem.USTA_ZOR.indexOf(type) >= 0 ? Bilsem.TOP : Bilsem.USTA_LV, usta: true }));
 
   /* Şartnamelerden soru listesi kurar. Aynı soru (qKey) turda iki kez çıkmaz; benzer soru (qSim) mümkün
      olduğunca hiç, olmazsa en uzun aradan sonra tekrar eder. */

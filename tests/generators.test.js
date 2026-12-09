@@ -588,8 +588,9 @@ test('gölge Kolay: havuz geniş (eskiden 74 soruda bitiyordu)', () => {
 });
 
 /* ---------- Usta turu (2026-12-09) ---------- */
-test('usta turu: yalnız pilot türlerde, sorular en zor ailelerden ve Zor kademesi sayılır', () => {
-  assert.deepStrictEqual(B.USTA, ['matrix', 'overlay']);
+test('usta turu: Şekil Tablosu ve Şeffaf Kâğıt\'ta sorular Zor\'un en zor ailelerinden', () => {
+  assert.deepStrictEqual(B.USTA_ZOR, ['matrix', 'overlay']);
+  B.USTA_ZOR.forEach((t) => assert.ok(B.USTA.includes(t)));
   assert.deepStrictEqual([5, 7, 10].map(B.ustaNeed), [4, 6, 8]);
   for (let seed = 1; seed <= 60; seed++) {
     const round = B.makeRound(B.ustaSpecs('matrix', 5), new B.RNG(seed));
@@ -605,6 +606,31 @@ test('usta turu: yalnız pilot türlerde, sorular en zor ailelerden ve Zor kadem
   assert.ok(kinds[5], '5x5 üç kâğıt çıkmalı');
   // usta seçeneği verilmezse üreticiler eskisi gibi
   for (let seed = 1; seed <= 100; seed++) assert.ok(['latin3', 'sum', 'union'].includes(gen('matrix', 3, seed).meta.kind));
+});
+
+test('usta dalga 1: on tür 4. kademe dalından, tur içinde soru tekrarı yok, Zor\'la çakışma yok', () => {
+  const dalga = ['stack', 'parts', 'diff', 'same', 'memory', 'sudoku', 'code', 'path', 'balance', 'span'];
+  assert.deepStrictEqual(B.USTA.slice().sort(), B.USTA_ZOR.concat(dalga).sort());
+  ['fruit', 'machine', 'equiv', 'roll', 'net'].forEach((t) => assert.ok(!B.USTA.includes(t), t + ' şimdilik Usta\'ya uygun değil'));
+  dalga.forEach((t) => {
+    assert.ok(B.catById(t), t);
+    const sp = B.ustaSpecs(t, 5);
+    assert.ok(sp.every((x) => x.level === B.USTA_LV && x.usta));
+    const zor = new Set();
+    for (let s = 1; s <= 300; s++) zor.add(B.qKey(B.generate(t, 3, new B.RNG(s))));
+    for (let seed = 1; seed <= 40; seed++) {
+      const round = B.makeRound(sp, new B.RNG(seed));
+      assert.strictEqual(round.length, 5);
+      assert.strictEqual(new Set(round.map(B.qKey)).size, 5, t + ' turda aynı soru');
+      round.forEach((q) => {
+        assert.ok(q.usta && q.level === 4, t);
+        assert.strictEqual(q.options.length, 4);
+        assert.ok(q.answer >= 0 && q.answer < 4);
+        assert.ok(!zor.has(B.qKey(q)), t + ' Usta sorusu Zor sorusuyla aynı');
+      });
+    }
+  });
+  B.USTA_ZOR.forEach((t) => assert.ok(B.ustaSpecs(t, 3).every((x) => x.level === B.TOP && x.usta)));
 });
 
 test('meyveli işlem Zor: doğru şık dört konuma dengeli dağılır, cevap en az 3', () => {
