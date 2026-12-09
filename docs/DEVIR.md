@@ -322,6 +322,13 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
 - İlerleme cihazda `localStorage`'da, girişliyken Firestore'da hesabın kendi belgesinde. Yazmadan önce
   buluttakiyle birleştirilir (yıldız/rekor en büyüğü). Kurallar her hesaba yalnız kendi belgesini okutur.
 - Gerçek kullanıcı verisini test için kullanma; örnek veri için `tools/analiz-ornek.js` var.
+- İki cihaz (2026-12-09): her cevap geçmişe cevap anı damgasıyla yazılır (`hist` = `[kademe, doğru, saniye, ipucu, an]`).
+  `merge` aynı türde çok soru çözülen kaydı temel alır, öbür cihazda olup temelde olmayan damgalı cevapları sayaçlara ve
+  geçmişe ekler (`addMissing`); aynı cevap iki kez sayılmaz. Damgasız eski cevaplar ortak sayılır. Gün sayaçları (`days`) hâlâ büyük olanı alır.
+- Arka plan (2026-12-09): sayfa gizlenince (`visibilitychange`) soru süresi, deneme geri sayımı, hafıza sayaçları ve günlük
+  çalışma süresi durur (`gizlen`/`gorun`, js/app.js). Tek seferlik sayaçlar `memoKur`/`memoSil` ile kurulur.
+- Küp Açılımı (2026-12-09): "Hangi açılım küp olmaz?" biçimi eklendi (`meta.kind = 'olmaz'`; Orta'da %35 bariz, Zor'da üçte bir ince).
+  Meyveli İşlem Zor'da cevap en az 3'tür (zincirde fark küçükse toplam sorulur), şık konumu dengeli.
 
 ## 13. Bilinen zayıf noktalar
 

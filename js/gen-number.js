@@ -206,10 +206,12 @@
       // uzun zincir, çıkarma adımlarıyla: her satırda tek yeni resim bulunur
       const srt = [a, b, c, d].sort((x, y) => x - y); a = srt[0]; b = srt[rng.int(1, 3)];
       const rest = rng.shuffle(srt.slice(1).filter((x) => x !== b)); c = rest[0]; d = rest[1];
-      lines = [['A', '+', 'A', '=', 2 * a], ['B', '−', 'A', '=', b - a], ['B', '+', 'C', '+', 'C', '=', b + 2 * c], ['C', '+', 'D', '=', c + d], ['D', '−', 'A', '=', '?']];
-      ans = d - a; prefer = [d, c - a > 0 ? c - a : c, d + a];
+      /* Fark 3'ten küçükse toplam sorulur: cevap 1-2 olunca dört şıkta D'ye hiç düşemiyordu (D %18) */
+      const fark = d - a >= 3;
+      lines = [['A', '+', 'A', '=', 2 * a], ['B', '−', 'A', '=', b - a], ['B', '+', 'C', '+', 'C', '=', b + 2 * c], ['C', '+', 'D', '=', c + d], ['D', fark ? '−' : '+', 'A', '=', '?']];
+      ans = fark ? d - a : d + a; prefer = fark ? [d, c - a > 0 ? c - a : c, d + a] : [d, c + a, d - a, c + d];
       why = A + ' + ' + A + ' = ' + 2 * a + ' ise ' + A + ' = ' + a + '. ' + Bq + ' − ' + a + ' = ' + (b - a) + ' ise ' + Bq + ' = ' + b + '. ' + b + ' + ' + C + ' + ' + C + ' = ' + (b + 2 * c) + ' ise ' + C + ' = ' + c + '. ' +
-        c + ' + ' + D + ' = ' + (c + d) + ' ise ' + D + ' = ' + d + '. ' + d + ' − ' + a + ' = ' + ans + '.';
+        c + ' + ' + D + ' = ' + (c + d) + ' ise ' + D + ' = ' + d + '. ' + d + (fark ? ' − ' : ' + ') + a + ' = ' + ans + '.';
     } else if (kind === 'tri') {
       const total = rng.chance(0.6), sum2 = 2 * (a + b + c);
       lines = [['A', '+', 'B', '=', a + b], ['B', '+', 'C', '=', b + c], ['A', '+', 'C', '=', a + c], total ? ['A', '+', 'B', '+', 'C', '=', '?'] : ['A', '=', '?']];
@@ -223,6 +225,7 @@
       ans = askA ? a : b; prefer = [a, b, a + b];
       why = 'Toplamı ' + (a + b) + ' eden sayı çiftlerini dene. ' + A + ' = ' + a + ', ' + Bq + ' = ' + b + ' olunca üç ' + A + ' ' + 3 * a + ', iki ' + Bq + ' de ' + 2 * b + ' eder; ikisi eşit.';
     } else {
+      if (level === 3 && b < 3) { const t = [a, c, d].filter((x) => x >= 3)[0]; if (t === a) a = b; else if (t === c) c = b; else d = b; b = t; }   // Zor: cevap 3'ten küçük olmasın (şık konumu dengesi)
       lines = [['A', '+', 'B', '+', 'C', '=', a + b + c], ['A', '+', 'B', '=', a + b], ['B', '+', 'C', '=', b + c], ['B', '=', '?']];
       ans = b; prefer = [a, c, a + b];
       why = 'İlk satırdan ikinci satırı çıkarınca ' + C + ' = ' + (a + b + c) + ' − ' + (a + b) + ' = ' + c + '. Üçüncü satırda ' + Bq + ' + ' + c + ' = ' + (b + c) + ' ise ' + Bq + ' = ' + b + '.';
