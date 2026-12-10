@@ -3,6 +3,24 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-10 (2)
+
+Codex raporunun takip önerileri (T-01, M-02; buradaki kimlikler Codex raporununkiler).
+
+### Veli panelinde haftalık kart (T-01)
+- Veli paneli "Bu hafta" kartıyla açılır: son 7 günde çalışılan gün ve ortanca süre, cevap ve doğru oranı (önceki
+  7 günle), 7+ gün ara verilen türlere dönüşte yardımsız doğru, zorlandığı tür, karar için erken olan türler,
+  son deneme (doğru/yanlış/boş ayrı), tek öneri.
+- Bir türe hüküm için en az 8 cevap ve 2 ayrı gün gerekir (eskiden 5 cevap, gün şartı yoktu). Kural haritada,
+  grafiklerde ve veli panelindeki zayıf/güçlü listesinde de aynı. Kartta tür kararı son 4 haftadaki yardımsız,
+  Usta olmayan cevaplara bakar. Damgasız eski cevaplar haritada tek gün sayılır, karta girmez.
+
+### Doğruya 7 ve 14 gün sonra dönüş (M-02)
+- Günün Görevi'nde bir yer, son yardımsız doğrusunun üstünden 7 gün geçmiş türe ayrılır ("Hatırlayalım", yeni soru).
+  Yardımsız doğruysa aralık 14 güne çıkar; yanlışsa yanlış tekrarı (1, 3, 7) başlar ve aralık 7'ye iner. Günde en çok
+  bir dönüş; yanlış tekrarı bekleyen tür girmez. Vadesi gelen yoksa eski "Uzun zaman oldu" yeri sürer.
+- Deneme günü kuralı değişmedi (deneme günü Günün Görevi yerine deneme).
+
 ## 2026-12-10
 
 Codex geliştirme raporu ile 9 Aralık akşamı yapılanların karşılaştırmasından çıkan ilk üç iş (Sinan onayı).
@@ -23,21 +41,6 @@ Codex geliştirme raporu ile 9 Aralık akşamı yapılanların karşılaştırma
 ### Eski metinler
 - README (30 tür, üç kademe, 5 soruluk tur, şifresiz veli paneli), `js/seviye.js` üst yorumu (%70, 0,405, 0,85) ve
   veli panelindeki "MEB kılavuzunda duyurulur" notu düzeltildi.
-
-### Doğru yapılan türe 7 ve 14 gün sonra dönüş
-- Tür başına son yardımsız (doğru, ipucusuz) cevabın günü (`ydg`) ve ara (`ara`, 7 ya da 14) tutulur; eski kayıtta
-  geçmişin damgalı cevaplarından türetilir. Günün Görevi'ndeki ayrılmış yere önce vadesi gelmiş tür girer, soruda
-  "Hatırlayalım" yazar (görevde en çok bir). Yardımsız doğruysa ara 14 olur, yanlış ya da ipuçluysa 7'ye döner.
-  Vadesi gelen yoksa eski kural ("Uzun zaman oldu") aynen işler. Gün kaydında `gn` (gecikmeli soru) ve `gok`
-  (yardımsız doğru) sayaçları var.
-- Dosyalar: `js/store.js`, `js/app.js`, `tests/gorev.test.js`.
-
-### Veli paneline "Bu hafta" kartı, az veriyle hüküm yok
-- Bir tür için "güçlü / gelişiyor / zorlanıyor" hükmü artık en az 8 cevap ve en az 2 ayrı gün ister; yoksa "Biraz
-  daha örnek gerekiyor". Alan hükmü, öneriler ve veli panelindeki güçlü/zayıf konular aynı şarta bağlandı.
-- Veli panelinin en üstünde en çok altı cümlelik kart: bu hafta çalışılan gün ve süre, 7 ya da 14 gün sonra dönen
-  sorular, en çok destek isteyen tür, karar vermek için erken olan tür, son deneme, tek öneri.
-- Dosyalar: `js/analiz.js`, `js/app.js`, `css/style.css`, `tools/analiz-ornek.js`, `tests/analiz.test.js`.
 
 ## 2026-12-09 (akşam) · PR 80
 

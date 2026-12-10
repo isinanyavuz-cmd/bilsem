@@ -17,7 +17,7 @@
   /* settings.pin: eski veli şifresinin özeti. Veli paneli artık şifresiz; alan yalnızca eski kayıtlar ve
      cihazlar arası birleştirme bozulmasın diye durur, hiçbir yerde okunmaz. */
   function blank() {
-    return { v: 3, settings: { denemeSinir: true, yonlendir: true, sinav: null, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: SIRA, tekrar: {}, tanit: {}, bilet: { n: 0, ids: [] }, ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { denemeSinir: true, yonlendir: true, sinav: null, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: SIRA, tekrar: {}, donus: {}, tanit: {}, bilet: { n: 0, ids: [] }, ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -99,13 +99,6 @@
   const BILET_HER = 3;          // keşif bileti: her 3 geçilen bölümde 1
   const DENEME_ILK_GUN = 14;    // deneme sınavı ilk çalışma gününden bu kadar gün sonra açılır (bütün bölümler geçildiyse beklenmez)
   const UZUN_GUN = 7;           // Günün Görevi'nde "Uzun zaman oldu" etiketi: tür en az bu kadar gündür görülmediyse
-  /* Doğru yapılan türe dönüş (2026-12-10): "uzun süredir görülmeyen" yerine "son yardımsız doğrusu eskiyen" tür.
-     cats[tür].ydg = son yardımsız doğru günü ('YYYY-AA-GG'; doğru ve ipucusuz, hangi turda olursa olsun),
-     cats[tür].ara = ARA_KISA ya da ARA_UZUN. ydg + ara gün geçince tür "vadesi gelmiş"tir; Günün Görevi'ndeki tek
-     ayrılmış yer bunlardan en uzun süredir görülmeyene gider (soruda "Hatırlayalım"; sıra için dueVade). O gecikmeli soru yardımsız doğruysa ara 14 olur,
-     yanlış ya da ipuçluysa 7'ye döner. ydg yoksa geçmişteki damgalı yardımsız doğrulardan türetilir, o da yoksa vade yok.
-     Birleşmede son günü yeni olan taraf kazanır (aynı günse büyük ara). */
-  const ARA_KISA = 7, ARA_UZUN = 14;
   const DENEME_ARA = 3;         // sonra bu kadar günde bir kısa deneme (Sinan 2026-12-09: "3 günde bir deneme olsun")
   /* Sınav tarihi (settings.sinav, veli panelinden; Sinan 2026-12-09 onayı, B seçeneği): sınava PROVA_GUN günden fazla
      varken kısa deneme haftada bir (DENEME_UZAK), son PROVA_GUN günde PROVA_ARA günde bir; son SON_GUN günde (sınav günü
@@ -122,6 +115,23 @@
       const e = t[k];
       if (!Bilsem.catById(k) || !e || typeof e.from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.from)) return;
       out[k] = { from: e.from, step: Math.max(0, Math.min(TEKRAR_GUN.length, Math.floor(Number(e.step) || 0))), at: Number(e.at) || 0 };
+    });
+    return out;
+  }
+  /* Doğruya dönüş (Codex M-02, 2026-12-10): türde son yardımsız doğrunun üstünden DONUS_ILK (7) gün geçince Günün Görevi'nde
+     bir yer o türe ayrılır, aynı türden yeni soru gelir ("Hatırlayalım"). Bu dönüş yardımsız doğru çözülürse türün aralığı
+     DONUS_SONRA (14) güne çıkar; yanlışsa yanlış tekrarı (1, 3, 7) başlar ve aralık 7'ye iner. Türde başka bir yerde verilen
+     yanlış da aralığı 7'ye indirir. Son yardımsız doğrunun günü cevap geçmişinden (damgalı cevaplar) okunur; ayrı saklanmaz.
+     Günde en çok bir dönüş sorusu (Günün Görevi bugün yeniden oynansa da). Yanlış tekrarı bekleyen tür dönüşe girmez.
+     Kayıt: donus[tür] = { ara: 7 | 14, gun: son dönüş sorusunun günü ('' hiç), at: zaman damgası } (birleştirmede en yeni at). */
+  const DONUS_ILK = 7, DONUS_SONRA = 14;
+  function normDonus(t) {
+    const out = {};
+    if (!t || typeof t !== 'object' || Array.isArray(t)) return out;
+    Object.keys(t).forEach((k) => {
+      const e = t[k];
+      if (!Bilsem.catById(k) || !e || typeof e !== 'object') return;
+      out[k] = { ara: Number(e.ara) === DONUS_SONRA ? DONUS_SONRA : DONUS_ILK, gun: gunMu(e.gun) ? e.gun : '', at: Number(e.at) || 0 };
     });
     return out;
   }
@@ -186,31 +196,6 @@
     return h.toString(16) + ':' + s.length;
   }
 
-  /* Bugünün anahtarı Date.now()'dan (testler saati değiştirebilsin; tarayıcıda dayKey() ile aynı) */
-  const bugunKey = () => dayKey(new Date(Date.now()));
-  /* Tür kaydındaki vade alanları geçerli değilse atılır (ydg geçerli gün, ara 7 ya da 14) */
-  function normVade(c) {
-    if (!c || typeof c !== 'object') return;
-    if (!gunMu(c.ydg)) delete c.ydg;
-    if (c.ara !== ARA_KISA && c.ara !== ARA_UZUN) delete c.ara;
-  }
-  /* Türün son yardımsız doğru günü: kayıttaki ydg ile geçmişteki damgalı (h[4] > 0) yardımsız doğrulardan en yenisinin
-     büyüğü (alanı bilmeyen eski sürüm de geçmişe yazmaya devam eder); ikisi de yoksa null */
-  function sonYardimsiz(c) {
-    if (!c) return null;
-    let t = 0;
-    (Array.isArray(c.hist) ? c.hist : []).forEach((h) => { if (Array.isArray(h) && h[1] && !h[3] && Number(h[4]) > t) t = Number(h[4]); });
-    const g = t ? dayKey(new Date(t)) : null, k = gunMu(c.ydg) ? c.ydg : null;
-    return !g ? k : !k ? g : g > k ? g : k;
-  }
-  /* Türün vadesi: { gun: son yardımsız doğru, ara, due: vade günü }; son yardımsız doğru yoksa null */
-  function vadeOf(c) {
-    const g = sonYardimsiz(c);
-    if (!g) return null;
-    const ara = c.ara === ARA_UZUN ? ARA_UZUN : ARA_KISA;
-    return { gun: g, ara: ara, due: addDays(g, ara) };
-  }
-
   /* Ham metni bugünkü biçimde bir kayda çevirir; geçersizse null. */
   function parse(raw) {
     try {
@@ -234,7 +219,6 @@
         /* Bölümün tek yıldızı (yz, 0-3): kademe başına yıldız tutulan eski kayıtlarda en iyi kademedeki yıldızdır.
            Eski kademe yıldızları (stars) artık yazılmaz ama kayıtta durur; toplam yıldız onlarla hesaplanır (catTotal),
            böylece kimsenin toplamı, unvanı ya da açık bölümü eksilmez. Her okumada çalışır, yz yalnızca artar. */
-        Object.keys(cats).forEach((k) => { normVade(cats[k]); });
         Object.keys(cats).forEach((k) => { cats[k].yz = Math.max(0, Math.min(3, Math.max(Number(cats[k].yz) || 0, Math.max.apply(null, [0].concat(cats[k].stars))))); });
         out.zorTam = Number(out.zorTam) || 0;
         /* Tek sıraya geçiş (2026-12-06): eski kuralda (her alanın ilki açık, alan içinde sıradaki) açık olan ama
@@ -266,6 +250,7 @@
         out.epoch = Number(out.epoch) || 0;
         out.badges = out.badges && typeof out.badges === 'object' && !Array.isArray(out.badges) ? out.badges : {};
         out.tekrar = normTekrar(out.tekrar);
+        out.donus = normDonus(out.donus);
         out.tanit = normTanit(out.tanit);
         const bl = out.bilet && typeof out.bilet === 'object' ? out.bilet : {};
         out.bilet = { n: Math.max(0, Math.floor(Number(bl.n) || 0)), ids: (Array.isArray(bl.ids) ? bl.ids : []).filter((k, i, a) => Bilsem.catById(k) && a.indexOf(k) === i) };
@@ -327,12 +312,6 @@
       base.stars = [0, 1, 2].map((i) => Math.max((o.stars || [])[i] || 0, (n.stars || [])[i] || 0));
       base.yz = Math.max(o.yz || 0, n.yz || 0);
       if (o.usta || n.usta) base.usta = 1;
-      // doğru yapılan türe dönüş: son yardımsız doğru günü yeni olan taraf kazanır (aynı günse büyük ara)
-      const vo = sonYardimsiz(o), vn = sonYardimsiz(n);
-      const vs = !vo ? n : !vn ? o : vo > vn ? o : vn > vo ? n : (o.ara || ARA_KISA) > (n.ara || ARA_KISA) ? o : n;
-      const vg = sonYardimsiz(vs);
-      if (vg) base.ydg = vg; else delete base.ydg;
-      if (vs.ara) base.ara = vs.ara; else delete base.ara;
       out.cats[k] = base;
     });
     // tek sıraya geçişte açık bırakılan bölümler iki cihazda da açık kalır
@@ -349,7 +328,6 @@
       if (sure) base.sure = sure;
       const tur = Math.max(o.tur || 0, n.tur || 0);
       if (tur) base.tur = tur;
-      ['gn', 'gok'].forEach((f) => { const v = Math.max(o[f] || 0, n[f] || 0); if (v) base[f] = v; });   // gecikmeli soru sayaçları
       if (o.y2 || n.y2) base.y2 = n.y2 || o.y2;   // bugünün yolu: biten durak iki cihazda da bitmiş sayılır
       if (o.y3 || n.y3) base.y3 = n.y3 || o.y3;
       out.days[k] = base;
@@ -376,6 +354,11 @@
     Object.keys(older.tekrar || {}).forEach((k) => {
       const o = older.tekrar[k], n = out.tekrar[k];
       if (!n || (o.at || 0) > (n.at || 0)) out.tekrar[k] = Object.assign({}, o);
+    });
+    out.donus = Object.assign({}, out.donus || {});
+    Object.keys(older.donus || {}).forEach((k) => {
+      const o = older.donus[k], n = out.donus[k];
+      if (!n || (o.at || 0) > (n.at || 0)) out.donus[k] = Object.assign({}, o);
     });
     out.tanit = Object.assign({}, older.tanit || {}, out.tanit || {});
     // keşif bileti: kullanılan bilet sayısı büyük olan, keşfedilen bölümlerin birleşimi
@@ -465,10 +448,6 @@
       if (!c[id]) c[id] = catBlank();
       return c[id];
     },
-    /* Gün kaydı days['YYYY-AA-GG']: n cevap, ok doğru, daily Günün Görevi bitti, stars görevin en iyi yıldızı,
-       sure çalışma süresi (sn), tur bölüm/Usta turu sayısı, y2/y3 bugünün yolu durakları,
-       gn gecikmeli soru (doğru yapılan türe dönüş, "Hatırlayalım"), gok bunlardan yardımsız doğru (2026-12-10).
-       İki cihaz birleşirken sayaçlarda büyük olan alınır (merge). */
     day(key) {
       const d = this.data.days;
       key = key || dayKey();
@@ -489,7 +468,6 @@
       h.push(hint ? 1 : 0);   // ipucuyla verilen cevap: seviye modeli doğruyu yarım sayar (js/seviye.js)
       h.push(Date.now());     // cevap anı: iki cihaz birleşirken aynı cevabı tanımak için (mergeCat)
       c.hist.push(h);
-      if (ok && !hint) c.ydg = dayKey(new Date(h[4]));   // son yardımsız doğru günü (doğru yapılan türe dönüş)
       if (c.hist.length > Bilsem.Seviye.KEEP) c.hist.splice(0, c.hist.length - Bilsem.Seviye.KEEP);
       c.skill = this.level(id).theta;
       const d = this.day();
@@ -699,6 +677,36 @@
       if (!Bilsem.catById(id)) return;
       this.data.tekrar = this.data.tekrar || {};
       this.data.tekrar[id] = { from: today || dayKey(), step: 0, at: Date.now() };
+      const dn = this.data.donus = this.data.donus || {};
+      if (dn[id] && dn[id].ara !== DONUS_ILK) dn[id] = { ara: DONUS_ILK, gun: dn[id].gun || '', at: Date.now() };
+    },
+    /* Türün son yardımsız doğru cevabının günü (damgalı geçmişten); yoksa null. */
+    sonDogru(id) {
+      const h = ((this.data.cats[id] || {}).hist || []).filter((x) => Array.isArray(x) && x[1] && !x[3] && Number(x[4]) > 0);
+      return h.length ? dayKey(new Date(Number(h[h.length - 1][4]))) : null;
+    },
+    /* Bugün dönüş sorusu gelecek tür (yoksa null). Aday: son yardımsız doğrusunun üstünden aralığı (7 ya da 14 gün) geçmiş,
+       yanlış tekrarı beklemeyen tür. En uzun süredir görülmeyen önce (eski "uzun zaman oldu" yeriyle aynı sıra, hiçbir tür geri kalmasın); eşitlikte asıl tür, sonra kimlik (aynı gün aynı sonuç). */
+    donusAday(today, haric) {
+      today = today || dayKey(new Date(Date.now()));
+      const dn = this.data.donus || {}, t = this.data.tekrar || {}, last = this.lastSeen();
+      if (Object.keys(dn).some((k) => dn[k].gun === today)) return null;
+      const ad = Bilsem.CATS.map((c) => {
+        const g = this.sonDogru(c.id);
+        if (!g || (haric && haric.indexOf(c.id) >= 0) || (t[c.id] && tekrarDue(t[c.id]))) return null;
+        const ara = (dn[c.id] && dn[c.id].ara) || DONUS_ILK, gun = gunFark(g, today);
+        return gun >= ara ? { id: c.id, son: last[c.id], core: c.core ? 1 : 0 } : null;
+      }).filter(Boolean);
+      ad.sort((a, b) => a.son - b.son || b.core - a.core || a.id.localeCompare(b.id));
+      return ad.length ? ad[0].id : null;
+    },
+    /* Dönüş sorusu cevaplandı: yardımsız doğruysa aralık 14 güne çıkar; ipucuyla doğruysa aralık aynı kalır;
+       yanlışsa yanlış tekrarı başlar (miss) ve aralık 7'ye iner. */
+    donusAnswer(id, ok, hint, today) {
+      today = today || dayKey(new Date(Date.now()));
+      const dn = this.data.donus = this.data.donus || {}, ara = (dn[id] && dn[id].ara) || DONUS_ILK;
+      if (!ok) this.miss(id);
+      dn[id] = { ara: !ok ? DONUS_ILK : hint ? ara : DONUS_SONRA, gun: today, at: Date.now() };
     },
     /* Günün Görevi'ndeki tekrar sorusu cevaplandı: doğruysa sonraki adım (üçüncüden sonra bitti), yanlışsa baştan. */
     reviewAnswer(id, ok, today) {
@@ -718,29 +726,6 @@
     pendingReviews() {
       const t = this.data.tekrar || {};
       return Object.keys(t).filter((k) => tekrarDue(t[k])).map((k) => ({ id: k, due: tekrarDue(t[k]), step: t[k].step }));
-    },
-    /* Doğru yapılan türe dönüş: türün vadesi ({ gun, ara, due }) ya da null */
-    vade(id) { return vadeOf(this.data.cats[id]); },
-    /* Vadesi gelmiş türler (son yardımsız doğru + ara ≤ bugün). Sıra: en uzun süredir görülmeyen önce, eşitse vadesi
-       eski olan, o da eşitse rng ile karışık (rng yoksa kimlik sırası). Önce "vadesi en eski" sırası denendi: 40 gün x 40
-       tohumluk benzetimde bir türün görülmediği en uzun aralık 17-18 güne çıkıyordu (vadeyi yanlış cevap tazelemediği
-       için yakında görülmüş türler yeri alıyordu); bu sırayla en çok 16 gün, eski kuralla aynı. */
-    dueVade(today, rng) {
-      today = today || bugunKey();
-      const last = this.lastSeen(), ids = Bilsem.CATS.map((c) => c.id);
-      return (rng ? rng.shuffle(ids) : ids).map((id) => ({ id: id, v: vadeOf(this.data.cats[id]) })).filter((x) => x.v && x.v.due <= today)
-        .sort((a, b) => last[a.id] - last[b.id] || a.v.due.localeCompare(b.v.due)).map((x) => x.id);
-    },
-    /* Günün Görevi'ndeki gecikmeli soru ("Hatırlayalım") cevaplandı. yardimsiz: doğru ve ipucusuz. Ara 14'e çıkar ya da 7'ye
-       döner (yardımsız doğrunun günü recordAnswer'da yazılır); gün sayaçları gn ve gok artar. Yanlışın 1-3-7 tekrarı ayrıca işler. */
-    gecikmeCevap(id, yardimsiz, today) {
-      if (!Bilsem.catById(id)) return;
-      const c = this.cat(id), g = sonYardimsiz(c);
-      if (g) c.ydg = g;   // eski kayıtta türetilen gün alana yazılır
-      c.ara = yardimsiz ? ARA_UZUN : ARA_KISA;
-      const d = this.day(today || bugunKey());
-      d.gn = (d.gn || 0) + 1;
-      if (yardimsiz) d.gok = (d.gok || 0) + 1;
     },
     /* Çözümlü örnek: tür ilk kez çıkıyorsa (hiç çözülmemiş ve örneği gösterilmemiş) true */
     needsIntro(id) { const c = this.data.cats[id]; return !(this.data.tanit || {})[id] && !(c && c.seen > 0); },
@@ -769,19 +754,17 @@
     },
     /* Günün görevi: az çalışılan ve zorlanılan kategoriler daha sık gelir. Tekrar zamanı gelen türler (planlı tekrar)
        önce yerleşir: n sorunun en çok %60'ı (5 soruda 3; 2026-12-09'a kadar %40), `tekrar: true` işaretli.
-       Sonra (5 ve daha uzun görevde) bir yer, en az bir kez çözülmüş türler arasında en uzun süredir görülmeyene ayrılır
+       Sonra (5 ve daha uzun görevde) bir yer doğruya dönüşe (donusAday, `donus: true`); dönüş yoksa en az bir kez çözülmüş
+       türler arasında en uzun süredir görülmeyene ayrılır
        (rapor M-03: doğru yapılan türe de geri dönülsün); 7 günden eskiyse `uzun: true` işaretli.
-       2026-12-10: o yere önce vadesi gelmiş tür girer (son yardımsız doğrusunun üstünden 7 ya da 14 gün geçmiş; en uzun
-       süredir görülmeyen, dueVade), `gecikme: true` işaretli ("Hatırlayalım"). Vadesi gelen yoksa eski kural aynen işler.
        Kalan yerler ağırlıklı çekilir: son cevaplarda zorlanılan tür 4 kata kadar sık gelir. Kademe: gorevKademe. */
     dailyPlan(rng, n) {
       const due = this.dueReviews().slice(0, Math.max(1, Math.floor(n * 0.6)));
       const plan0 = due.map((id) => ({ type: id, level: this.gorevKademe(id, rng), tekrar: true }));
-      if (n >= 5 && plan0.length < n) {
-        const vd = this.dueVade(null, rng).filter((id) => due.indexOf(id) < 0);
-        if (vd.length) plan0.push({ type: vd[0], level: this.gorevKademe(vd[0], rng), gecikme: true });
-      }
-      if (n >= 5 && plan0.length < n && !plan0.some((p) => p.gecikme)) {
+      /* Bir yer doğruya dönüşe ayrılır (vadesi gelen tür varsa); yoksa en uzun süredir görülmeyen türe. */
+      const dId = n >= 5 && plan0.length < n ? this.donusAday(null, due) : null;
+      if (dId) plan0.push({ type: dId, level: this.gorevKademe(dId, rng), donus: true });
+      else if (n >= 5 && plan0.length < n) {
         const last = this.lastSeen();
         const aday = rng.shuffle(Bilsem.CATS.map((c) => c.id).filter((id) => due.indexOf(id) < 0 && (this.data.cats[id] || {}).seen > 0))
           .sort((a, b) => last[a] - last[b]);
@@ -845,7 +828,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, gunFark: gunFark, UZUN_GUN: UZUN_GUN, ARA_KISA: ARA_KISA, ARA_UZUN: ARA_UZUN, bugunKey: bugunKey, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
+  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);
