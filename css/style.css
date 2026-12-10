@@ -1144,6 +1144,7 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .yol-baslik { margin: 0; font: 800 17px/1.1 var(--font-display); }
 .duraklar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .duraklar-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.duraklar-1 { grid-template-columns: minmax(0, 1fr); }
 .durak { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: 16px; background: var(--surface-2); color: var(--ink-soft); }
 .durak.sira { background: var(--sun-soft); color: var(--ink); box-shadow: inset 0 0 0 3px var(--sun-dark); }
 .durak.on { color: var(--ink); }

@@ -101,9 +101,11 @@
   const UZUN_GUN = 7;           // Günün Görevi'nde "Uzun zaman oldu" etiketi: tür en az bu kadar gündür görülmediyse
   const DENEME_ARA = 3;         // sonra bu kadar günde bir kısa deneme (Sinan 2026-12-09: "3 günde bir deneme olsun")
   /* Sınav tarihi (settings.sinav, veli panelinden; Sinan 2026-12-09 onayı, B seçeneği): sınava PROVA_GUN günden fazla
-     varken kısa deneme haftada bir (DENEME_UZAK), son PROVA_GUN günde DENEME_ARA günde bir; son SON_GUN günde (sınav günü
-     dahil) deneme yok. Tarih girilmemişse ya da geçmişse eski kural (3 günde bir). */
+     varken kısa deneme haftada bir (DENEME_UZAK), son PROVA_GUN günde PROVA_ARA günde bir; son SON_GUN günde (sınav günü
+     dahil) deneme yok. Tarih girilmemişse ya da geçmişse eski kural (3 günde bir).
+     2026-12-10 (Sinan onayı): son 21 günde aralık 3 günden 6 güne çıktı; 3 günde bir, sınava kadar 6 deneme demekti. */
   const DENEME_UZAK = 7;
+  const PROVA_ARA = 6;
   const PROVA_GUN = 21;
   const SON_GUN = 3;
   function normTekrar(t) {
@@ -511,7 +513,7 @@
     denemeAra(gun) {
       const G = this.sinavKalan(gun);
       if (G == null || G < 0) return DENEME_ARA;
-      return G <= SON_GUN ? 0 : G > PROVA_GUN ? DENEME_UZAK : DENEME_ARA;
+      return G <= SON_GUN ? 0 : G > PROVA_GUN ? DENEME_UZAK : PROVA_ARA;
     },
     /* Deneme sıklığı: ilk çalışma gününden 14 gün sonra ya da bütün bölümler geçilince açılır (sınava 21 gün ya da daha az
        kaldıysa beklenmez), sonra denemeAra günde bir kısa deneme. Veli panelinden kapatılabilir (settings.denemeSinir = false).
@@ -545,23 +547,25 @@
       if (this.data.settings.yonlendir === false) return null;
       if (!Object.keys(this.data.days).some((k) => k < today && worked(this.data.days, k))) return null;
       if ((this.data.exams || []).some((e) => e.date === today)) return null;
-      /* Deneme gününde de önce ısınma (Günün Görevi), sonra deneme (araştırma raporu Y-01; Sinan geri alabilir). */
-      const d = this.data.days[today];
-      if (!(d && d.daily)) return 'gorev';
+      /* Deneme günü tek iş denemedir, Günün Görevi'nin yerine geçer (2026-12-10, Sinan onayı: 20 soru günlük süreyi
+         zaten dolduruyor; 9 Aralık akşamındaki "önce ısınma, sonra deneme" geri alındı). */
       const dd = this.denemeDurum(today);
-      return dd.ok && dd.kisa ? 'deneme' : null;
+      if (dd.ok && dd.kisa) return 'deneme';
+      const d = this.data.days[today];
+      return d && d.daily ? null : 'gorev';
     },
     /* Bugünün yolu (araştırma raporu Y-01): üç durak. 1 Isınma (Günün Görevi), 2 Bugünün işi, 3 Sen seç (üç seçenek).
-       Deneme gününde yol iki duraklı: ısınma ve kısa deneme. Yol bir öneridir; kilitler gunIsi'de, eskisi gibi.
+       Deneme gününde yol tek duraklı: kısa deneme (2026-12-10). Yol bir öneridir; kilitler gunIsi'de, eskisi gibi.
        Durak 2 gün içinde değişmesin diye seçilen iş bitince gün kaydına yazılır (days[gün].y2 = anahtar); durak 3
        biterse days[gün].y3 = 'tür:kimlik' (seçilen tur). Anahtar: 'tür:kimlik:amaç' (ör. 'usta:parts:usta', 'cat:span:span').
        Dönen: { duraklar: [{ id, is | secenek, tamam }], sira: ilk bitmemiş durak (yoksa -1), bitti } */
     yol(today) {
       today = today || dayKey();
-      const d = this.data.days[today] || {}, out = [{ id: 'isinma', is: { kind: 'daily' }, tamam: !!d.daily }];
+      const d = this.data.days[today] || {}, out = [];
       const denemeBugun = (this.data.exams || []).some((e) => e.date === today), dd = this.denemeDurum(today);
       if (denemeBugun || (dd.ok && dd.kisa)) out.push({ id: 'is', is: { kind: 'exam', key: 'exam::deneme' }, tamam: denemeBugun });
       else {
+        out.push({ id: 'isinma', is: { kind: 'daily' }, tamam: !!d.daily });
         const is = d.y2 ? yolIs(d.y2) : this.yolIkinci();
         out.push({ id: 'is', is: is, tamam: !!d.y2 });
         out.push({ id: 'sec', secenek: this.yolSecenek(is, today), tamam: !!d.y3 });

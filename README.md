@@ -1,8 +1,8 @@
 # Enes BİLSEM'e Hazırlanıyor
 
 2. ve 3. sınıf için BİLSEM genel zihinsel yetenek sınavına hazırlık uygulaması.
-28 soru türü, her biri dört kademede (Kolay, Orta, Zor, En Zor), ayrıca bir Sayı Hafızası
-bölümü. Sorular hazır bir havuzdan gelmez; her seferinde yeniden üretilir, bu
+30 soru türü, her biri üç kademede (Kolay, Orta, Zor), ayrıca bir Sayı Hafızası
+bölümü. Bazı türlerde 3 yıldızdan sonra daha zor bir Usta turu açılır. Sorular hazır bir havuzdan gelmez; her seferinde yeniden üretilir, bu
 yüzden ezberlenemez.
 
 ## Yayın
@@ -62,22 +62,22 @@ Tek dosya sürümü (`tools/tek-dosya.js`) giriş modülünü içermez; hesap gi
   dönülünce ilerleme buluta gönderilir.
 - Kayıt buluta yazılmadan önce buluttakiyle birleştirilir; iki cihaz birbirinin ilerlemesini silmez. Yıldızlar ve
   rekorlar en büyüğü alınır, her konuda daha çok soru çözülmüş kayıt kullanılır, deneme sonuçları birleşir,
-  ayarlar (veli şifresi dâhil) onları en son değiştiren cihazdan gelir. İlerleme bir cihazda sıfırlanırsa öbür cihazdaki eski ilerleme geri gelmez.
+  ayarlar onları en son değiştiren cihazdan gelir. İlerleme bir cihazda sıfırlanırsa öbür cihazdaki eski ilerleme geri gelmez.
 - Buluta gönderilmemiş ilerleme varken çıkış yapılmak istenirse uygulama uyarır (çıkışta cihazdaki kayıt silinir).
 
 ## Çalışma biçimleri
 
 | Biçim | Ne yapar |
 |---|---|
-| Günün Görevi | Farklı konulardan 10 soru. Az çalışılan ve zorlanılan konular daha sık gelir. |
-| Konu alıştırması | Seçilen konu ve kademede 5, 10 ya da 15 soru. Her cevaptan sonra açıklama gösterilir. |
+| Günün Görevi | Farklı konulardan 5 soru (veli 7 ya da 10 yapabilir). Az çalışılan ve zorlanılan konular daha sık gelir. Deneme günü dışında her günün ilk işidir. |
+| Bölüm turu | Seçilen bölümde 5 soru (1 Kolay, 2 Orta, 2 Zor; çocuğun seviyesine göre kayar). Kademe seçilmez; bölümler sırayla açılır. Her cevaptan sonra açıklama gösterilir. |
 | Tekrar oyna | Her çalışmanın sonunda "Tekrar oyna" önce kademeyi sorar. Günün Görevi ve Deneme Sınavı tek bir kademeyle ya da karışık oynanabilir. |
 | Deneme Sınavı | 20, 40 ya da 60 soru (en fazla 20, 40 ya da 60 dakika). Gerçek tablet sınavı gibi her sorunun kendi 60 saniyesi vardır: süre bitince sıradaki soruya otomatik geçilir ve soru boş sayılır; önceki sorulara dönülemez. Son 10 saniyede geri sayım görünür. Görsel hafıza sorularında resimler her kademede 6 saniye görünür (denemede "Hazırım" düğmesi yoktur) ve 60 saniye resim kapandıktan sonra başlar. Kademe seçilmezse sıra: ilk %20 Kolay, sonraki %40 Orta, son %40 Zor (En Zor yalnızca elle seçilirse). Asıl konular yaklaşık iki kat sık gelir. Cevaplar sınav bitince gösterilir. |
 | Sayı Hafızası | Sayı bir süre görünür ve kapanır; süre bitmeden klavyeyle düzden ve tersten yazılır. 3 basamaktan 7 basamağa kadar uzar, üç yanlışta oyun biter. Süre (hem görünme hem her yazım için): Kolay basamak sayısının iki katı, Orta basamak sayısı, Zor basamak sayısının üçte ikisi kadar saniye. Yazma süresi isteğe bağlıdır (veli panelinden): "Süresiz" seçilirse sayı yine süreyle görünür ama yazarken süre yoktur. |
-| Veli paneli | Veli şifresiyle açılır. Konu konu doğru oranı, ortalama süre, son 7 gün, öneriler, ayarlar. Şifre ilk açılışta belirlenir, hesapta saklanır ve panelden değiştirilebilir. Unutulursa hesaptan çıkıp yeniden giriş yapılır; girişten sonraki 10 dakika içinde yeni şifre belirlenebilir. |
+| Veli paneli | Şifresiz açılır. Konu konu doğru oranı, ortalama süre, son 7 gün, grafik analizi, öneriler, ayarlar ve sınav günü. İlerlemeyi silmek için SİL yazmak gerekir. |
 
-Resmî sınavın soru sayısı ve süresi her yıl MEB kılavuzunda duyurulur; deneme
-uzunluğu bu yüzden seçilebilir bırakıldı.
+Resmî sınavın soru sayısı ve süresi açıklanmıyor; denemelerdeki 60 saniye ve soru sayıları bir tahmindir.
+Varsayılan, 20 soruluk kısa denemedir. Deneme günü, günün tek işi denemedir.
 
 ## Soru türleri
 
@@ -91,7 +91,10 @@ uzunluğu bu yüzden seçilebilir bırakıldı.
 
 ## Kademeler
 
-Her soru türünün dört kademesi var: 1 Kolay, 2 Orta, 3 Zor, 4 En Zor. Örnekler:
+Her soru türünün üç kademesi var: 1 Kolay, 2 Orta, 3 Zor. Aşağıdaki tablonun "En Zor" sütunu artık seçilebilir bir
+kademe değildir (2026-12-03'te kaldırıldı); üreticilerdeki 4. kademe dalıdır ve yalnız Usta turu açık olan türlerde
+(`Bilsem.USTA`, `js/core.js`) Usta sorusu olarak kullanılır. Tablo eski tarihlidir; güncel kademe içeriği için
+`docs/DEVIR.md` ve üreticilere bakın. Örnekler:
 
 | Tür | Kolay | Orta | Zor | En Zor |
 |---|---|---|---|---|

@@ -1,4 +1,4 @@
-/* Bugünün yolu (araştırma raporu Y-01) ve deneme gününde önce ısınma */
+/* Bugünün yolu (araştırma raporu Y-01) ve deneme gününde tek iş deneme */
 const test = require('node:test');
 const assert = require('node:assert');
 const B = require('./load.js');
@@ -32,8 +32,11 @@ test('yol: bölümler bitince taçsız Usta türü, en az taçlı alandan ve en 
   fresh();
   hepsiGecti(1);
   // Usta açık değilken (3 yıldız yok): en çok yıldızlı taçsız Usta türünde yıldız turu
-  S.setStar('sudoku', 2);
-  assert.strictEqual(S.yol(T).duraklar[1].is.key, 'cat:sudoku:yildiz');
+  S.setStar('parts', 2);
+  assert.strictEqual(S.yol(T).duraklar[1].is.key, 'cat:parts:yildiz');
+  // Usta'dan bekletilen tür (USTA_BEKLE) 3 yıldızlı olsa da yola Usta turu olarak girmez
+  S.setStar('sudoku', 3);
+  assert.strictEqual(S.yol(T).duraklar[1].is.key, 'cat:parts:yildiz');
   // 3 yıldızlı iki Usta türü: hızlı olan önce
   S.setStar('stack', 3); S.setStar('code', 3);
   sn('stack', 40); sn('code', 12);
@@ -94,19 +97,22 @@ test('yol: Sayı Hafızası bu hafta azsa seçenekte, çoksa en yavaş tür', ()
   assert.strictEqual(sec().length, 3);
 });
 
-test('deneme günü: önce ısınma, sonra deneme; yol iki duraklı', () => {
+test('deneme günü: tek iş deneme, Günün Görevi\'nin yerine geçer; yol tek duraklı', () => {
   fresh();
   hepsiGecti(1);
   S.data.days = { '2026-11-20': { n: 5 }, '2026-12-08': { n: 5, daily: true } };
   S.data.exams = [{ date: '2026-12-05', n: 20, ok: 15 }];
-  assert.strictEqual(S.gunIsi(T), 'gorev', 'deneme gününde de önce Günün Görevi');
+  assert.strictEqual(S.gunIsi(T), 'deneme', 'deneme gününde ısınma beklenmez');
   let y = S.yol(T);
-  assert.strictEqual(ozet(y), 'isinma=undefined is=exam::deneme');
-  S.day(T).daily = true;
+  assert.strictEqual(ozet(y), 'is=exam::deneme');
+  assert.strictEqual(y.sira, 0);
+  S.day(T).daily = true;                       // Günün Görevi isteyerek oynansa da günün işi deneme kalır
   assert.strictEqual(S.gunIsi(T), 'deneme');
-  assert.strictEqual(S.yol(T).sira, 1);
+  assert.strictEqual(S.yol(T).bitti, false);
   S.addExam({ date: T, n: 20, ok: 15 });
-  assert.strictEqual(S.gunIsi(T), null);
+  assert.strictEqual(S.gunIsi(T), null, 'denemeden sonra o gün zorunlu iş yok');
   y = S.yol(T);
-  assert.deepStrictEqual([y.bitti, y.duraklar.length], [true, 2]);
+  assert.deepStrictEqual([y.bitti, y.duraklar.length], [true, 1]);
+  // ertesi gün olağan üç duraklı yol
+  assert.deepStrictEqual(S.yol(U.addDays(T, 1)).duraklar.map((d) => d.id), ['isinma', 'is', 'sec']);
 });
