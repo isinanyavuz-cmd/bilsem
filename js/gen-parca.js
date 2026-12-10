@@ -604,8 +604,10 @@
   };
 
   /* ---------- Farkı Bul ---------- */
-  const DIFF_SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'hexagon', 'diamond', 'pentagon', 'moon', 'drop', 'arrow', 'flag'];
-  const TURNABLE = ['triangle', 'heart', 'moon', 'drop', 'arrow', 'flag', 'pentagon'];
+  /* Bölümün kendi takımı (giysi, 10 şekil); çorap-bot karışan çift: şekil farkı bu çiftten seçilmez. */
+  const DIFF_SHAPES = S.SET.giysi;
+  /* Dönünce farkı açıkça görünenler: dönme simetrisi olmayan (sym 360) giysiler; kol saati yarım dönüşte neredeyse aynı göründüğü için yok. */
+  const TURNABLE = DIFF_SHAPES.filter((s) => S.SHAPES[s].sym === 360 && s !== 'kolsaati');
   const ROWS = ['üst', 'orta', 'alt'], ORD = ['birinci', 'ikinci', 'üçüncü', 'dördüncü'];
   const where = (r, c, R) => (R === 2 ? ['üst', 'alt'][r] : ROWS[r]) + ' sırada soldan ' + ORD[c];
   const sameF = (a, b) => S.key(a) === S.key(b);
@@ -622,7 +624,6 @@
       else if (kind === 'count') { if ((f.count || 1) !== 1) continue; g.count = 2; }
       else if (kind === 'size') g.size = (f.size || 1) === 1 ? 0.72 : 1;
       else if (kind === 'rot') { if (!TURNABLE.includes(f.shape) && f.fill !== 'half') continue; g.rot = ((f.rot || 0) + rng.pick([90, 180, 270])) % 360; }
-      if (g.fill === 'half' && g.shape === 'moon') continue;   // ayda boyalı yarı seçilmiyor
       if (sameF(g, f) || taken.some((h) => h.shape === g.shape && h.color === g.color)) continue;
       return { f: g, kind: kind };
     }
@@ -652,7 +653,7 @@
     const left = pick.map((x) => {
       const f = { shape: x[0], color: x[1] };
       const v = P.vary || [];
-      if (v.includes('fill') && rng.chance(0.35)) f.fill = rng.pick(FILLS.filter((x) => x !== 'solid' && (x !== 'half' || f.shape !== 'moon')));
+      if (v.includes('fill') && rng.chance(0.35)) f.fill = rng.pick(FILLS.filter((x) => x !== 'solid'));
       if (v.includes('size') && rng.chance(0.3)) f.size = 0.72;
       if (v.includes('rot') && (TURNABLE.includes(f.shape) || f.fill === 'half') && rng.chance(0.4)) f.rot = rng.pick([90, 180, 270]);
       return f;

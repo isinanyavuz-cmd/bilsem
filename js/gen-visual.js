@@ -6,6 +6,28 @@
   const BASE = ['circle', 'square', 'triangle', 'star', 'heart', 'pentagon', 'hexagon', 'plus', 'diamond', 'moon', 'drop'];
   const ROTS = ['arrow', 'triangle', 'heart', 'drop', 'moon', 'pac', 'semi'];
   const HOLDERS = ['circle', 'square', 'triangle', 'hexagon', 'pentagon', 'heart', 'diamond'];   // içine küçük şekil sığanlar
+  // BASE, ROTS, HOLDERS yalnız Şekil Örüntüsü ve Şekil Tablosu içindir. Benzetme ve Farklı Olan kendi takımlarını kullanır
+  // (2026-12-10, js/sekil-ek.js S.SET): AN Şekil Benzetmesi, OD Farklı Olan.
+  const AN = {
+    BASE: S.SET.geoA,                                              // dikdörtgen, yamuk, sekizgen, kemer, ok ucu, çeyrek daire, pırıltı
+    ROTS: ['yamuk', 'kapi', 'okucu', 'ceyrek'],                    // dönünce yönü açıkça değişenler
+    HOLDERS: ['dikdortgen', 'yamuk', 'sekizgen', 'kapi', 'ceyrek'],   // ortasına 0.36 boyda küçük şekil sığanlar
+    TURNHOLD: ['yamuk', 'kapi', 'ceyrek'],                         // hem dönen hem içine şekil alan
+    CER: ['dikdortgen', 'yamuk', 'sekizgen', 'kapi', 'ceyrek'],    // kesik ve çift kenarı küçükken de okunanlar
+    CERROT: ['yamuk', 'kapi', 'ceyrek'],                           // kenar çizgisi + dönme: iki listenin kesişimi
+    INNER: ['pirilti', 'sekizgen', 'yamuk', 'ceyrek'],             // içe eklenen küçük şekil
+    CHAIN: S.SET.basamak,                                          // 3, 4, 5, 6 basamaklı merdiven: basamak sayısı bir artar
+  };
+  const OD = {
+    BASE: S.SET.duz.concat(S.SET.yuvarlak),
+    // dönünce yönü açıkça değişenler. Yumurta yok: yarım turda neredeyse aynı görünüyor (uçları çok az farklı)
+    ROTS: ['dikucgen', 'tsekli', 'kesikkare', 'flama', 'fasulye', 'virgul'],
+    HOLDERS: ['kesikkare', 'paralelkenar', 'yumurta', 'leke'],     // içine küçük şekil sığanlar
+    // içteki aynı şekil yarım tur dönük (innerdir): hem içine sığan hem yarım turu açıkça görünen şekiller
+    INNERDIR: ['kesikkare', 'flama'],
+    RELINNER: ['tsekli', 'hsekli'],                                // renk farkı sorusunda içteki küçük şekil
+    MIRROR: ['virgul'],                                            // aynası hiçbir dönüşüne benzemeyen tek şekil
+  };
   const COL = S.COLOR_IDS;
   const SIZES3 = [1, 0.72, 0.46];
   const FILLS3 = ['solid', 'empty', 'stripe'];
@@ -641,7 +663,7 @@
     }
     if (kind === 'inout' || kind === 'inoutSekil' || kind === 'inoutRenk') {
       // iç ve dış yer değiştiriyor: şekil (s) ve renk (c) ayrı ayrı yer değiştirebilir
-      const sh = S.pickShapes(rng, HOLDERS, 4), co = S.pickColors(rng, 4);   // renk yer değişimi tek ipucu olabilir: renk körlüğünde karışan çift yok
+      const sh = S.pickShapes(rng, AN.HOLDERS, 4), co = S.pickColors(rng, 4);   // renk yer değişimi tek ipucu olabilir: renk körlüğünde karışan çift yok
       const make = (os, oc, is, ic) => mk(os, oc, { inner: { shape: is, color: ic } });
       const s = kind !== 'inoutRenk', c = kind !== 'inoutSekil';
       // kural: [dış şekil, dış renk, iç şekil, iç renk] -> yer değişmiş hâli
@@ -663,7 +685,7 @@
       return Q.finish(rng, q, opt(ans), [ilk[0], komsu[0], ilk[1], ilk[2], Bf].concat(komsu.slice(1)).map(opt), 4, { need: { ok: (d) => kural.has(d.key), count: 1 } });
     }
 
-    // üçüncü dalga: şekli değiştiren kural ('corner': köşe sayısı bir artar; üçgen -> kare -> beşgen -> altıgen)
+    // üçüncü dalga: şekli değiştiren kural ('corner': basamak sayısı bir artar; 3 -> 4 -> 5 -> 6 basamaklı merdiven)
     // kenar çizgisi (cerceve) dolgu ve iç şekille birlikte kullanılmaz: kesik kenar gövdeyi kendisi çizer
     const ids = kind === 'figs1' ? rng.pick([['rot'], ['inner'], ['count'], ['fill'], ['color'], ['size']]) : kind === 'figs2'
       ? rng.pick([['rot', 'fill'], ['rot', 'color'], ['count', 'color'], ['size', 'inner'], ['size', 'fill'], ['rot', 'size'], ['count', 'fill'], ['color', 'inner'], ['corner', 'color'], ['corner', 'fill'], ['cerceve', 'color'], ['cerceve', 'rot'], ['cerceve', 'count']])
@@ -672,9 +694,9 @@
     // hem dönen hem içine şekil alan şekiller: ortası dolu ve yönü belli olanlar
     // kenar çizgisi kuralında kesik kenar yıldız, kalp gibi girintili şekillerde küçükken okunmuyordu (2026-12-10 ekran denetimi)
     const cer = ids.indexOf('cerceve') >= 0;
-    const pool = turns && holds ? ['triangle', 'heart', 'drop', 'arrow'] : turns ? (cer ? ['arrow', 'triangle', 'semi', 'pac'] : ROTS) : holds ? HOLDERS : cer ? ['circle', 'square', 'triangle', 'diamond', 'hexagon'] : BASE;
+    const pool = turns && holds ? AN.TURNHOLD : turns ? (cer ? AN.CERROT : AN.ROTS) : holds ? AN.HOLDERS : cer ? AN.CER : AN.BASE;
     const corner = ids.indexOf('corner') >= 0;
-    const two = corner ? rng.sample(['triangle', 'square', 'pentagon'], 2) : rng.sample(pool, 2), cols = rng.shuffle(COL);
+    const two = corner ? rng.sample(AN.CHAIN.slice(0, 3), 2) : rng.sample(pool, 2), cols = rng.shuffle(COL);
     const A = mk(two[0], cols[0]), C = mk(two[1], ids.indexOf('color') >= 0 ? cols[0] : cols[1]);
     const T = [];
     ids.forEach((id) => {
@@ -689,11 +711,13 @@
           txt: 'kenar çizgisi ' + { tek: 'tek', cift: 'çift', kesik: 'kesik' }[ab[1]] + ' oluyor',
         });
       } else if (id === 'corner') {
-        const NEXT = { triangle: 'square', square: 'pentagon', pentagon: 'hexagon' }, PREV = { square: 'triangle', pentagon: 'square', hexagon: 'pentagon' };
+        const NEXT = {}, PREV = {};
+        AN.CHAIN.forEach((s, i) => { if (i) { NEXT[AN.CHAIN[i - 1]] = s; PREV[s] = AN.CHAIN[i - 1]; } });
+        // çeldirici: bir basamak eksik, iki basamak fazla ya da merdiven olmayan bir şekil (dikdörtgen)
         T.push({
           ap: (f) => clone(f, { shape: NEXT[f.shape] }),
-          alt: (f) => [PREV[f.shape] ? clone(f, { shape: PREV[f.shape] }) : null, NEXT[NEXT[f.shape]] ? clone(f, { shape: NEXT[NEXT[f.shape]] }) : null, clone(f, { shape: 'circle' })].filter(Boolean),
-          txt: 'şeklin köşe sayısı bir artıyor',
+          alt: (f) => [PREV[f.shape] ? clone(f, { shape: PREV[f.shape] }) : null, NEXT[NEXT[f.shape]] ? clone(f, { shape: NEXT[NEXT[f.shape]] }) : null, clone(f, { shape: 'dikdortgen' })].filter(Boolean),
+          txt: 'merdivenin basamak sayısı bir artıyor',
         });
       } else if (id === 'size') {
         const shrink = rng.chance(0.6), to = shrink ? 0.46 : 1;
@@ -722,7 +746,7 @@
           txt: 'şekil sayısı bir artıyor',
         });
       } else {
-        const inn = rng.sample(['circle', 'square', 'triangle', 'star'], 2);
+        const inn = rng.sample(AN.INNER, 2);
         const ic = COL.filter((c) => c !== A.color && c !== C.color && c !== cols[2]);
         T.push({
           ap: (f) => clone(f, { inner: { shape: inn[0], color: ic[0] } }),
@@ -789,7 +813,7 @@
     if (kind === 'mirror' || kind === 'mirror4' || kind === 'mirror5') {
       const spec = kind === 'mirror5' ? { kind: 'grid', n: 5, cells: rng.int(9, 10), accent: 3 }
         : kind === 'mirror4' ? { kind: 'grid', n: 4, cells: rng.int(6, 7), accent: 2 }
-          : rng.pick([{ kind: 'grid', n: 3, cells: 4, accent: 1 }, { kind: 'grid', n: 3, cells: 5, accent: 1 }, { kind: 'shape' }, { kind: 'glyph' }]);
+          : rng.pick([{ kind: 'grid', n: 3, cells: 4, accent: 1 }, { kind: 'grid', n: 3, cells: 5, accent: 1 }, { kind: 'shape', pool: OD.MIRROR }, { kind: 'glyph' }]);
       const o = S.randObj(rng, spec), mk2 = (t) => ({ html: S.objSvg(o, t), key: S.objKey(o, t) });
       q.explain = 'Diğer üçü aynı şeklin döndürülmüş hâli. Farklı olan ise şeklin ters çevrilmiş (ayna) görüntüsü.';
       return Q.finish(rng, q, mk2(tf(rng.pick([0, 90, 180, 270]), true)), rng.sample([0, 90, 180, 270], 3).map((r) => mk2(tf(r))));
@@ -811,7 +835,7 @@
     const colors = kind === 'relcolor' ? S.pickColors(rng, 4) : rng.sample(COL, 4);
     if (kind === 'innerdir') {
       // dıştaki ve içteki aynı şekil; üçünde içteki dıştakinin tersine bakıyor, farklı olanda aynı yöne
-      const sh = ['triangle', 'heart', 'arrow'], rots = [0, 90, 180, 270];
+      const sh = OD.INNERDIR, rots = [0, 90, 180, 270];
       const fig = (i, same) => mk(rng.pick(sh), colors[i], { rot: rng.pick(rots), inner: { shape: null, color: colors[(i + 1) % 4], rot: same ? 0 : 180 } });
       const all = [fig(0, true), fig(1), fig(2), fig(3)];
       all.forEach((f) => { f.inner.shape = f.shape; });
@@ -820,28 +844,28 @@
       return Q.finish(rng, q, opt(odd), rest.map(opt));
     }
     if (kind === 'relation' || kind === 'relcolor') {
-      const sh = S.pickShapes(rng, HOLDERS, 4);
+      const sh = S.pickShapes(rng, OD.HOLDERS, 4);
       if (kind === 'relation') {
         const other = rng.pick(sh.filter((s) => s !== sh[0]));
         odd = mk(sh[0], colors[0], { inner: { shape: other, color: colors[1] } });
         rest = [1, 2, 3].map((i) => mk(sh[i], colors[i], { inner: { shape: sh[i], color: colors[(i + 1) % 4] } }));
         q.explain = 'Diğerlerinde içteki küçük şekil dıştaki şekille aynı. Farklı olanda içteki şekil başka.';
       } else {
-        const inner = rng.pick(['star', 'plus']);
+        const inner = rng.pick(OD.RELINNER);
         odd = mk(sh[0], colors[0], { inner: { shape: inner, color: colors[1] } });
         rest = [1, 2, 3].map((i) => mk(sh[i], colors[i], { inner: { shape: inner, color: colors[i] } }));
         q.explain = 'Diğerlerinde içteki şekil dıştakiyle aynı renkte. Farklı olanda içteki şeklin rengi başka.';
       }
     } else if (kind === 'curved') {
-      const straight = S.pickShapes(rng, ['triangle', 'square', 'pentagon', 'hexagon', 'diamond', 'star', 'plus', 'arrow'], 3);
-      const round = S.pickShapes(rng, ['circle', 'heart', 'moon', 'drop'], 3), inv = rng.chance(0.5);
+      const straight = S.pickShapes(rng, S.SET.duz, 3);
+      const round = S.pickShapes(rng, S.SET.yuvarlak, 3), inv = rng.chance(0.5);
       odd = mk(inv ? straight[0] : round[0], colors[0]);
       rest = [1, 2, 3].map((i) => mk((inv ? round : straight)[i - 1], colors[i]));
       q.explain = inv ? 'Diğer üçünün kenarları eğri. Farklı olan düz kenarlı ve köşeli.' : 'Diğer üçünün kenarları düz ve köşeli. Farklı olanın kenarı eğri.';
     } else {
       // tek özellik farkı. size/fill/count/rot: şekil ya da renkten yalnız biri değişir; noise2: ikisi de dördünde farklıdır
       const single = kind !== 'noise2', target = single ? kind : rng.pick(['size', 'fill', 'count']);
-      const shapes = S.pickShapes(rng, target === 'rot' ? ROTS : BASE, 4);
+      const shapes = S.pickShapes(rng, target === 'rot' ? OD.ROTS : OD.BASE, 4);
       const varyShape = !single || (target !== 'rot' && rng.chance(0.5)), varyColor = !single || !varyShape;
       const vals = target === 'size' ? rng.shuffle([1, 0.46]) : target === 'fill' ? rng.sample(FILLS3, 2)
         : target === 'count' ? rng.sample([1, 2, 3, 4], 2) : rng.sample([0, 90, 180, 270], 2);

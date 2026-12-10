@@ -517,10 +517,11 @@
     return { m: m, filled: filled };
   }
 
-  /* spec: { kind: 'glyph' | 'shape' | 'grid', n, cells, accent } */
+  /* spec: { kind: 'glyph' | 'shape' | 'grid', n, cells, accent, pool }. pool: 'shape' türünde seçilecek şekiller (varsayılan
+     bayrak ve L); aynası hiçbir dönüşüne benzemeyen, dönme simetrisi olmayan şekiller olmalı. */
   function randObj(rng, spec) {
     if (spec.kind === 'glyph') return { kind: 'glyph', ch: rng.pick(GLYPHS), color: rng.pick(COLOR_IDS) };
-    if (spec.kind === 'shape') return { kind: 'shape', shape: rng.pick(['flag', 'ell']), color: rng.pick(COLOR_IDS) };
+    if (spec.kind === 'shape') return { kind: 'shape', shape: rng.pick(spec.pool || ['flag', 'ell']), color: rng.pick(COLOR_IDS) };
     for (let t = 0; t < 300; t++) {
       const b = blob(rng, spec.n, spec.cells);
       if (b.filled.length < spec.cells) continue;

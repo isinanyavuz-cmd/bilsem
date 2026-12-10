@@ -278,12 +278,12 @@
       // kil meyve ve doğa resimleri (WPPSI "Hayvan Kodlama" benzeri); benzer nesneler (kırmızı meyveler, ağaç-çam) birlikte gelmez
       syms = S.Obj.pick(rng, CODE_OBJ, n).map((id) => ({ obj: id }));
     } else if (level === 1) {
-      const sh = S.pickShapes(rng, ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'hexagon', 'diamond', 'moon', 'drop', 'arrow', 'semi', 'pac', 'flag'], n), co = rng.sample(COL, n);
+      const sh = S.pickShapes(rng, S.SET.dedektif, n), co = rng.sample(COL, n);   // bölümün kendi takımı (dedektif); göz-gözlük birlikte gelmez
       syms = sh.map((s, i) => ({ shape: s, color: co[i] }));
     } else {
       // aynı şekil üç görünümde: hem şekle hem görünüme dikkat etmek gerekir. Her rengin kendi dolgusu var (dolu, boş, çizgili),
       // böylece renkleri ayırt edemeyen çocuk da dolgudan çözebilir (renk körlüğü)
-      const sh = S.pickShapes(rng, ['circle', 'square', 'triangle', 'star', 'heart', 'diamond', 'moon', 'drop', 'arrow'], 3), co = rng.sample(COL, 3), all = [];
+      const sh = S.pickShapes(rng, S.SET.dedektif, 3), co = rng.sample(COL, 3), all = [];
       const fl = rng.shuffle(['solid', 'empty', 'stripe']);
       sh.forEach((s) => co.forEach((c, j) => all.push({ shape: s, color: c, fill: fl[j] })));
       syms = rng.sample(all, n);
