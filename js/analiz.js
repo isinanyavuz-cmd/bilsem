@@ -330,12 +330,85 @@
     });
     const karar = tur.filter((t) => t.yeter);
     const zor = karar.filter((t) => t.ok / t.n < WEAK).sort((a, b) => (b.core - a.core) || (a.ok / a.n - b.ok / b.n));
+    if (zor.length) zor[0].bicim = bicimEki(data && data.olay, zor[0].id, turBas, t1);
     const iyi = karar.filter((t) => t.ok / t.n >= GOOD).sort((a, b) => b.ok / b.n - a.ok / a.n || b.n - a.n);
     const erken = tur.filter((t) => !t.yeter).sort((a, b) => (b.core - a.core) || (b.n - a.n));
     const den = exams.filter((e) => e && e.date >= bas && e.date <= today).sort((a, b) => (a.at || 0) - (b.at || 0));
     return { bas: bas, son: today, gunler: gunler, oncekiGun: oncekiGun, dk: dk, n: n, ok: ok, ipucu: ipucu, onceN: onceN, onceOk: onceOk,
       donus: donus, karar: karar, zor: zor, iyi: iyi, erken: erken, deneme: den };
   }
+  /* Soru biçimi adları (olay listesindeki biçim: üretecin meta.mode ya da meta.kind değeri). Yalnız üreteçte açıkça görülen ve
+     adı veliye anlamlı biçimler; sözlükte olmayan biçim için ek yapılmaz. Aynı adı taşıyan biçimler (code: add, sub) birlikte sayılır. */
+  const BICIM_AD = {
+    net: { hangi: '"hangisi küp olur"', olmaz: '"hangisi küp olmaz"', karsi: 'karşı yüz' },
+    sym: { eksen: 'eksen sayma', bozan: 'bozan kare' },
+    code: { add: 'işlemli şifre', sub: 'işlemli şifre' },
+    balance: { chain: 'zincir', sum: 'toplam', ortakSira: 'sıralama' },
+    path: { robot: 'robot yolu' },
+  };
+  /* Türün [t0, t1) aralığındaki Usta olmayan yanlışları (sonuç 0; boş sayılmaz) tek bir biçimde toplanıyorsa o biçimin adı:
+     aynı biçimde en az 3 yanlış ve türdeki yanlışların en az yarısı. Yoksa ''. Kaynak yalnız olay listesi (hist biçim bilmez). */
+  function bicimEki(olay, id, t0, t1) {
+    const say = {};
+    let top = 0;
+    (Array.isArray(olay) ? olay : []).forEach((e) => {
+      if (!Array.isArray(e) || e[1] !== id || e[4] !== 0 || e[2] > 3 || e[0] < t0 || e[0] >= t1) return;
+      top++;
+      const ad = (BICIM_AD[id] || {})[e[7]], k = ad ? 'a:' + ad : 'k:' + e[7];
+      say[k] = (say[k] || 0) + 1;
+    });
+    const en = Object.keys(say).sort((a, b) => say[b] - say[a] || (a < b ? -1 : 1))[0];
+    return en && en.indexOf('a:') === 0 && say[en] >= 3 && say[en] * 2 >= top ? en.slice(2) : '';
+  }
+
+  /* ---------- Usta turları kartı (2026-12-10) ----------
+     Usta ve Karışık Usta cevapları veli panelinde normal seviye sayılarından ayrı görünsün. usta(data, today) saf hesaptır:
+     son USTA_GUN (28) gün (bugün dahil). Kaynak olay listesi (bağlam u ve k, kademe 4); olay listesinin en eski anından önceki
+     Usta cevapları (olay yazılmadan önceki eski kayıt) türün geçmişindeki 4. kademe cevaplarından gelir, bağlam ayrımı olmadan.
+     Tür başına: ayrı gün, soru, doğru, ipucu, ortanca süre (USTA_MIN, 5 sorudan azsa süre yok, "karar için erken").
+     Karışık Usta toplamı: bağlam k olan bütün cevaplar (4 Usta + 1 Zor sorusu). Hiç Usta cevabı yoksa ustaHtml boş döner. */
+  const USTA_GUN = 28, USTA_MIN = 5;
+  function usta(data, today) {
+    const cats = (data && data.cats) || {}, olay = ((data && data.olay) || []).filter((e) => Array.isArray(e));
+    const t0 = gunMs(gunEkle(today, -(USTA_GUN - 1))), t1 = gunMs(gunEkle(today, 1)), UL = Bilsem.USTA_LV || 4;
+    const ilk = olay.length ? Math.min.apply(null, olay.map((e) => Number(e[0]) || Infinity)) : Infinity;
+    const per = {}, kar = { n: 0, ok: 0, ipucu: 0, g: {} };
+    const ekle = (id, t, ok, sn, ip) => {
+      const p = per[id] = per[id] || { n: 0, ok: 0, ipucu: 0, g: {}, s: [] };
+      p.n++; if (ok) p.ok++; if (ip) p.ipucu++; p.g[gunOf(t)] = 1; p.s.push(sn);
+    };
+    olay.forEach((e) => {
+      const t = Number(e[0]) || 0;
+      if (t < t0 || t >= t1 || !Bilsem.catById(e[1])) return;
+      if (e[3] === 'k') { kar.n++; if (e[4] === 1) kar.ok++; if (e[6]) kar.ipucu++; kar.g[gunOf(t)] = 1; }
+      if ((e[3] === 'u' || e[3] === 'k') && e[2] === UL) ekle(e[1], t, e[4] === 1, Number(e[5]) || 0, e[6]);
+    });
+    Bilsem.CATS.forEach((c) => {
+      ((cats[c.id] && cats[c.id].hist) || []).forEach((h) => {
+        const t = Array.isArray(h) ? Number(h[4]) || 0 : 0;
+        if (t && t < ilk && t >= t0 && t < t1 && h[0] === UL) ekle(c.id, t, h[1], Math.round(Number(h[2]) || 0), h[3]);
+      });
+    });
+    const turler = Object.keys(per).map((id) => {
+      const p = per[id], erken = p.n < USTA_MIN;
+      return { id: id, name: Bilsem.catById(id).name, gun: Object.keys(p.g).length, n: p.n, ok: p.ok, ipucu: p.ipucu, erken: erken,
+        sec: erken ? null : Math.round(median(p.s)), tac: !!(cats[id] && cats[id].usta) };
+    }).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'tr'));
+    return { turler: turler, karisik: kar.n ? { n: kar.n, ok: kar.ok, ipucu: kar.ipucu, gun: Object.keys(kar.g).length, erken: kar.n < USTA_MIN } : null };
+  }
+  /* Satır metni (düz yazı): "Terazi: 2 günde 10 sorudan 7 doğru, 1 ipucu, ortanca 34 sn" */
+  function ustaSatir(t) {
+    return t.gun + ' günde ' + t.n + ' sorudan ' + t.ok + ' doğru' + (t.ipucu ? ', ' + t.ipucu + ' ipucu' : '') + (t.erken ? ', karar için erken' : t.sec != null ? ', ortanca ' + t.sec + ' sn' : '');
+  }
+  /* tac: taç simgesi (js/app.js TAC); usta işareti olan türün satırında görünür. */
+  function ustaHtml(U, tac) {
+    if (!U || (!U.turler.length && !U.karisik)) return '';
+    const li = U.turler.map((t) => '<li>' + (t.tac && tac ? tac : '') + '<span><b>' + esc(t.name) + ':</b> ' + esc(ustaSatir(t)) + '</span></li>');
+    if (U.karisik) li.push('<li class="veli-usta-k"><span><b>Karışık Usta (toplam):</b> ' + esc(ustaSatir({ gun: U.karisik.gun, n: U.karisik.n, ok: U.karisik.ok, ipucu: U.karisik.ipucu, erken: U.karisik.erken, sec: null })) + '</span></li>');
+    return '<div class="card veli-usta"><h2>Usta turları <small>son 4 hafta</small></h2><ul class="veli-usta-list">' + li.join('') + '</ul>' +
+      '<p class="note">Usta soruları Zor\'un üstünde; burada ayrı sayılır. ' + USTA_MIN + ' sorudan azsa süre yazılmaz.' + (U.turler.some((t) => t.tac) && tac ? ' Taç: türde Usta turu geçildi.' : '') + '</p></div>';
+  }
+
   const AY = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
   const tarih = (k) => { const p = k.split('-').map(Number); return p[2] + ' ' + AY[p[1] - 1]; };
   const ad = (xs, k) => { xs = xs.slice(0, k); return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' ve ' + xs[xs.length - 1]; };
@@ -348,7 +421,8 @@
       (H.onceN >= MIN_TYPE ? '. Önceki 7 günde %' + pc(H.onceOk, H.onceN) + ' (' + H.onceN + ' cevap).' : '.') });
     L.push({ k: 'donus', t: H.donus.n ? 'En az ' + DONUS_GUN + ' gün ara verilen türlere dönünce gelen ' + H.donus.n + ' sorunun ' + H.donus.ok + '\'ini yardımsız çözdü.'
       : 'Bu hafta ' + DONUS_GUN + ' günden uzun ara verilmiş bir türe dönülmedi.' });
-    if (H.zor.length) L.push({ k: 'zor', t: 'Zorlandığı tür: ' + H.zor.slice(0, 2).map((t) => t.name + ' (' + t.gun + ' ayrı günde ' + t.n + ' cevabın ' + t.ok + '\'i doğru)').join(', ') + '.' });
+    if (H.zor.length) L.push({ k: 'zor', t: 'Zorlandığı tür: ' + H.zor.slice(0, 2).map((t) => t.name + ' (' + t.gun + ' ayrı günde ' + t.n + ' cevabın ' + t.ok + '\'i doğru' +
+      (t.bicim ? '; yanlışlar özellikle ' + t.bicim + ' sorularında' : '') + ')').join(', ') + '.' });
     if (H.iyi.length) L.push({ k: 'iyi', t: 'Oturmuş görünen: ' + ad(H.iyi.map((t) => t.name), 4) + (H.iyi.length > 4 ? ' ve ' + (H.iyi.length - 4) + ' tür daha' : '') + ' (en az ' + MIN_TYPE + ' cevap, ' + MIN_GUN + '+ gün, %' + Math.round(GOOD * 100) + '+ doğru).' });
     if (!H.karar.length) L.push({ k: 'erken', t: 'Hiçbir türde son 4 haftada ' + MIN_GUN + ' ayrı günde ' + MIN_TYPE + ' yardımsız cevap birikmedi; tür hakkında karar vermek için erken.' });
     else if (H.erken.length) {
@@ -374,6 +448,6 @@
       '<p class="note">Tür kararı son 4 haftadaki yardımsız cevaplara bakar; bir türde en az ' + MIN_TYPE + ' cevap ve ' + MIN_GUN + ' ayrı gün yoksa hüküm verilmez.</p></div>';
   }
 
-  Bilsem.Analiz = { compute: compute, html: html, hafta: hafta, haftaSatir: haftaSatir, haftaHtml: haftaHtml, yeterli: yeterli, gunSay: gunSay, MIN_TYPE: MIN_TYPE, MIN_GUN: MIN_GUN, MIN_ALL: MIN_ALL, BUCKETS: BUCKETS, DONUS_GUN: DONUS_GUN };
+  Bilsem.Analiz = { compute: compute, html: html, hafta: hafta, haftaSatir: haftaSatir, haftaHtml: haftaHtml, usta: usta, ustaSatir: ustaSatir, ustaHtml: ustaHtml, bicimEki: bicimEki, BICIM_AD: BICIM_AD, yeterli: yeterli, gunSay: gunSay, MIN_TYPE: MIN_TYPE, MIN_GUN: MIN_GUN, MIN_ALL: MIN_ALL, BUCKETS: BUCKETS, DONUS_GUN: DONUS_GUN };
   if (typeof module !== 'undefined') module.exports = Bilsem.Analiz;
 })(typeof window !== 'undefined' ? window : globalThis);
