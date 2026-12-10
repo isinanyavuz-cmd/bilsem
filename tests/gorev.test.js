@@ -47,8 +47,14 @@ test('günün görevi: bir yer en uzun süredir görülmeyen türe ayrılır, 7 
   const plan = withNow(T, () => S.dailyPlan(new B.RNG(3), 5));
   assert.strictEqual(plan.length, 5);
   assert.strictEqual(new Set(plan.map((p) => p.type)).size, 5);
-  const u = plan.filter((p) => p.uzun);
+  // sudoku 20 gün önce doğru yapılmıştı: yer doğruya dönüşe gider ("Hatırlayalım")
+  assert.deepStrictEqual(plan.filter((p) => p.donus).map((p) => p.type), ['sudoku']);
+  assert.ok(!plan.some((p) => p.uzun), 'dönüş varken ayrıca uzun yer yok');
+  // son cevabı yanlışsa (dönüş adayı değil) yer en uzun süredir görülmeyene ayrılır
+  S.cat('sudoku').hist[0][1] = 0;
+  const u = withNow(T, () => S.dailyPlan(new B.RNG(3), 5)).filter((p) => p.uzun);
   assert.deepStrictEqual(u.map((p) => p.type), ['sudoku']);
+  S.cat('sudoku').hist[0][1] = 1;
   // 7 günden yeni: yer yine ayrılır ama etiket yok
   S.cat('sudoku').hist[0][4] = T - 3 * DAY;
   const p2 = withNow(T, () => S.dailyPlan(new B.RNG(3), 5));
@@ -59,7 +65,7 @@ test('günün görevi: bir yer en uzun süredir görülmeyen türe ayrılır, 7 
   S.cat('sudoku').hist[0][4] = T - 30 * DAY;
   const p3 = withNow(T, () => S.dailyPlan(new B.RNG(5), 5));
   assert.strictEqual(p3.filter((p) => p.tekrar).length, 3);
-  assert.strictEqual(p3.filter((p) => p.uzun).length, 1);
+  assert.strictEqual(p3.filter((p) => p.donus).length, 1);
   assert.strictEqual(p3.length, 5);
 });
 
@@ -69,8 +75,10 @@ test('günün görevi: hiç çözülmemiş tür "uzun süredir görülmeyen" say
   assert.ok(!plan.some((p) => p.uzun));
   S.recordAnswer('pattern', 1, true, 5000);
   S.cat('pattern').hist[0][4] = 1;
-  assert.ok(S.dailyPlan(new B.RNG(1), 5).some((p) => p.type === 'pattern' && p.uzun), 'tek çözülen tür');
-  assert.ok(!S.dailyPlan(new B.RNG(1), 3).some((p) => p.uzun), '5\'ten kısa görevde ayrılmaz');
+  assert.ok(S.dailyPlan(new B.RNG(1), 5).some((p) => p.type === 'pattern' && p.donus), 'tek çözülen tür (doğru: dönüş)');
+  S.cat('pattern').hist[0][1] = 0;
+  assert.ok(S.dailyPlan(new B.RNG(1), 5).some((p) => p.type === 'pattern' && p.uzun), 'tek çözülen tür (yanlış: uzun)');
+  assert.ok(!S.dailyPlan(new B.RNG(1), 3).some((p) => p.uzun || p.donus), '5\'ten kısa görevde ayrılmaz');
 });
 
 test('günün görevi: 40 gün boyunca hiçbir tür 16 günden uzun görülmeden kalmaz, Zor\'da %89 yapan çocukta sorular çoğunlukla Zor', () => {
