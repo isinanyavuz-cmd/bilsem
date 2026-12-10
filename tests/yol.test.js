@@ -34,8 +34,9 @@ test('yol: bölümler bitince taçsız Usta türü, en az taçlı alandan ve en 
   // Usta açık değilken (3 yıldız yok): en çok yıldızlı taçsız Usta türünde yıldız turu
   S.setStar('parts', 2);
   assert.strictEqual(S.yol(T).duraklar[1].is.key, 'cat:parts:yildiz');
-  // Usta'dan bekletilen tür (USTA_BEKLE) 3 yıldızlı olsa da yola Usta turu olarak girmez
-  S.setStar('sudoku', 3);
+  // Usta'dan bekletilen tür (USTA_BEKLE: 2026-12-10'dan beri yalnız Görsel Hafıza) 3 yıldızlı olsa da yola Usta turu olarak girmez
+  assert.ok(B.USTA_BEKLE.includes('memory'));
+  S.setStar('memory', 3);
   assert.strictEqual(S.yol(T).duraklar[1].is.key, 'cat:parts:yildiz');
   // 3 yıldızlı iki Usta türü: hızlı olan önce
   S.setStar('stack', 3); S.setStar('code', 3);

@@ -463,31 +463,47 @@
 
   B.GEN.analogy = function (rng, level) {
     const q = { prompt: 'Soldaki değişime bak. Aynı kurala göre soru işaretinin yerine hangisi gelir?' };
-    const kind = level === 1 ? 'figs1' : level === 2 ? 'figs2' : rng.pick(level === 3 ? ['figs3', 'figs3', 'gridtf'] : ['gridtf', 'gridtf', 'inout', 'figs3x']);
+    // Usta (4. kademe, 2026-12-10): yalnız iç-dış ailesi, üç kuralla: şekiller renkleriyle yer değiştirir (inout), yalnız şekiller
+    // yer değiştirir ve renkler yerinde kalır (inoutSekil), yalnız renkler yer değiştirir (inoutRenk). Üç kuralın cevabı birbirinin
+    // çeldiricisidir: örnekte neyin yer değiştirdiğini (şekil mi, renk mi, ikisi mi) ayırmak ek adımdır. Eskiden 4. kademenin yarısı
+    // döndürme/ayna (gridtf) idi; Usta'da döndürme/ayna zorluğu istenmiyor. Zor'da bu aile yok.
+    const kind = level === 1 ? 'figs1' : level === 2 ? 'figs2' : level === 3 ? rng.pick(['figs3', 'figs3', 'gridtf']) : rng.pick(['inout', 'inoutSekil', 'inoutRenk']);
 
+    q.meta = { kind: kind };
     if (kind === 'gridrot' || kind === 'gridtf') {
       const g = gridAnalogy(rng, kind === 'gridtf');
       q.stem = g.stem;
       q.explain = g.why;
       return Q.finish(rng, q, g.correct, g.wrong);
     }
-    if (kind === 'inout') {
-      // içteki şekil dışa, dıştaki içe geçiyor; renkleriyle birlikte
-      const sh = S.pickShapes(rng, HOLDERS, 4), co = rng.sample(COL, 4);
+    if (kind === 'inout' || kind === 'inoutSekil' || kind === 'inoutRenk') {
+      // iç ve dış yer değiştiriyor: şekil (s) ve renk (c) ayrı ayrı yer değiştirebilir
+      const sh = S.pickShapes(rng, HOLDERS, 4), co = S.pickColors(rng, 4);   // renk yer değişimi tek ipucu olabilir: renk körlüğünde karışan çift yok
       const make = (os, oc, is, ic) => mk(os, oc, { inner: { shape: is, color: ic } });
-      const A = make(sh[0], co[0], sh[1], co[1]), Bf = make(sh[1], co[1], sh[0], co[0]);
-      const C = make(sh[2], co[2], sh[3], co[3]), ans = make(sh[3], co[3], sh[2], co[2]);
+      const s = kind !== 'inoutRenk', c = kind !== 'inoutSekil';
+      // kural: [dış şekil, dış renk, iç şekil, iç renk] -> yer değişmiş hâli
+      const tf = (x, ss, cc) => make(ss ? x[2] : x[0], cc ? x[3] : x[1], ss ? x[0] : x[2], cc ? x[1] : x[3]);
+      const a = [sh[0], co[0], sh[1], co[1]], k = [sh[2], co[2], sh[3], co[3]];
+      const A = make.apply(null, a), Bf = tf(a, s, c), C = make.apply(null, k), ans = tf(k, s, c);
       q.stem = analogySvg([figDraw(A), figDraw(Bf), figDraw(C)]);
-      q.explain = 'Kural: içteki şekil dışa, dıştaki şekil içe geçiyor; renkleri de kendileriyle birlikte gidiyor.';
-      return Q.finish(rng, q, opt(ans), rng.shuffle([make(sh[3], co[2], sh[2], co[3]), make(sh[2], co[3], sh[3], co[2]), C]).concat([Bf]).map(opt));
+      q.meta.ornek = [A, Bf, C].map(S.key);
+      q.explain = kind === 'inout' ? 'Kural: içteki şekil dışa, dıştaki şekil içe geçiyor; renkleri de kendileriyle birlikte gidiyor.'
+        : kind === 'inoutSekil' ? 'Kural: içteki şekil dışa, dıştaki şekil içe geçiyor ama renkler yerinde kalıyor: dışın rengi dışta, için rengi içte.'
+          : 'Kural: şekiller yerinde kalıyor, yalnız renkler yer değiştiriyor: içteki renk dışa, dıştaki renk içe geçiyor.';
+      // çeldiriciler: öbür iki kuralın cevabı, hiç değişmemiş hâl, örneğin ikinci şekli; sonra bir şekli örnekteki şekille
+      // karışmış hâller (doğru şıkkın da çeldiricilerin de "komşusu" olsun: yoksa şıklara bakıp merkezdekini seçmek tutar)
+      const others = [[true, true], [true, false], [false, true]].filter((p) => p[0] !== s || p[1] !== c).map((p) => tf(k, p[0], p[1]));
+      const karis = (f, ic) => clone(f, ic ? { inner: Object.assign({}, f.inner, { shape: sh[rng.int(0, 1)] }) } : { shape: sh[rng.int(0, 1)] });
+      const komsu = [karis(ans, rng.chance(0.5)), karis(others[0], rng.chance(0.5)), karis(C, rng.chance(0.5)), karis(others[1], rng.chance(0.5))];
+      const ilk = rng.shuffle(others.concat([C]));
+      const kural = new Set(others.map((f) => S.key(f)));   // öbür kuralların cevabı en az biri şıklarda olsun
+      return Q.finish(rng, q, opt(ans), [ilk[0], komsu[0], ilk[1], ilk[2], Bf].concat(komsu.slice(1)).map(opt), 4, { need: { ok: (d) => kural.has(d.key), count: 1 } });
     }
 
     // üçüncü dalga: şekli değiştiren kural ('corner': köşe sayısı bir artar; üçgen -> kare -> beşgen -> altıgen)
     const ids = kind === 'figs1' ? rng.pick([['rot'], ['inner'], ['count'], ['fill'], ['color'], ['size']]) : kind === 'figs2'
       ? rng.pick([['rot', 'fill'], ['rot', 'color'], ['count', 'color'], ['size', 'inner'], ['size', 'fill'], ['rot', 'size'], ['count', 'fill'], ['color', 'inner'], ['corner', 'color'], ['corner', 'fill']])
-      : kind === 'figs3'
-        ? rng.pick([['rot', 'color', 'size'], ['rot', 'fill', 'color'], ['count', 'color', 'fill'], ['size', 'fill', 'color'], ['rot', 'size', 'fill'], ['corner', 'color', 'size'], ['corner', 'fill', 'color']])
-        : rng.pick([['rot', 'color', 'inner'], ['size', 'color', 'inner'], ['rot', 'size', 'inner'], ['count', 'color', 'size']]);
+      : rng.pick([['rot', 'color', 'size'], ['rot', 'fill', 'color'], ['count', 'color', 'fill'], ['size', 'fill', 'color'], ['rot', 'size', 'fill'], ['corner', 'color', 'size'], ['corner', 'fill', 'color']]);
     const turns = ids.indexOf('rot') >= 0, holds = ids.indexOf('inner') >= 0;
     // hem dönen hem içine şekil alan şekiller: ortası dolu ve yönü belli olanlar
     const pool = turns && holds ? ['triangle', 'heart', 'drop', 'arrow'] : turns ? ROTS : holds ? HOLDERS : BASE;

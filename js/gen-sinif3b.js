@@ -116,7 +116,7 @@
     (r, c) => [r, c], (r, c, N) => [c, N - 1 - r], (r, c, N) => [N - 1 - r, N - 1 - c], (r, c, N) => [N - 1 - c, r],
     (r, c, N) => [r, N - 1 - c], (r, c, N) => [N - 1 - r, c], (r, c) => [c, r], (r, c, N) => [N - 1 - c, N - 1 - r],
   ];
-  const OPS = { V: DIH[4], H: DIH[5], D: DIH[6], A: DIH[7], R: DIH[1] };
+  const OPS = { V: DIH[4], H: DIH[5], D: DIH[6], A: DIH[7], R: DIH[1], R2: DIH[2] };
   const AXIS_NAME = { V: 'dikey', H: 'yatay', D: 'sol üstten sağ alta çapraz', A: 'sağ üstten sol alta çapraz' };
   const blankM = (N) => Array.from({ length: N }, () => Array(N).fill(0));
   const invariant = (m, f) => { const N = m.length; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const t = f(r, c, N); if (m[r][c] !== m[t[0]][t[1]]) return false; } return true; };
@@ -215,10 +215,12 @@
     if ((level === 2 || level === 3) && rng.chance(0.3)) return symBreak(rng, level);
     const col = rng.pick(PAL), pal = [col];
     if (level === 4) {
-      const N = 5, recipes = [['V'], ['H'], ['D'], ['A'], ['V', 'H'], ['D', 'A'], ['R'], ['R'], ['V', 'H', 'D']];
+      // Usta (2026-12-10): eksen sayısı 0, 1, 2 ve 4 eşit sıklıkta (eskiden yarıya yakını 1 eksendi; "1 de" diye tahmin %44 tutuyordu).
+      // 0 eksenli şekiller dönünce kendine oturan (çeyrek ya da yarım tur) şekiller: simetrik görünür ama katlanınca oturmaz.
+      const N = 5, hedef = rng.pick([0, 1, 2, 4]), recipes = { 0: [['R'], ['R2']], 1: [['V'], ['H'], ['D'], ['A']], 2: [['V', 'H'], ['D', 'A']], 4: [['V', 'H', 'D']] }[hedef];
       let m, axes;
       for (let t = 0; ; t++) {
-        if (t > 400) throw new Error('simetrik şekil üretilemedi');
+        if (t > 2000) throw new Error('simetrik şekil üretilemedi');
         const rec = rng.pick(recipes);
         m = blankM(N);
         const seeds = rng.int(2, 4);
@@ -230,13 +232,20 @@
         const filled = m.reduce((a, row) => a + row.reduce((x, y) => x + y, 0), 0);
         if (filled < 5 || filled > 17) continue;
         axes = ['V', 'H', 'D', 'A'].filter((o) => invariant(m, OPS[o]));
+        if (axes.length !== hedef) continue;
+        if (hedef === 0 && !rec.some((o) => invariant(m, OPS[o]))) continue;
         break;
       }
       const q = { stem: S.svg(300, 306, G.draw(m, pal, 6, 6, 288), { maxW: 320 }) };
       q.prompt = 'Bu şeklin kaç simetri ekseni var? (Eksen, şekli ortadan katlayınca iki yarının tam üst üste oturduğu çizgidir.)';
-      q.meta = { m: m, axes: axes.length, names: axes };
+      q.meta = { mode: 'eksen', m: m, axes: axes.length, names: axes };   // meta.kind bu türde eksen yönü (V, H, D); aile adı mode'da
       q.explain = axes.length ? 'Şekli katlayarak denedik: ' + axes.map((o) => AXIS_NAME[o]).join(', ') + ' eksen' + (axes.length > 1 ? 'ler' : '') + ' var. Toplam ' + axes.length + ' simetri ekseni.' : 'Dikey, yatay ve iki çapraz katlamada da yarılar üst üste oturmuyor: simetri ekseni yok.';
-      return Q.finishNum(rng, q, axes.length, { min: 0, max: 4 });
+      // şıklar hep 0, 1, 2, 4 (kare ızgarada tam 3 eksen olamaz): şık kümesi cevap hakkında bilgi vermez, doğru şıkkın yeri de
+      // cevap sayısıyla birlikte dengelenir (finishNum'da 0 hep A, 4 hep D'ye düşüyor, şıklardan tahmin %45'i aşıyordu).
+      // Usta'da cevap zaten rakam şeridiyle yazılır, şıklar görünmez.
+      q.options = [0, 1, 2, 4].map(Q.num);
+      q.answer = [0, 1, 2, 4].indexOf(axes.length);
+      return q;
     }
     const N = level === 1 ? 4 : level === 2 ? 6 : 5, kind = level === 1 ? 'V' : level === 2 ? rng.pick(['V', 'H']) : 'D';
     // üçüncü dalga: Orta/Zor'da %40 iki renkli kareli desen (renk de yansır). Renkler renk körlüğünde karışmayan çiftten.
@@ -308,7 +317,78 @@
     return { count: count, first: first };
   }
 
+  /* Usta (2026-12-10): iki adımlı sudoku. 4×4, kutulu. Hedef kare ilk bakışta (satır, sütun ve kutu) en az iki adaylı ve
+     hiçbir satır, sütun ya da kutuda "tek yer" de değil; önce aynı satır, sütun ya da kutudaki bir yardımcı kare
+     tek adımla bulunur, o yerleşince hedefin tek adayı kalır. Eskiden 4. kademe yalnız daha çok boş kareydi ve hedef
+     2.000 sorunun 1.412'sinde tek satıra ya da sütuna bakarak çıkıyordu (Usta, Zor'dan kolaydı). Bulmaca tek çözümlü. */
+  const SUDOKU_POS = (p) => (p[0] + 1) + '. satır ' + (p[1] + 1) + '. sütundaki';
+  function sudokuUsta(rng) {
+    const n = 4, box = 2, all = Array.from({ length: n * n }, (_, i) => [Math.floor(i / n), i % n]);
+    const sameUnit = (a, b) => a[0] === b[0] || a[1] === b[1] || (a[0] >> 1 === b[0] >> 1 && a[1] >> 1 === b[1] >> 1);
+    const candOf = (g, r, c) => [1, 2, 3, 4].filter((v) => all.every((p) => !(g[p[0]][p[1]] === v && sameUnit(p, [r, c]))));
+    // "tek yer": v, satırda (ya da sütunda, kutuda) yalnız bu kareye konabiliyor
+    const units = [];
+    for (let i = 0; i < n; i++) { units.push(all.filter((p) => p[0] === i)); units.push(all.filter((p) => p[1] === i)); units.push(all.filter((p) => (p[0] >> 1) * 2 + (p[1] >> 1) === i)); }
+    const hiddenSingle = (g, r, c) => units.some((u) => u.some((p) => p[0] === r && p[1] === c) && [1, 2, 3, 4].some((v) =>
+      !u.some((p) => g[p[0]][p[1]] === v) && u.filter((p) => !g[p[0]][p[1]] && candOf(g, p[0], p[1]).indexOf(v) >= 0).length === 1 && candOf(g, r, c).indexOf(v) >= 0));
+    for (let t = 0; t < 400; t++) {
+      // rastgele tam çözüm: geri izlemeyle, her karede rakamlar karışık sırayla denenir
+      const S0 = Array.from({ length: n }, () => Array(n).fill(0));
+      const fill = (i) => {
+        if (i === n * n) return true;
+        const r = all[i][0], c = all[i][1];
+        for (const v of rng.shuffle([1, 2, 3, 4])) if (candOf(S0, r, c).indexOf(v) >= 0) { S0[r][c] = v; if (fill(i + 1)) return true; S0[r][c] = 0; }
+        return false;
+      };
+      if (!fill(0)) continue;
+      const puzzle = S0.map((r) => r.slice()), want = rng.int(8, 10);
+      let blanks = 0;
+      for (const p of rng.shuffle(all)) {
+        if (blanks >= want) break;
+        const keep = puzzle[p[0]][p[1]];
+        puzzle[p[0]][p[1]] = 0;
+        if (latinCount(n, box, puzzle.map((x) => x.slice()), 2).count === 1) blanks++; else puzzle[p[0]][p[1]] = keep;
+      }
+      const empty = all.filter((p) => !puzzle[p[0]][p[1]]);
+      const firsts = empty.filter((p) => candOf(puzzle, p[0], p[1]).length === 1);
+      const pairs = [];
+      empty.forEach((a) => {
+        if (candOf(puzzle, a[0], a[1]).length < 2 || hiddenSingle(puzzle, a[0], a[1])) return;
+        firsts.forEach((h) => {
+          if (!sameUnit(a, h)) return;
+          const g = puzzle.map((r) => r.slice());
+          g[h[0]][h[1]] = S0[h[0]][h[1]];
+          if (candOf(g, a[0], a[1]).length === 1) pairs.push([a, h]);
+        });
+      });
+      if (!pairs.length) continue;
+      const pr = rng.pick(pairs), ask = pr[0], help = pr[1];
+      return { puzzle: puzzle, sol: S0, ask: ask, help: help, cand0: candOf(puzzle, ask[0], ask[1]) };
+    }
+    throw new Error('iki adımlı sudoku üretilemedi');
+  }
+
   B.GEN.sudoku = function (rng, level) {
+    if (level === 4) {
+      const u = sudokuUsta(rng), n = 4, box = 2, cols = rng.sample(PAL, n), puzzle = u.puzzle, ask = u.ask, help = u.help;
+      const cs = 66, W = n * cs + 20, nm = (v) => symName(cols[v - 1]);
+      let inner = '';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        const x = 10 + c * cs, y = 10 + r * cs, v = puzzle[r][c];
+        if (r === ask[0] && c === ask[1]) inner += S.qtile(x + 2, y + 2, cs - 4);
+        else { inner += S.tile(x + 2, y + 2, cs - 4); if (v) inner += S.figAt(sudokuFig(cols[v - 1]), x + cs * 0.08, y + cs * 0.06, cs * 0.84); }
+      }
+      inner += '<path d="M' + r1(10 + 2 * cs) + ' 6V' + (10 + n * cs + 4) + 'M6 ' + r1(10 + 2 * cs) + 'H' + (10 + n * cs + 4) + '" stroke="' + T.soft + '" stroke-width="' + T.W.line + '" stroke-linecap="round" stroke-dasharray="1 8"/>';
+      const q = { stem: S.svg(W, W, inner, { maxW: 300 }) };
+      q.prompt = 'Her satırda, her sütunda ve her 2×2 kutuda dört şekil de birer kez bulunmalı. Soru işaretinin yerine hangi şekil gelmeli? Önce başka bir boş kareyi bulman gerekebilir.';
+      const hv = u.sol[help[0]][help[1]], av = u.sol[ask[0]][ask[1]];
+      const ortak = help[0] === ask[0] ? 'aynı satırda' : help[1] === ask[1] ? 'aynı sütunda' : 'aynı kutuda';
+      q.explain = 'Soru işaretine ilk bakışta ' + u.cand0.map(nm).join(' ya da ') + ' gelebilir; tek bakış yetmez. Önce ' + SUDOKU_POS(help) + ' boş kareyi bul: satırına, sütununa ve kutusuna bakınca oraya yalnız ' +
+        nm(hv) + ' gelebilir. Bu kare soru işaretiyle ' + ortak + '. Sonra soru işaretine dön: ' + nm(hv) + ' da elenince geriye ' + nm(av) + ' kalır.';
+      q.meta = { kind: 'ikiAdim', n: n, box: box, puzzle: puzzle, ask: ask, help: help, cand0: u.cand0, cols: cols, answer: av };
+      const right = cols[av - 1], ballOpt = (c) => ({ html: S.figSvg(sudokuFig(c)), key: 'c' + c });
+      return Q.finish(rng, q, ballOpt(right), rng.shuffle(cols.filter((c) => c !== right)).map(ballOpt), n);
+    }
     const n = level === 1 ? 3 : 4, box = level >= 3 ? 2 : 0, maxBlank = [0, 4, 6, 8, 11][level];
     const cols = rng.sample(PAL, n);
     // rastgele tam çözüm: ilk satırı karıştır, kalanı geri izlemeyle doldur
@@ -374,7 +454,7 @@
     q.explain = cn.length === 1
       ? (rowC.length ? 'Satırda ' + rowC.join(', ') + ' var' : 'Satırda hiç şekil yok') + '; ' + (colC.length ? 'sütunda ' + colC.join(', ') + ' var' : 'sütunda hiç şekil yok') + (box ? '; kutudaki şekiller de eleniyor' : '') + '. Geriye ' + symName(cols[cn[0] - 1]) + ' kalır.'
       : 'Boş kareleri tek tek eleyerek ilerleyince soru işaretinin yerine ' + symName(cols[sol[ask[0]][ask[1]] - 1]) + ' gelir.';
-    q.meta = { n: n, box: box, puzzle: puzzle, ask: ask, cols: cols, answer: sol[ask[0]][ask[1]] };
+    q.meta = { kind: box ? 'kutu' : 'satirSutun', n: n, box: box, puzzle: puzzle, ask: ask, cols: cols, answer: sol[ask[0]][ask[1]] };
     const right = cols[sol[ask[0]][ask[1]] - 1];
     // şıklar tablodaki gibi renk+şekil
     const ballOpt = (c) => ({ html: S.figSvg(sudokuFig(c)), key: 'c' + c });
