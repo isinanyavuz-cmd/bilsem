@@ -128,3 +128,15 @@ test('biçim eki: şart tutmazsa ya da biçim sözlükte yoksa ek yok', () => {
   assert.ok(!/özellikle/.test(zorSatir(zorVeri('path', ['forward', 'forward', 'forward', 'robot']))), 'en çok yanlışın biçimi sözlükte yok');
   assert.ok(!/özellikle/.test(zorSatir(zorVeri('net', []))), 'olay yok (eski kayıt)');
 });
+
+test('biçim eki: ipucu alınmış yanlışlar sayılmaz (tür hükmüyle aynı kural)', () => {
+  const data = zorVeri('net', ['olmaz', 'olmaz', 'hangi']);
+  // ipuculu iki "olmaz" yanlışı eklenir: sayılsaydı 4 "olmaz" olur ve ek çıkardı
+  data.olay.push(ol(T0 - DAY + 10, 'net', 2, 'g', 0, 20, 1, 'olmaz'), ol(T0 - DAY + 11, 'net', 2, 'g', 0, 20, 1, 'olmaz'));
+  assert.ok(!/özellikle/.test(zorSatir(data)));
+  assert.strictEqual(A.bicimEki(data.olay, 'net', T0 - 7 * DAY, T0 + DAY), '');
+  // ipuculu "hangi" yanlışları payda da sayılmaz: 3 ipucusuz "olmaz" yeter
+  const d2 = zorVeri('net', ['olmaz', 'olmaz', 'olmaz']);
+  for (let i = 0; i < 5; i++) d2.olay.push(ol(T0 - DAY + 20 + i, 'net', 2, 'g', 0, 20, 1, 'hangi'));
+  assert.match(zorSatir(d2), /özellikle "hangisi küp olmaz" sorularında/);
+});
