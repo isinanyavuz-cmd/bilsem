@@ -179,27 +179,81 @@ test('küp görünümü: cevap kulelerin gerçek silüetidir', () => {
   });
 });
 
+/* Üreticiden bağımsız ikinci denetim: 11 küp açılımı elle yazılmış; dönme ve aynayla 8 duruşunun kümesi. */
+const NETS11 = ['#... #### #...', '.#.. #### #...', '..#. #### #...', '...# #### #...', '.#.. #### .#..', '..#. #### .#..',
+  '##.. .### .#..', '..#. .### ##..', '..## ###. #...', '..# .## ##. #..', '..### ###..'];
+const shapeKey = (cells) => { const r0 = Math.min(...cells.map((c) => c[0])), c0 = Math.min(...cells.map((c) => c[1])); return cells.map((c) => (c[0] - r0) + ',' + (c[1] - c0)).sort().join(';'); };
+const poses = (cells) => { const out = []; let cur = cells; for (let i = 0; i < 4; i++) { cur = cur.map((c) => [c[1], -c[0]]); out.push(shapeKey(cur), shapeKey(cur.map((c) => [c[0], -c[1]]))); } return out; };
+const NET_SET = new Set();
+NETS11.forEach((t) => { const cells = []; t.split(' ').forEach((row, r) => Array.from(row).forEach((ch, c) => { if (ch === '#') cells.push([r, c]); })); poses(cells).forEach((k) => NET_SET.add(k)); });
+const inList = (cells) => NET_SET.has(shapeKey(cells));
+const sameFree = (a, b) => poses(a).includes(shapeKey(b));
+/* Kolay çeldiricinin tek adımlık nedeni (bağımsız): 2×2 blok, 5+ sıra, kuşak (4'lü sıra) ve kalan iki kare aynı yanda,
+   ya da bir kareden iki dik yöne üçer kare. */
+function basitNeden(cells) {
+  const has = (r, c) => cells.some((x) => x[0] === r && x[1] === c);
+  if (cells.some(([r, c]) => has(r + 1, c) && has(r, c + 1) && has(r + 1, c + 1))) return 'blok';
+  for (const [r, c] of cells) for (const [dr, dc] of [[0, 1], [1, 0]]) {
+    if (has(r - dr, c - dc)) continue;
+    let n = 0; while (has(r + dr * n, c + dc * n)) n++;
+    if (n >= 5) return 'sira';
+    if (n === 4) {
+      const rest = cells.filter(([y, x]) => !(dr === 0 ? y === r && x >= c && x < c + 4 : x === c && y >= r && y < r + 4));
+      const side = ([y, x]) => Math.sign(dr === 0 ? y - r : x - c);
+      if (side(rest[0]) === side(rest[1])) return 'kusak';
+    }
+  }
+  const D = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+  for (const [r, c] of cells) for (const a of D) for (const b of D) {
+    if (a[0] * b[0] + a[1] * b[1] !== 0) continue;
+    if (has(r + a[0], c + a[1]) && has(r + 2 * a[0], c + 2 * a[1]) && has(r + b[0], c + b[1]) && has(r + 2 * b[0], c + 2 * b[1])) return 'kose';
+  }
+  return null;
+}
+const box34 = (cells) => { const R = Math.max(...cells.map((c) => c[0])) - Math.min(...cells.map((c) => c[0])) + 1, C = Math.max(...cells.map((c) => c[1])) - Math.min(...cells.map((c) => c[1])) + 1; return Math.min(R, C) === 3 && Math.max(R, C) === 4; };
+
+test('küp açılımı: bağımsız liste ile rollFaces aynı 11 açılımı tanır', () => {
+  const H = B.Net.hexominoes();
+  assert.strictEqual(NET_SET.size, H.valid.length);
+  for (const c of H.all) assert.strictEqual(inList(c), isNet(c));
+  // Kolay türleri: küp olmayan her şeklin nedeni bulunur ya da şekil "ince"dir; iki sınıflama aynı
+  for (const c of H.all) if (!isNet(c)) assert.strictEqual(basitNeden(c) !== null, B.Net.tur(c).tur !== 'ince', JSON.stringify(c));
+});
+
 test('küp açılımı: cevap gerçekten küp olur, çeldiriciler olmaz', () => {
   forEach('net', (q, lv) => {
     const m = q.meta;
+    if (m.kind === 'olmaz' || m.kind === 'hangi') {
+      const shown = m.kind === 'olmaz' ? m.good.concat([m.bad]) : m.bad.concat([m.good]);
+      for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) assert.ok(!sameFree(shown[i], shown[j]), 'dönme/ayna eşi iki şık');
+    }
     if (m.kind === 'olmaz') {
       assert.ok(lv === 2 || lv === 3, 'Kolay\'da "olmaz" sorusu yok');
-      assert.ok(!isNet(m.bad));
+      assert.ok(!isNet(m.bad) && !inList(m.bad));
       assert.strictEqual(m.good.length, 3);
-      for (const g of m.good) assert.ok(isNet(g));
+      for (const g of m.good) assert.ok(isNet(g) && inList(g));
       assert.strictEqual(new Set(m.good.map(B.Net.freeKey)).size, 3, 'üç ayrı küp açılımı');
       assert.strictEqual(correctKey(q), 'n' + B.Net.freeKey(m.bad));
-      const H = B.Net.hexominoes(), hard = new Set(H.hard.map(B.Net.freeKey));
-      assert.strictEqual(hard.has(B.Net.freeKey(m.bad)), lv === 3, 'Orta bariz, Zor ince');
+      // olmayan açılım 3×4 kutuda (görünüşü açılımlara benzer); Orta'da nedeni tek adımda gösterilir, Zor'da ince olabilir
+      assert.ok(box34(m.bad), 'olmayan açılım 3×4 kutuda');
+      assert.strictEqual(basitNeden(m.bad), lv === 2 ? 'kusak' : basitNeden(m.bad) === null ? null : 'kose', 'Orta kuşak, Zor köşe ya da ince');
       assert.strictEqual((q.explain.match(/exp-sik/g) || []).length, 1);
     } else if (lv <= 2 || m.kind === 'hangi') {
-      assert.ok(isNet(m.good));
+      assert.ok(isNet(m.good) && inList(m.good));
       assert.strictEqual(m.bad.length, 3);
-      for (const b of m.bad) assert.ok(!isNet(b));
+      for (const b of m.bad) assert.ok(!isNet(b) && !inList(b));
       assert.strictEqual(correctKey(q), 'n' + B.Net.freeKey(m.good));
-      // Kolay üç bariz, Orta bir ince + iki bariz, Zor üç ince yanlış şık; açıklamada binen kareler işaretli
-      const H = B.Net.hexominoes(), hard = new Set(H.hard.map(B.Net.freeKey));
-      assert.strictEqual(m.bad.filter((b) => hard.has(B.Net.freeKey(b))).length, lv === 1 ? 0 : lv === 2 ? 1 : 3, 'kademe ' + lv);
+      // Kolay: üç çeldiricinin de tek adımlık nedeni var; Orta: tam biri ince (3×4 dışında); Zor: bariz (blok, 5'li sıra)
+      // çeldirici yok ve 3×4 kutudaki ince şekil hep var. Böylece komşu kademeler aynı soruyu üretmez.
+      const ince = m.bad.filter((b) => basitNeden(b) === null);
+      if (lv === 1) assert.strictEqual(ince.length, 0, 'Kolay: ince çeldirici yok');
+      if (lv === 2) { assert.strictEqual(ince.length, 1, 'Orta: tam bir ince'); assert.ok(!box34(ince[0]), 'Orta: ince şık 3×4 dışında'); }
+      if (lv === 3) {
+        for (const b of m.bad) assert.ok(!['blok', 'sira'].includes(basitNeden(b)), 'Zor: bariz çeldirici yok');
+        assert.ok(ince.some(box34), 'Zor: 3×4 kutudaki ince şekil var');
+      }
+      // görünüş dengesi: en az bir çeldirici doğru şık gibi 3×4 kutuda
+      assert.ok(m.bad.some(box34), '3×4 kutuda çeldirici yok');
       for (const b of m.bad) { const f = B.Net.foldFaces(b); assert.ok(new Set(f).size < 6, 'yanlış açılımda binen kare olmalı'); }
       assert.strictEqual((q.explain.match(/exp-sik/g) || []).length, 3);
     } else if (lv === 3) {

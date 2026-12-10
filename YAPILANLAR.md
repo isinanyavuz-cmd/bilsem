@@ -7,6 +7,16 @@ Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanın
 
 Codex raporunun takip önerileri (T-01, M-02; buradaki kimlikler Codex raporununkiler).
 
+### Küp Açılımı: şıklara bakarak çözülemez
+- Eskiden Kolay'da "3×4 kutuya sığan şıkkı seç" kuralı %97 tutuyordu (11 küp açılımının 10'u 3×4 kutuya sığar,
+  Kolay çeldiricilerinin hiçbiri sığmıyordu); soru biçimine göre ölçünce Orta %90, Zor %67.
+- Artık her soruda 1-3 çeldirici de 3×4 kutuda. Kolay çeldiricileri tek adımda açıklanır: dört kare kare gibi,
+  beş kare tek sırada, kuşağın iki kapağı aynı yanda, bir kareden iki yana üçlü sıra (uçlar aynı yüze gelir).
+  Orta'da bir ince çeldirici, Zor'da 3×4 kutudaki ince şekil hep var. "Olmaz" sorusunda olmayan açılım da 3×4 kutuda.
+- Açıklama her yanlış şık için nedeni söyler; ilgili kareler kırmızı (köşe kare mavi) boyalı.
+- Görünüşten tahmin (kare sayısı, kutu, en uzun sıra, soru biçimi): Kolay %39, Orta %39, Zor %40 (şans %25).
+  Yeni test: `tests/sizinti.test.js` kör kutu tahmincisi (sınır %45).
+
 ### Veli panelinde haftalık kart (T-01)
 - Veli paneli "Bu hafta" kartıyla açılır: son 7 günde çalışılan gün ve ortanca süre, cevap ve doğru oranı (önceki
   7 günle), 7+ gün ara verilen türlere dönüşte yardımsız doğru, zorlandığı tür, karar için erken olan türler,
