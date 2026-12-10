@@ -166,6 +166,7 @@
      - ceyrek: daire ya da kare dört dilime bölünür; d: [sol üst, sağ üst, sağ alt, sol alt] (1 boyalı, 0 boş)
      - demet: n (1-5) paralel çizgi; yon: 0 yatay, 90 dikey, 45 sola yatık (\\), 135 sağa yatık (/)
      - nokta: 3×3 yerde dolu noktalar; on: 9 elemanlı 0/1 dizisi (satır satır); boş yerler soluk halka
+     - yol: 3×3 sabit nokta ve aralarındaki kalın bağlantılar; e: 12 elemanlı 0/1 dizisi (YOL_KENAR)
      Çerçeve türü (dördüncü aile) ayrı bir aile değil, bütün şekillere eklenen bir özelliktir: f.cerceve 'cift' ya da 'kesik'. */
   const CEYREK_YOL = {
     circle: ['M50 50H10A40 40 0 0 1 50 10Z', 'M50 50V10A40 40 0 0 1 90 50Z', 'M50 50H90A40 40 0 0 1 50 90Z', 'M50 50V90A40 40 0 0 1 10 50Z'],
@@ -173,6 +174,8 @@
   };
   const CEYREK_DIS = { circle: '<circle cx="50" cy="50" r="40"/>', square: '<rect x="13" y="13" width="74" height="74" rx="9"/>' };
   const YON_ADI = { 0: 'yatay', 90: 'dikey', 45: 'sola yatık', 135: 'sağa yatık' };   // SVG'de dönüş saat yönünde: 45° \\ , 135° /
+  /* Nokta yolunun bağlantıları: [nokta, nokta], noktalar satır satır 0-8. 0-5 yatay (satır başına iki), 6-11 dikey. */
+  const YOL_KENAR = [[0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8], [0, 3], [1, 4], [2, 5], [3, 6], [4, 7], [5, 8]];
   const AILE = {
     ceyrek: {
       draw(f) {
@@ -213,6 +216,22 @@
       },
       key: (f) => ['nokta', f.color, f.on.join('')].join('|'),
       name: (f) => f.on.filter(Boolean).length + ' ' + COLORS[f.color].name + ' noktalı düzen',
+    },
+    /* Nokta yolu (beşinci aile, 2026-12-10): 3×3 sabit nokta; komşu noktalar arasında kalın kil bağlantılar (köşegen yok).
+       e: 12 elemanlı 0/1 dizisi, YOL_KENAR sırasıyla (önce 6 yatay, sonra 6 dikey bağlantı). Noktalar hep görünür. */
+    yol: {
+      draw(f) {
+        const col = tone(f.color), P = [22, 50, 78];
+        let d = '';
+        YOL_KENAR.forEach((k, i) => { if (f.e[i]) d += 'M' + P[k[0] % 3] + ' ' + P[Math.floor(k[0] / 3)] + 'L' + P[k[1] % 3] + ' ' + P[Math.floor(k[1] / 3)]; });
+        const yol = d ? '<path transform="translate(0 3)" d="' + d + '" stroke="' + col.edge + '" stroke-width="15"/><path d="' + d + '" stroke="' + col.edge + '" stroke-width="15"/>' +
+          '<path d="' + d + '" stroke="' + col.fill + '" stroke-width="9"/><path class="bz-gloss" d="' + d + '" stroke="' + STIL.white + '" stroke-opacity=".35" stroke-width="2.5" transform="translate(0 -1.5)"/>' : '';
+        let dots = '';
+        for (let i = 0; i < 9; i++) dots += '<circle cx="' + P[i % 3] + '" cy="' + P[Math.floor(i / 3)] + '" r="6" fill="' + STIL.tile + '" stroke="' + INK + '" stroke-width="' + STIL.W.thin + '"/>';
+        return '<g fill="none" stroke-linecap="round" stroke-linejoin="round">' + yol + '</g>' + dots;
+      },
+      key: (f) => ['yol', f.color].concat(f.e).join('|'),   // her bağlantı ayrı alanda (sızıntı ölçüsü bağlantı bağlantı karşılaştırır)
+      name: (f) => f.e.filter(Boolean).length + ' bağlantılı ' + COLORS[f.color].name + ' nokta yolu',
     },
   };
   const CERCEVE_ADI = { tek: '', cift: 'çift kenarlı', kesik: 'kesik kenarlı' };
@@ -615,10 +634,20 @@
       Object.keys(SHAPES).map((k) => '<clipPath id="bz-in-' + k + '" clipPathUnits="userSpaceOnUse">' + SHAPES[k].d + '</clipPath>').join('') + gloss + '</defs></svg>';
   }
 
+  /* Kareye dokun (S-05): n×n ızgaranın her karesinin üstünde görünmez dokunma alanı; numarası satır × n + sütun.
+     x0, y0: ilk karenin sol üst köşesi, c: kare boyu. Ok Yolu ve Simetri Usta ortak kullanır (2026-12-10). */
+  function dokunKareler(n, x0, y0, c) {
+    let s = '';
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) {
+      s += '<rect class="dokun-kare" data-act="kare" data-k="' + (r * n + k) + '" x="' + r1(x0 + k * c + 1) + '" y="' + r1(y0 + r * c + 1) + '" width="' + r1(c - 2) + '" height="' + r1(c - 2) + '" rx="' + r1(c * 0.14) + '"/>';
+    }
+    return s;
+  }
+
   Bilsem.Shapes = {
-    STIL, INK, COLORS, COLOR_IDS, MAT, UP, SHAPES, AILE, YON_ADI, CERCEVE_ADI, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
+    STIL, INK, COLORS, COLOR_IDS, MAT, UP, SHAPES, AILE, YOL_KENAR, YON_ADI, CERCEVE_ADI, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
     fig, figAt, figSvg, key, name, svg, text, label, mark, emoji, badge, tile, qtile, ghost, board, block, polyBlock, pathBlock, swatch, swatchOpt, markOpt, MARKS, MARK_NAMES, colorMark,
-    arrow, dash, rope, turn, mirrorLine, waterLine, eye, Grid, randObj, objKey, objDraw, objSvg, objTile, gridSvg, cubes, isoCube, defs, r1,
+    arrow, dash, rope, turn, mirrorLine, dokunKareler, waterLine, eye, Grid, randObj, objKey, objDraw, objSvg, objTile, gridSvg, cubes, isoCube, defs, r1,
   };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
