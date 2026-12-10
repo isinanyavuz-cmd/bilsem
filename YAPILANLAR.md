@@ -7,6 +7,15 @@ Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanın
 
 Codex raporunun takip önerileri (T-01, M-02; buradaki kimlikler Codex raporununkiler).
 
+### Karışık Usta: taçtan sonra kuralları karışık kullanmak
+- En az 3 türde usta işareti olunca ve bölümler bitmişse, haftada en çok bir kez (pazartesi başlayan hafta) bugünün
+  yolunun "Sen seç" durağının başında "Karışık Usta" önerilir; üç seçenek sınırı için "başka bir Usta turu"nun yerini
+  alır. Durak 2 değişmez; deneme gününde çıkmaz; günlük yönlendirme kilidi geçerli.
+- Tur 5 soru: taçlı türlerden 4 Usta sorusu (ayrı türler; son Usta cevabı en eski olan önce; 3 taçta biri tekrar eder,
+  aynı soru gelmez) + en zayıf türden 1 Zor soru, sıra karışık. Soru etiketi "Karışık Usta · Terazi".
+- Yıldız, unvan, rozet, taç vermez ve almaz; konfeti yok. Sonuçta kaç doğru ve hangi türlerin kuralını yine bulduğu
+  yazar. Gün kaydında yeni alan `ku` (birleşmede korunur). Test: `tests/karisik.test.js`.
+
 ### Küp Açılımı: şıklara bakarak çözülemez
 - Eskiden Kolay'da "3×4 kutuya sığan şıkkı seç" kuralı %97 tutuyordu (11 küp açılımının 10'u 3×4 kutuya sığar,
   Kolay çeldiricilerinin hiçbiri sığmıyordu); soru biçimine göre ölçünce Orta %90, Zor %67.

@@ -239,6 +239,9 @@
     if (usta) { begin({ mode: 'practice', cat: id, kesif: false, usta: true, items: makeItems(B.ustaSpecs(id, n)) }); return; }
     begin({ mode: 'practice', cat: id, kesif: !!kesif, items: makeItems(practiceSpecs(id, n)) });   // kademe seçilmez: 1-2-2, son başarıya göre kayar
   }
+  /* Karışık Usta (2026-12-10): taçlı türlerden 4 Usta + en zayıf türden 1 Zor, sıra karışık (Store.karisikPlan).
+     Haftada bir, yolun durak 3'ünde önerilir; yıldız, rozet, unvan ve taç vermez. Rakam şeridi ve kareye dokun sorunun türüne göre aynen. */
+  function startKarisik() { begin({ mode: 'karisik', items: makeItems(Store.karisikPlan(rng)) }); }
   function startDaily(level) {
     const plan = rng.shuffle(Store.dailyPlan(rng, Store.data.settings.qn));
     if (level) plan.forEach((sp) => { sp.level = level; });
@@ -408,10 +411,11 @@
       if (ok >= B.ustaNeed(total)) ustaYeni = Store.setUsta(ses.cat);
     }
     if (ses.mode === 'practice' && !ses.kesif) Store.yolTur(ses.usta ? 'usta' : 'cat', ses.cat, ses.yolBas);
+    if (ses.mode === 'karisik') { Store.karisikBitti(); Store.yolTur('karisik', '', ses.yolBas); }   // hafta işareti; ödül yok
     const unlocked = nx && !wasOpen && catOpen(nx.id) ? nx.id : '';
     if (ses.mode === 'daily') gained = Store.finishDaily(stars);
     if (ses.mode === 'exam') Store.addExam({ date: U.dayKey(), at: Date.now(), n: total, ok: ok, blank: blank, sec: sec });
-    else badges = Store.award();   // denemenin sonucu sade kalır; denemeden gelen rozet ana sayfada açılır
+    else if (ses.mode !== 'karisik') badges = Store.award();   // Karışık Usta rozet vermez; denemenin sonucu sade kalır; denemeden gelen rozet ana sayfada açılır
     Store.save();
     const rank1 = Odul.rankFor(Store.totalStars());
     const yolBitti = !(ses.yolBas && ses.yolBas.bitti) && Store.yol().bitti;   // bu tur yolun son durağıydı
@@ -512,19 +516,21 @@
     if (is.kind === 'daily') return 'Günün Görevi';
     if (is.kind === 'exam') return 'Kısa deneme';
     if (is.kind === 'usta') return 'Usta turu: ' + n;
+    if (is.kind === 'karisik') return 'Karışık Usta';
     if (is.kind === 'bolumler') return 'İstediğin bölümden bir tur';
     return is.amac === 'yildiz' ? n + ': 3 yıldız, Usta açılsın' : is.amac === 'guclendir' ? 'Güçlendirme: ' + n
       : is.amac === 'span' ? n : is.amac === 'yavas' ? n + ': acele etmeden hızlan' : 'Sıradaki bölüm: ' + n;
   };
-  const yolKisa = (is) => (is.kind === 'daily' ? 'ısınma' : is.kind === 'exam' ? 'kısa deneme' : is.kind === 'usta' ? 'Usta turu (' + B.catById(is.id).name + ')' : is.kind === 'bolumler' ? 'kendi seçtiğin tur' : B.catById(is.id).name);
+  const yolKisa = (is) => (is.kind === 'daily' ? 'ısınma' : is.kind === 'exam' ? 'kısa deneme' : is.kind === 'usta' ? 'Usta turu (' + B.catById(is.id).name + ')' : is.kind === 'karisik' ? 'Karışık Usta' : is.kind === 'bolumler' ? 'kendi seçtiğin tur' : B.catById(is.id).name);
   const DURAK = { isinma: 'Isınma', is: 'Bugünün işi', sec: 'Sen seç' };
   /* Durak 3'te seçilip bitirilen tur (days[gün].y3 = 'tür:kimlik') */
-  const secilen = (k) => { const p = String(k).split(':'); return B.catById(p[1]) ? yolKisa({ kind: p[0], id: p[1] }) : 'kendi seçtiğin tur'; };
+  const secilen = (k) => { const p = String(k).split(':'); return p[0] === 'karisik' ? 'Karışık Usta' : B.catById(p[1]) ? yolKisa({ kind: p[0], id: p[1] }) : 'kendi seçtiğin tur'; };
   function yolGit(key) {
     const p = String(key).split(':'), kind = p[0], id = p[1];
     if (kind === 'daily') { if (Store.dailyDone()) sheet = { kind: 'daily' }; else { startDaily(0); return; } }
     else if (kind === 'exam') sheet = { kind: 'exam', level: 0 };
     else if (kind === 'usta' && B.catById(id)) { if (ustaVar(id) && !Store.gunIsi()) { startPractice(id, false, true); return; } sheet = { kind: sheetKind(id), id: id }; }
+    else if (kind === 'karisik') { if (Store.gunIsi()) sheet = { kind: 'once', id: '' }; else if (Store.karisikAcik()) { startKarisik(); return; } }
     else if (kind === 'cat' && B.catById(id)) { if (catOpen(id) && !Store.gunIsi()) { startPractice(id); return; } sheet = { kind: sheetKind(id), id: id }; }
     else if (kind === 'bolumler') { ses = null; sheet = null; view = 'home'; render(); const a = app.querySelector('.area'); if (a && a.scrollIntoView) a.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     else return;
@@ -671,7 +677,7 @@
         (exam ? '' : '<button type="button" class="btn btn-ghost" data-act="memo-done">Hazırım</button>') + '</div>';
     }
     const answered = it.chosen != null && !exam, last = ses.idx === ses.items.length - 1;
-    const tag = exam ? '' : '<span class="q-tag' + (it.tekrar || it.uzun || it.donus ? ' tekrar-tag' : '') + '">' + (it.tekrar ? 'Tekrar · ' : it.donus ? 'Hatırlayalım · ' : it.uzun ? 'Uzun zaman oldu · ' : '') + cat.name + ' · ' + (q.usta ? 'Usta' : B.LEVEL_NAMES[q.level]) + '</span>';   // gerçek sınavda tür ve kademe yazmaz
+    const tag = exam ? '' : '<span class="q-tag' + (it.tekrar || it.uzun || it.donus ? ' tekrar-tag' : '') + '">' + (ses.mode === 'karisik' ? 'Karışık Usta · ' + cat.name : (it.tekrar ? 'Tekrar · ' : it.donus ? 'Hatırlayalım · ' : it.uzun ? 'Uzun zaman oldu · ' : '') + cat.name + ' · ' + (q.usta ? 'Usta' : B.LEVEL_NAMES[q.level])) + '</span>';   // Karışık Usta'da hangisinin Zor sorusu olduğu yazmaz   // gerçek sınavda tür ve kademe yazmaz
     const prompt = '<div class="q-prompt"><h1>' + q.prompt + '</h1>' +
       (trVoice ? '<button type="button" class="icon-btn" data-act="speak" aria-label="Soruyu sesli oku">' + I.sound + '</button>' : '') + '</div>';
     const stem = it.dokun && !exam ? dokunStem(q, it, answered, 'dokun-' + ses.idx) : q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '';
@@ -885,7 +891,7 @@
     return '<div class="rozet' + (on ? ' on' : '') + '">' + rozetArt(b) + '<b>' + b.name + '</b><small>' + b.how + '</small></div>';
   }
   function resultView() {
-    const r = ses.result, exam = ses.mode === 'exam', p = r.ok / r.total;
+    const r = ses.result, exam = ses.mode === 'exam', kar = ses.mode === 'karisik', p = r.ok / r.total;
     const title = p >= 0.9 ? 'Emeğine sağlık!' : p >= 0.7 ? 'Dikkatli çalıştın!' : p >= 0.5 ? 'Güzel çalıştın!' : 'Her deneme öğretir!';
     let sub;
     if (ses.mode === 'practice' && ses.usta) {
@@ -899,6 +905,8 @@
       sub = B.catById(ses.cat).name + (r.stars ? '' : ' · Açıklamalara bakıp bir daha dene. Yıldız için ' + r.total + ' sorudan ' + passNeed(r.total) + ' doğru yeterli' +
         (nx && !catOpen(nx.id) ? '; o zaman sıradaki bölüm de açılır' : '')) +
         (r.stars && !r.gained && best ? ' · Bu bölümdeki en iyin ' + best + ' yıldız' + (best < 3 ? '; geçersen yeni yıldız kazanırsın' : '') : '');
+    } else if (ses.mode === 'karisik') {
+      sub = karisikCumle(ses.items);
     } else if (ses.mode === 'daily') {
       const tk = ses.items.filter((it) => it.tekrar).length;
       sub = 'Günün görevi' + (ses.fixed ? ' (' + B.LEVEL_NAMES[ses.fixed] + ')' : '') + ' tamamlandı.' + (tk ? ' ' + tk + ' tekrar sorusu vardı.' : '') + ' ' + weekText();
@@ -907,33 +915,50 @@
     }
     let html = '<div class="page result result-2col"><div class="res-main"><div class="result-art">' + enes(p >= 0.7 ? 'sevinc' : p >= 0.5 ? 'selam' : 'dusun') + (p >= 0.9 ? KUPA : '') + '</div><h1>' + title + '</h1>';
     if (ses.usta) html += '<div class="usta-sonuc' + (r.ok >= B.ustaNeed(r.total) ? ' on' : '') + '">' + TAC + '</div>';
-    else if (!exam && !ses.kesif) html += '<div class="big-stars">' + [0, 1, 2].map((i) => star(i < r.stars)).join('') + '</div>';
+    else if (!exam && !ses.kesif && !kar) html += '<div class="big-stars">' + [0, 1, 2].map((i) => star(i < r.stars)).join('') + '</div>';
     if (!exam && (r.gained || (r.badges && r.badges.length) || r.rankUp || r.unlocked || r.ustaYeni)) html = CONFETTI + html;
     html += '<div class="score">' + r.ok + '<small> / ' + r.total + ' doğru</small></div><p class="result-sub">' + sub + '</p></div><div class="res-side">';
     if (r.mola) html += molaCard(r.mola);
-    if (!exam) html += rewardCard(r);
-    if (ses.mode !== 'practice') html += '<div class="card"><h2>Konulara göre</h2>' + areaBars(ses.items) + '</div>';
+    if (!exam && !kar) html += rewardCard(r);   // Karışık Usta: ödül, yıldız, unvan sözü yok
+    if (ses.mode !== 'practice' && !kar) html += '<div class="card"><h2>Konulara göre</h2>' + areaBars(ses.items) + '</div>';
     html += '<div class="card card-review"><div class="review-head"><h2>Sorulara tekrar bak</h2><p class="qchip-key"><span class="qchip ok">✓</span>doğru <span class="qchip no">✗</span>yanlış <span class="qchip blank">–</span>boş</p></div><div class="qchips">' + ses.items.map((it, i) => {
       const cls = it.chosen == null ? 'blank' : it.chosen === it.q.answer ? 'ok' : 'no';
       return '<button type="button" class="qchip ' + cls + '" data-act="review" data-i="' + i + '" aria-label="Soru ' + (i + 1) + '">' + (i + 1) + '</button>';
     }).join('') + '</div></div>';
     html += '<div class="result-actions">';
     const sira = ses.kesif ? B.nextToPlay(Store.data.cats, Store.data.eskiAcik) : null, y = Store.yol(), yd = y.sira >= 0 ? y.duraklar[y.sira] : null;
-    /* Bugünün yolu: birincil düğme sıradaki durak (ya da günün kapanışı); "Tekrar oyna" ikincil */
+    /* Bugünün yolu: birincil düğme sıradaki durak (ya da günün kapanışı); "Tekrar oyna" ikincil (Karışık Usta'da yok: haftada bir) */
+    const tekrarBtn = kar ? '' : '<button type="button" class="btn btn-ghost" data-act="again">' + (exam ? 'Yeni deneme' : 'Tekrar oyna') + '</button>';
     if (r.yolBitti) {
-      html += '<button type="button" class="btn btn-sun" data-act="tamam">Bugünü bitir</button><button type="button" class="btn btn-ghost" data-act="again">' + (exam ? 'Yeni deneme' : 'Tekrar oyna') + '</button>';
+      html += '<button type="button" class="btn btn-sun" data-act="tamam">Bugünü bitir</button>' + tekrarBtn;
     } else if (yd && !sira && !(ses.mode === 'practice' && r.unlocked && !(yd.is && yd.is.id === r.unlocked))) {
       html += (yd.secenek ? '<button type="button" class="btn btn-sun" data-act="home">Sıradaki durak: Sen seç</button>'
         : '<button type="button" class="btn btn-sun" data-act="yol" data-key="' + yd.is.key + '">Sıradaki durak: ' + yolKisa(yd.is) + '</button>') +
-        '<button type="button" class="btn btn-ghost" data-act="again">' + (exam ? 'Yeni deneme' : 'Tekrar oyna') + '</button>';
+        tekrarBtn;
     } else if (sira) {
       html += '<button type="button" class="btn btn-sun" data-act="go-cat" data-id="' + sira.id + '">Sıradaki bölüm</button>';
     } else if (ses.mode === 'practice' && r.unlocked) {
       html += '<button type="button" class="btn btn-sun" data-act="cat" data-id="' + r.unlocked + '">Yeni bölüm</button><button type="button" class="btn btn-ghost" data-act="again">Tekrar oyna</button>';
-    } else {
+    } else if (!kar) {
       html += '<button type="button" class="btn btn-sun" data-act="again">' + (exam ? 'Yeni deneme' : 'Tekrar oyna') + '</button>';
     }
     return html + '<button type="button" class="btn btn-ghost" data-act="home">Ana sayfa</button></div></div></div>';
+  }
+
+  /* Karışık Usta sonucu: kaç doğru ve hangi taçlı türün kuralını yeni soruda yine bulduğu (o türün Usta sorularının hepsi
+     doğruysa). Sakin bir cümle; yıldız, taç ve konfeti yok. Tamlayan eki son adın son ünlüsüne göre: "Terazi'nin". */
+  function tamlayan(ad) {
+    const v = (ad.toLocaleLowerCase('tr').match(/[aeıioöuüâîû]/g) || ['e']).pop(), son = /[aeıioöuüâîû]$/i.test(ad);
+    const u = /[aıâ]/.test(v) ? 'ı' : /[eiî]/.test(v) ? 'i' : /[ouû]/.test(v) ? 'u' : 'ü';
+    return ad + "'" + (son ? 'n' : '') + u + 'n';
+  }
+  function karisikCumle(items) {
+    const ok = items.filter((it) => it.chosen === it.q.answer).length, tur = [];
+    items.forEach((it) => { if (it.q.usta && tur.indexOf(it.q.type) < 0) tur.push(it.q.type); });
+    const bulunan = tur.filter((t) => items.every((it) => !(it.q.usta && it.q.type === t) || it.chosen === it.q.answer)).map((t) => B.catById(t).name);
+    const liste = bulunan.length > 1 ? bulunan.slice(0, -1).join(', ') + ' ve ' + tamlayan(bulunan[bulunan.length - 1]) : bulunan.length ? tamlayan(bulunan[0]) : '';
+    return 'Karışık Usta: ' + items.length + ' sorudan ' + ok + ' doğru. ' +
+      (bulunan.length ? liste + ' kuralını bugün yine buldun.' : 'Kurallar karışınca zorlaşır; açıklamalara bakmak bir dahakine yardım eder.');
   }
 
   /* "Bugünlük tamam" (araştırma raporu Y-03): yolun son durağı bitince sakin kapanış. Engel ya da ceza yok;
@@ -982,7 +1007,7 @@
     return '<div class="card"><h2>' + who + ' şu an hangi seviyede?</h2>' +
       '<div class="lvl-all"><b>' + B.Seviye.adi(L.all) + '</b><span>genel seviye · ' + fmtLvl(L.all.theta) + ' · ' + L.all.n + ' cevaba göre, ' + CONF[L.all.conf] + '</span></div>' +
       '<div class="lvl-rows">' + areas + '</div>' + notes.join('') +
-      '<p class="note">Nasıl hesaplanır: her konuda son 40 cevaba bakılır; hangi kademede çözüldüğü, doğru olup olmadığı ve ne kadar sürdüğü birlikte değerlendirilir. Bir kademedeki soruların yaklaşık %70\'ini doğru yapıyorsa o kademededir. Hızlı doğru cevaplar seviyeyi daha çok yükseltir; uzun süren doğrular da sayılır ama biraz daha az. Son cevaplar daha ağır basar. Az veride tahmin temkinlidir, birkaç cevapla birden değişmez. Ölçek: 1 Kolay, 2 Orta, 3 Zor, 4 Usta. Usta turu cevapları 4. kademe sayılır; Usta seviyesine yalnız Usta turlarıyla ulaşılır ve Usta turunda zorlanmak seviyeyi düşürmez. Günün Görevi soruların kademesini bu seviyeye göre seçer.</p></div>';
+      '<p class="note">Nasıl hesaplanır: her konuda son 40 cevaba bakılır; hangi kademede çözüldüğü, doğru olup olmadığı ve ne kadar sürdüğü birlikte değerlendirilir. Bir kademedeki soruların yaklaşık %70\'ini doğru yapıyorsa o kademededir. Hızlı doğru cevaplar seviyeyi daha çok yükseltir; uzun süren doğrular da sayılır ama biraz daha az. Son cevaplar daha ağır basar. Az veride tahmin temkinlidir, birkaç cevapla birden değişmez. Ölçek: 1 Kolay, 2 Orta, 3 Zor, 4 Usta. Usta turu cevapları 4. kademe sayılır; Usta seviyesine yalnız Usta turlarıyla ulaşılır ve Usta turunda zorlanmak seviyeyi düşürmez. Üç türde usta işareti olunca haftada en çok bir kez Karışık Usta önerilir: taçlı türlerden dört Usta sorusu ve en zayıf türden bir Zor soru karışık sırayla gelir; kuralın kalıcı olup olmadığını yoklar, yıldız ya da taç vermez. Günün Görevi soruların kademesini bu seviyeye göre seçer.</p></div>';
   }
 
   /* Veliye "doğru kullanım" kartı (önerisi 10) ve bu cihazdaki planlı tekrar durumu */
@@ -1122,8 +1147,8 @@
         (c.id === 'span' ? '<button type="button" class="level yaz-btn" data-act="span-pick"><span>Yazarak oyna<small>Sayıyı klavyeyle yaz, basamak rekorunu büyüt.' + (/^Rekor/.test(spanRecords()) ? ' ' + spanRecords() + '.' : '') + '</small></span></button>' : '') +
         '</div>' + dilimNote(c.id) + mixNote(c.id);
     } else if (sheet.kind === 'once') {
-      const c = B.catById(sheet.id), dn = Store.gunIsi() === 'deneme';
-      body = '<div class="sheet-head"><span class="cat-ico">' + icon(c.id) + '</span><div><h2>' + c.name + '</h2><p>' + (dn ? 'Bugün deneme günü.' : 'Önce Günün Görevi.') + '</p></div>' + closeBtn + '</div>' +
+      const c = B.catById(sheet.id), dn = Store.gunIsi() === 'deneme';   // c yoksa Karışık Usta
+      body = '<div class="sheet-head"><span class="cat-ico">' + (c ? icon(c.id) : TAC) + '</span><div><h2>' + (c ? c.name : 'Karışık Usta') + '</h2><p>' + (dn ? 'Bugün deneme günü.' : 'Önce Günün Görevi.') + '</p></div>' + closeBtn + '</div>' +
         '<p class="tip">' + (dn ? denemeSiklik() + ' kısa deneme var: 20 soru, en fazla 20 dakika. Denemeyi bitirince bölümler açılır.'
           : 'Her gün ilk iş Günün Görevi: ' + Store.data.settings.qn + ' karışık soru. Bitirince bölümler açılır.') + '</p>' +
         '<div class="levels"><button type="button" class="level rec" data-act="' + (dn ? 'exam-pick' : 'daily') + '"><span>' + (dn ? 'Kısa denemeye git' : 'Günün Görevi\'ni başlat') +
@@ -1184,7 +1209,7 @@
       wide = true;
     } else if (sheet.kind === 'quit') {
       body = '<div class="sheet-head"><div><h2>Çıkmak istiyor musun?</h2><p>' +
-        (view === 'span' ? 'Oyundan çıkarsan bu oyun biter. Ulaştığın rekor kaydedildi.' : ses.mode === 'exam' ? 'Çıkarsan bu deneme yarım kalır ve sonucu verilmez. ' + (examAnswered() ? 'Şimdiye kadar cevapladığın ' + examAnswered() + ' soru konu istatistiklerine yazılır.' : 'Henüz cevapladığın soru yok.') : 'Şimdiye kadar çözdüğün sorular kaydedildi. Yıldız kazanmak için alıştırmayı bitirmelisin.') +
+        (view === 'span' ? 'Oyundan çıkarsan bu oyun biter. Ulaştığın rekor kaydedildi.' : ses.mode === 'exam' ? 'Çıkarsan bu deneme yarım kalır ve sonucu verilmez. ' + (examAnswered() ? 'Şimdiye kadar cevapladığın ' + examAnswered() + ' soru konu istatistiklerine yazılır.' : 'Henüz cevapladığın soru yok.') : ses.mode === 'karisik' ? 'Şimdiye kadar çözdüğün sorular kaydedildi. Karışık Usta yarım kalırsa bu hafta yine önerilir.' : 'Şimdiye kadar çözdüğün sorular kaydedildi. Yıldız kazanmak için alıştırmayı bitirmelisin.') +
         '</p></div></div><div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="home">Çık</button><button type="button" class="btn btn-sun" data-act="close">Devam et</button></div>';
     } else if (sheet.kind === 'account') {
       const a = Store.data.profile && Store.data.profile.avatar;
@@ -1392,6 +1417,7 @@
       if (ses.mode === 'practice' && ses.kesif && !catOpen(ses.cat)) { sheet = { kind: 'kilit', id: ses.cat }; render(); return; }   // keşif turu tek sefer
       if (ses.mode === 'practice' && Store.gunIsi()) { sheet = { kind: 'once', id: ses.cat }; render(); return; }   // "Tekrar oyna" da yönlendirmeyi atlamaz
       if (ses.mode === 'practice') { startPractice(ses.cat, false, !!ses.usta && ustaVar(ses.cat)); return; }   // bölüm tek tur: doğrudan yeniden başlar
+      if (ses.mode === 'karisik') { ses = null; sheet = null; view = 'home'; render(); return; }   // haftada bir: sonuçta "Tekrar oyna" yok
       sheet = ses.mode === 'daily' ? { kind: 'daily' } : { kind: 'exam', level: ses.fixed || 0 };
       render();
     },
