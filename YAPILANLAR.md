@@ -24,6 +24,21 @@ Codex geliştirme raporu ile 9 Aralık akşamı yapılanların karşılaştırma
 - README (30 tür, üç kademe, 5 soruluk tur, şifresiz veli paneli), `js/seviye.js` üst yorumu (%70, 0,405, 0,85) ve
   veli panelindeki "MEB kılavuzunda duyurulur" notu düzeltildi.
 
+### Doğru yapılan türe 7 ve 14 gün sonra dönüş
+- Tür başına son yardımsız (doğru, ipucusuz) cevabın günü (`ydg`) ve ara (`ara`, 7 ya da 14) tutulur; eski kayıtta
+  geçmişin damgalı cevaplarından türetilir. Günün Görevi'ndeki ayrılmış yere önce vadesi gelmiş tür girer, soruda
+  "Hatırlayalım" yazar (görevde en çok bir). Yardımsız doğruysa ara 14 olur, yanlış ya da ipuçluysa 7'ye döner.
+  Vadesi gelen yoksa eski kural ("Uzun zaman oldu") aynen işler. Gün kaydında `gn` (gecikmeli soru) ve `gok`
+  (yardımsız doğru) sayaçları var.
+- Dosyalar: `js/store.js`, `js/app.js`, `tests/gorev.test.js`.
+
+### Veli paneline "Bu hafta" kartı, az veriyle hüküm yok
+- Bir tür için "güçlü / gelişiyor / zorlanıyor" hükmü artık en az 8 cevap ve en az 2 ayrı gün ister; yoksa "Biraz
+  daha örnek gerekiyor". Alan hükmü, öneriler ve veli panelindeki güçlü/zayıf konular aynı şarta bağlandı.
+- Veli panelinin en üstünde en çok altı cümlelik kart: bu hafta çalışılan gün ve süre, 7 ya da 14 gün sonra dönen
+  sorular, en çok destek isteyen tür, karar vermek için erken olan tür, son deneme, tek öneri.
+- Dosyalar: `js/analiz.js`, `js/app.js`, `css/style.css`, `tools/analiz-ornek.js`, `tests/analiz.test.js`.
+
 ## 2026-12-09 (akşam) · PR 80
 
 Yeni cevap biçimleri ve yeni şekiller (araştırma raporu S-05 ve S-04'ün ilk adımı).

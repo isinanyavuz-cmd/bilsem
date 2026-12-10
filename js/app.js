@@ -211,9 +211,10 @@
     // tekrar engeli ve benzer soruları aralama core.js'de (B.makeRound); testler de aynı yolu kullanır
     // tekrar: Günün Görevi'nde planlı tekrar sorusu (planda her tür bir kez geçer, türüne göre eşlenir)
     // uzun: Günün Görevi'nde uzun süredir görülmeyen tür (Store.dailyPlan)
-    const rev = specs.filter((sp) => sp.tekrar).map((sp) => sp.type), uzun = specs.filter((sp) => sp.uzun).map((sp) => sp.type);
+    // gecikme: Günün Görevi'nde vadesi gelmiş, doğru yapılan türe dönüş sorusu ("Hatırlayalım"; 7 ya da 14 gün, 2026-12-10)
+    const rev = specs.filter((sp) => sp.tekrar).map((sp) => sp.type), uzun = specs.filter((sp) => sp.uzun).map((sp) => sp.type), gec = specs.filter((sp) => sp.gecikme).map((sp) => sp.type);
     // serit: Usta'da sayı cevaplı soru rakam şeridiyle yazılır (B.seritMi); girdi: yazılan rakamlar, girilen: onaylanan sayı
-    return B.makeRound(specs, rng).map((q) => ({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '', tekrar: rev.indexOf(q.type) >= 0, uzun: uzun.indexOf(q.type) >= 0, serit: B.seritMi(q), girdi: '', dokun: !!(q.usta && q.dokun), secili: null }));
+    return B.makeRound(specs, rng).map((q) => ({ q: q, chosen: null, ms: 0, t0: 0, memoSeen: false, msg: '', tekrar: rev.indexOf(q.type) >= 0, uzun: uzun.indexOf(q.type) >= 0, gecikme: gec.indexOf(q.type) >= 0, serit: B.seritMi(q), girdi: '', dokun: !!(q.usta && q.dokun), secili: null }));
   }
   function begin(s) {
     stopTimers();
@@ -355,6 +356,7 @@
     Store.recordAnswer(it.q.type, it.q.usta ? B.USTA_LV : it.q.level, ok, it.ms, !!it.hint);   // ipucuyla doğru seviyede yarım sayılır; Usta 4. kademe
     if (it.tekrar) Store.reviewAnswer(it.q.type, ok);   // planlı tekrar: doğruysa sonraki adım, yanlışsa baştan
     else if (!ok) Store.miss(it.q.type);                 // yanlış yapılan tür 1, 3, 7 gün sonra tekrar gelir
+    if (it.gecikme) Store.gecikmeCevap(it.q.type, ok && !it.hint);   // doğru yapılan türe dönüş: yardımsız doğruysa ara 14, değilse 7
     Store.save();
     beep(ok ? SND.ok : SND.no);
     render();
@@ -669,7 +671,7 @@
         (exam ? '' : '<button type="button" class="btn btn-ghost" data-act="memo-done">Hazırım</button>') + '</div>';
     }
     const answered = it.chosen != null && !exam, last = ses.idx === ses.items.length - 1;
-    const tag = exam ? '' : '<span class="q-tag' + (it.tekrar || it.uzun ? ' tekrar-tag' : '') + '">' + (it.tekrar ? 'Tekrar · ' : it.uzun ? 'Uzun zaman oldu · ' : '') + cat.name + ' · ' + (q.usta ? 'Usta' : B.LEVEL_NAMES[q.level]) + '</span>';   // gerçek sınavda tür ve kademe yazmaz
+    const tag = exam ? '' : '<span class="q-tag' + (it.tekrar || it.gecikme || it.uzun ? ' tekrar-tag' : '') + '">' + (it.tekrar ? 'Tekrar · ' : it.gecikme ? 'Hatırlayalım · ' : it.uzun ? 'Uzun zaman oldu · ' : '') + cat.name + ' · ' + (q.usta ? 'Usta' : B.LEVEL_NAMES[q.level]) + '</span>';   // gerçek sınavda tür ve kademe yazmaz
     const prompt = '<div class="q-prompt"><h1>' + q.prompt + '</h1>' +
       (trVoice ? '<button type="button" class="icon-btn" data-act="speak" aria-label="Soruyu sesli oku">' + I.sound + '</button>' : '') + '</div>';
     const stem = it.dokun && !exam ? dokunStem(q, it, answered, 'dokun-' + ses.idx) : q.stem ? '<div class="paper stem">' + q.stem + '</div>' : '';
@@ -1001,8 +1003,10 @@
     const rows = B.CATS.map((c) => ({ c: c, s: Store.cat(c.id), e: Store.level(c.id) }));
     const seen = rows.reduce((a, r) => a + r.s.seen, 0), ok = rows.reduce((a, r) => a + r.s.ok, 0), ms = rows.reduce((a, r) => a + r.s.ms, 0);
     const set = Store.data.settings;
-    const weak = rows.filter((r) => r.s.seen >= 5 && r.s.ok / r.s.seen < 0.7).sort((a, b) => a.s.ok / a.s.seen - b.s.ok / b.s.seen).slice(0, 3);
-    const strong = rows.filter((r) => r.s.seen >= 5 && r.s.ok / r.s.seen >= 0.9);
+    /* Güçlü / zayıf hükmü grafik analiziyle aynı şartla: en az 8 cevap ve en az 2 ayrı gün (B.Analiz.yeterli, 2026-12-10) */
+    const yeter = (r) => B.Analiz.yeterli(r.s);
+    const weak = rows.filter((r) => yeter(r) && r.s.ok / r.s.seen < 0.7).sort((a, b) => a.s.ok / a.s.seen - b.s.ok / b.s.seen).slice(0, 3);
+    const strong = rows.filter((r) => yeter(r) && r.s.ok / r.s.seen >= 0.9);
 
     const keys = [];
     for (let i = 6; i >= 0; i--) keys.push(U.addDays(U.dayKey(), -i));
@@ -1026,7 +1030,7 @@
       rows.map((r) => {
         const s = r.s, acc = s.seen ? pct(s.ok, s.seen) : null;
         return '<tr style="--area: var(--a-' + r.c.area + ')"><td><span class="dot"></span>' + r.c.name + '</td><td>' + lvlTag(r.e) + '</td><td class="num">' + s.seen + '</td>' +
-          '<td class="num">' + (acc == null ? '—' : '<span class="pill ' + (s.seen >= 5 && acc < 70 ? 'weak' : s.seen >= 5 && acc >= 90 ? 'strong' : '') + '">%' + acc + '</span>') + '</td>' +
+          '<td class="num">' + (acc == null ? '—' : '<span class="pill ' + (yeter(r) && acc < 70 ? 'weak' : yeter(r) && acc >= 90 ? 'strong' : '') + '">%' + acc + '</span>') + '</td>' +
           '<td class="num">' + (s.seen ? Math.round(s.ms / s.seen / 1000) + ' sn' : '—') + '</td>' +
           '<td><span class="dots">' + s.recent.slice(-10).map((v) => '<i class="' + (v ? '' : 'x') + '"></i>').join('') + '</span></td>' +
           '<td class="num"><span class="tbl-star">' + star((s.yz || 0) > 0) + (s.yz || 0) + '</span></td></tr>';
@@ -1038,6 +1042,7 @@
 
     return '<div class="page parent">' +
       '<header class="parent-top"><button type="button" class="icon-btn" data-act="home" aria-label="Ana sayfaya dön">' + I.back + '</button><h1>Veli paneli</h1></header>' +
+      B.Analiz.haftaHtml(B.Analiz.hafta(Store.data, U.dayKey())) +   // "Bu hafta" kartı en üstte (2026-12-10)
       '<div class="tiles"><div class="tile"><b>' + seen + '</b><span>çözülen soru</span></div>' +
       '<div class="tile"><b>' + (seen ? '%' + pct(ok, seen) : '—') + '</b><span>doğru cevap oranı</span></div>' +
       '<div class="tile"><b>' + Math.round(ms / 60000) + ' dk</b><span>soru başında geçen süre</span></div>' +
