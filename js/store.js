@@ -108,6 +108,7 @@
   const PROVA_ARA = 6;
   const PROVA_GUN = 21;
   const SON_GUN = 3;
+  const KARISIK_TAC = 3, KARISIK_USTA = 4;   // Karışık Usta: açılması için en az 3 taçlı tür; turda 4 Usta + 1 Zor soru
   function normTekrar(t) {
     const out = {};
     if (!t || typeof t !== 'object' || Array.isArray(t)) return out;
@@ -330,6 +331,7 @@
       if (tur) base.tur = tur;
       if (o.y2 || n.y2) base.y2 = n.y2 || o.y2;   // bugünün yolu: biten durak iki cihazda da bitmiş sayılır
       if (o.y3 || n.y3) base.y3 = n.y3 || o.y3;
+      if (o.ku || n.ku) base.ku = 1;   // Karışık Usta o gün oynandı: hafta işareti iki cihazda da korunur
       out.days[k] = base;
     });
     // denemeler
@@ -448,6 +450,9 @@
       if (!c[id]) c[id] = catBlank();
       return c[id];
     },
+    /* Gün kaydı (days[gün]) alanları: n cevap, ok doğru, daily Günün Görevi bitti, stars Günün Görevi'nin en iyi yıldızı,
+       sure çalışma süresi (sn), tur bölüm/Usta turu sayısı, y2/y3 bugünün yolunda biten durak 2/3 (yolTur),
+       ku Karışık Usta oynandı (1; haftada bir öneri, karisikHafta). Birleştirme merge'de alan alan. */
     day(key) {
       const d = this.data.days;
       key = key || dayKey();
@@ -580,7 +585,7 @@
     /* Bugünün yolu (araştırma raporu Y-01): üç durak. 1 Isınma (Günün Görevi), 2 Bugünün işi, 3 Sen seç (üç seçenek).
        Deneme gününde yol tek duraklı: kısa deneme (2026-12-10). Yol bir öneridir; kilitler gunIsi'de, eskisi gibi.
        Durak 2 gün içinde değişmesin diye seçilen iş bitince gün kaydına yazılır (days[gün].y2 = anahtar); durak 3
-       biterse days[gün].y3 = 'tür:kimlik' (seçilen tur). Anahtar: 'tür:kimlik:amaç' (ör. 'usta:parts:usta', 'cat:span:span').
+       biterse days[gün].y3 = 'tür:kimlik' (seçilen tur). Anahtar: 'tür:kimlik:amaç' (ör. 'usta:parts:usta', 'cat:span:span', 'karisik::karisik'; Karışık Usta bitince y3 = 'karisik:').
        Dönen: { duraklar: [{ id, is | secenek, tamam }], sira: ilk bitmemiş durak (yoksa -1), bitti } */
     yol(today) {
       today = today || dayKey();
@@ -598,7 +603,7 @@
     },
     /* Durak 2 kuralı, ilk uyan: bölümler bitmediyse sıradaki bölüm; taçsız Usta türü varsa Usta turu (en az taçlı
        alandan, çocuğun en hızlı olduğu tür önce; Usta'sı açılmamışsa o bölümde 3 yıldız turu); hepsi taçlıysa en
-       zayıf türde güçlendirme turu. (Veli sabitlemesi, "zorlanıyor" etiketi ve Karışık Usta sonraki işler.) */
+       zayıf türde güçlendirme turu. (Veli sabitlemesi ve "zorlanıyor" etiketi sonraki işler; Karışık Usta durak 2'ye girmez, durak 3'te önerilir.) */
     yolIkinci() {
       const cats = this.data.cats;
       if (!this.allPassed()) {
@@ -616,7 +621,8 @@
       return yolYap('cat', this.zayif(), 'guclendir');
     },
     /* Durak 3: en çok üç seçenek. (a) başka bir Usta turu (taçsız ve hızlı olan önce), (b) bu hafta 10'dan az
-       Sayı Hafızası cevabı varsa Sayı Hafızası, yoksa en uzun düşünülen tür, (c) istediğin bölümden bir tur. */
+       Sayı Hafızası cevabı varsa Sayı Hafızası, yoksa en uzun düşünülen tür, (c) istediğin bölümden bir tur.
+       Karışık Usta açıksa (karisikAcik) seçeneklerin başına gelir; üçü aşarsa (a)'nın yerini alır (2026-12-10). */
     yolSecenek(is2, today) {
       const cats = this.data.cats, acik = (id) => Bilsem.catOpen(cats, id, this.data.eskiAcik), sec = [];
       const ayni = (id) => is2 && is2.id === id;
@@ -628,8 +634,52 @@
       if (spanHafta < 10 && acik('span') && !ayni('span')) sec.push(yolYap('cat', 'span', 'span'));
       else { const y = this.yavas((id) => acik(id) && !ayni(id)); if (y) sec.push(yolYap('cat', y, 'yavas')); }
       sec.push(yolYap('bolumler', '', 'serbest'));
+      if (this.karisikAcik(today)) {
+        sec.unshift(yolYap('karisik', '', 'karisik'));
+        if (sec.length > 3) sec.splice(sec.findIndex((s) => s.kind === 'usta'), 1);
+      }
       return sec;
     },
+    /* Karışık Usta (2026-12-10, araştırma önerisi): tek türden Usta turunda çocuk hangi kuralı kullanacağını zaten bilir ve
+       taç bir kez kazanılınca kalıcılığı ölçmez. Taçtan sonraki hedef: başka bir günde kuralları karışık kullanmak.
+       Şart: bölümlerin hepsi geçilmiş, Usta listesindeki (B.USTA) en az KARISIK_TAC türde usta işareti var, bu hafta (pazartesi
+       başlar) henüz oynanmamış (days[gün].ku), bugün deneme günü değil. Haftada en çok bir kez yolun durak 3'ünde önerilir.
+       Tur 5 soru: taçlı türlerden 4 Usta sorusu (ayrı türler; taçlı tür 4'ten azsa en eski tür tekrar eder, aynı soru
+       gelmez: makeRound) + en zayıf türden (taçlı seçilenler dışında) 1 Zor soru; sıra karışık. Taçlı türlerde son Usta
+       cevabı en eski olan önce (cevap geçmişindeki 4. kademe damgası; geçmişten düşmüşse ya da yoksa 0, en önce).
+       Yıldız, unvan, rozet ve taç vermez, almaz. Cevaplar her zamanki gibi kayda (Usta 4., Zor 3. kademe). */
+    karisikTac() { return Bilsem.USTA.filter((id) => this.data.cats[id] && this.data.cats[id].usta); },
+    /* Türdeki son Usta cevabının anı (ms); yoksa 0. */
+    ustaSon(id) {
+      const h = ((this.data.cats[id] || {}).hist || []).filter((x) => Array.isArray(x) && x[0] === (Bilsem.USTA_LV || 4));
+      return h.length ? Number(h[h.length - 1][4]) || 0 : 0;
+    },
+    /* today'i içeren haftada (pazartesi başlar) Karışık Usta oynandı mı */
+    karisikHafta(today) {
+      const w = weekStart(today || dayKey());
+      for (let i = 0; i < 7; i++) { const d = this.data.days[addDays(w, i)]; if (d && d.ku) return true; }
+      return false;
+    },
+    karisikAcik(today) {
+      today = today || dayKey();
+      if (!this.allPassed() || this.karisikTac().length < KARISIK_TAC || this.karisikHafta(today)) return false;
+      const dd = this.denemeDurum(today);
+      return !((this.data.exams || []).some((e) => e.date === today) || (dd.ok && dd.kisa));
+    },
+    /* Turun şartnamesi (rng dışarıdan; saf). */
+    karisikPlan(rng) {
+      const tac = rng.shuffle(this.karisikTac()), son = {};
+      tac.forEach((id) => { son[id] = this.ustaSon(id); });
+      tac.sort((a, b) => son[a] - son[b]);   // kararlı sıralama: eşitler karışık kalır
+      const usta = [];
+      for (let i = 0; i < KARISIK_USTA && tac.length; i++) usta.push(tac[i % tac.length]);
+      const specs = usta.map((id) => Bilsem.ustaSpecs(id, 1)[0]);
+      const z = this.zayif((id) => usta.indexOf(id) < 0) || this.zayif();
+      specs.push({ type: z, level: Bilsem.TOP || 3 });
+      return rng.shuffle(specs);
+    },
+    /* Karışık Usta bitti: gün kaydına hafta işareti. */
+    karisikBitti(today) { this.day(today).ku = 1; },
     /* Türdeki son 10 cevabın süre ortancası (sn); hiç cevap yoksa 999 (bilinmeyen en sona). */
     hiz(id) {
       const h = ((this.data.cats[id] && this.data.cats[id].hist) || []).slice(-10).map((x) => x[2]).sort((a, b) => a - b);
@@ -640,10 +690,10 @@
       const ids = Bilsem.CATS.map((c) => c.id).filter((id) => uygun(id) && ((this.data.cats[id] && this.data.cats[id].hist) || []).length >= 5);
       return ids.sort((a, b) => this.hiz(b) - this.hiz(a))[0] || null;
     },
-    /* Seviyesi en düşük tür (çözülmüş türler arasında); eşitlikte son 10 cevaptaki doğruluğu düşük olan. */
-    zayif() {
-      const ids = Bilsem.CATS.map((c) => c.id).filter((id) => this.data.cats[id] && this.data.cats[id].seen);
-      if (!ids.length) return Bilsem.SEQ[0];
+    /* Seviyesi en düşük tür (çözülmüş türler arasında; uygun verilirse yalnız uyanlar, uyan yoksa null); eşitlikte son 10 cevaptaki doğruluğu düşük olan. */
+    zayif(uygun) {
+      const ids = Bilsem.CATS.map((c) => c.id).filter((id) => this.data.cats[id] && this.data.cats[id].seen && (!uygun || uygun(id)));
+      if (!ids.length) return uygun ? null : Bilsem.SEQ[0];
       const acc = (id) => { const r = this.data.cats[id].recent.slice(-10); return r.length ? r.reduce((a, b) => a + b, 0) / r.length : 0.5; };
       return ids.sort((a, b) => this.level(a).theta - this.level(b).theta || acc(a) - acc(b))[0];
     },
@@ -828,7 +878,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
+  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);
