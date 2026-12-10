@@ -346,13 +346,13 @@
     balance: { chain: 'zincir', sum: 'toplam', ortakSira: 'sıralama' },
     path: { robot: 'robot yolu' },
   };
-  /* Türün [t0, t1) aralığındaki Usta olmayan yanlışları (sonuç 0; boş sayılmaz) tek bir biçimde toplanıyorsa o biçimin adı:
+  /* Türün [t0, t1) aralığındaki Usta olmayan, ipucusuz yanlışları (sonuç 0; boş sayılmaz; ipuculu cevap tür hükmünde de sayılmadığı için burada da sayılmaz) tek bir biçimde toplanıyorsa o biçimin adı:
      aynı biçimde en az 3 yanlış ve türdeki yanlışların en az yarısı. Yoksa ''. Kaynak yalnız olay listesi (hist biçim bilmez). */
   function bicimEki(olay, id, t0, t1) {
     const say = {};
     let top = 0;
     (Array.isArray(olay) ? olay : []).forEach((e) => {
-      if (!Array.isArray(e) || e[1] !== id || e[4] !== 0 || e[2] > 3 || e[0] < t0 || e[0] >= t1) return;
+      if (!Array.isArray(e) || e[1] !== id || e[4] !== 0 || e[6] || e[2] > 3 || e[0] < t0 || e[0] >= t1) return;
       top++;
       const ad = (BICIM_AD[id] || {})[e[7]], k = ad ? 'a:' + ad : 'k:' + e[7];
       say[k] = (say[k] || 0) + 1;
