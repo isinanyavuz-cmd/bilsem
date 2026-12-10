@@ -143,8 +143,8 @@
     const q = { prompt: 'Soru işaretinin yerine hangisi gelmeli?' };
     // Kademe = aynı anda izlenen özellik sayısı (Sinan, 2026-12-05): Kolay tek özellik, Orta iki, Zor üç.
     // Tek özellikli 45° dönme (rot45) ve ortası sabit halka Zor'dan çıkarıldı; iki kareli halka ve rot45x Zor'a alındı.
-    // yeni şekil aileleri (S-04): Orta'da dönen çeyrek dilimler, Zor'da üç özellikli çizgi demeti
-    const kind = rng.pick([null, ['unit', 'rot', 'count'], ['two', 'two', 'rotcol', 'ring1', 'ceyrekDon'], ['three', 'ring2', 'rot45x', 'demet3'], ['ring2', 'ring2', 'rot45x']][level]);
+    // yeni şekil aileleri (S-04): Orta'da dönen çeyrek dilimler, Zor'da üç özellikli çizgi demeti; nokta yolu (2026-12-10) Orta'da
+    const kind = rng.pick([null, ['unit', 'rot', 'count'], ['two', 'two', 'rotcol', 'ring1', 'ceyrekDon', 'yolDiz'], ['three', 'ring2', 'rot45x', 'demet3'], ['ring2', 'ring2', 'rot45x']][level]);
 
     if (kind === 'ceyrekDon') {
       // boyalı dilimler her adımda saat yönünde bir dilim ilerler
@@ -159,6 +159,30 @@
       q.explain = 'Boyalı ' + (d0.filter(Boolean).length > 1 ? 'dilimler' : 'dilim') + ' her adımda saat yönünde bir dilim ilerliyor.';
       q.meta = { kind: kind, ds: ds, hole: h };
       return Q.finish(rng, q, ceyrekOpt(f(ans)), wrong.map((d) => ceyrekOpt(f(d))));
+    }
+
+    if (kind === 'yolDiz') {
+      // nokta yolu (2026-12-10): yol dış halkada (saat yönünde ya da tersine) her adımda bir bağlantı uzar ('ekle')
+      // ya da aynı uzunlukta kalıp bir bağlantı ilerler ('ilerle'). Boşluk sonda da olabilir: yön ve kural görünen adımlardan çıkar.
+      const RING_E = [0, 1, 8, 11, 5, 4, 9, 6];                                 // dış halkanın bağlantıları, saat yönünde
+      const mod8 = (v) => ((v % 8) + 8) % 8, color = rng.pick(COL), yon = rng.pick([1, -1]), bas = rng.int(0, 7);
+      const tur = rng.pick(['ekle', 'ilerle']), boy = tur === 'ekle' ? rng.int(1, 2) : rng.int(2, 3), len = tur === 'ekle' ? 6 : 6;
+      // adım i: halkada bas + i*yon'dan (ilerle) ya da bas'tan (ekle) başlayan k bağlantı
+      const parca = (from, k) => { const e = Array(12).fill(0); for (let j = 0; j < k; j++) e[RING_E[mod8(from + j * yon)]] = 1; return e; };
+      const adim = (i) => (tur === 'ekle' ? parca(bas, boy + i) : parca(bas + i * yon, boy));
+      const ds = []; for (let i = 0; i < len; i++) ds.push(adim(i));
+      const h = rng.int(2, len - 1), ans = ds[h], say = (e) => e.filter(Boolean).length;
+      const MERKEZ = [2, 3, 7, 10];                                             // ortadaki noktaya giden bağlantılar
+      const pool = [ds[h - 1], tur === 'ekle' ? parca(bas, boy + h + 1) : parca(bas + (h + 1) * yon, boy),
+        tur === 'ekle' ? parca(bas - yon, boy + h) : parca(bas + (h - 1) * yon, boy + 1),            // öbür uçtan uzamış / iki uçtan birden
+        tur === 'ekle' ? parca(bas, boy + h - 1).map((v, i) => (i === rng.pick(MERKEZ) ? 1 : v)) : parca(bas - (h) * yon, boy)];   // ortaya sapmış / ters yöne gitmiş
+      const mod = (e) => { const x = e.slice(), i = rng.int(0, 11); x[i] = 1 - x[i]; return say(x) ? x : null; };
+      const wrong = Q.spread(rng, ans, mod, (e) => e.join(''), { pool: pool });
+      q.stem = figRow(ds.map((e) => yol(color, e)), h);
+      q.explain = tur === 'ekle' ? 'Yol her adımda ' + (yon > 0 ? 'saat yönünde' : 'saat yönünün tersine') + ' bir bağlantı uzuyor. Boş yere ' + say(ans) + ' bağlantılı yol gelmeli.'
+        : 'Yolun uzunluğu değişmiyor; yol her adımda ' + (yon > 0 ? 'saat yönünde' : 'saat yönünün tersine') + ' bir bağlantı ilerliyor.';
+      q.meta = { kind: kind, tur: tur, yol: ds, hole: h, yon: yon };
+      return Q.finish(rng, q, opt(yol(color, ans)), wrong.map((e) => opt(yol(color, e))));
     }
 
     if (kind === 'ring1' || kind === 'ring2') {
@@ -348,11 +372,77 @@
     };
   }
 
+  /* Nokta yolu (beşinci aile, 2026-12-10): 3×3 noktada kalın bağlantılar. Her satırda ilk iki kutu üst üste konunca üçüncü
+     oluşur: birleşim (Zor) ya da xor (Usta: iki kutuda da olan bağlantı silinir). Çeyrek ailesinin nokta yolu karşılığı.
+     Kutulardaki bağlantılar kısa, kesintisiz yollar; anahtar bağlantı bağlantı (S.key). */
+  const yol = (color, e) => ({ aile: 'yol', color: color, e: e.slice() });
+  const YOL_KOMSU = (k) => S.YOL_KENAR.map((x, i) => i).filter((j) => j !== k && S.YOL_KENAR[j].some((v) => S.YOL_KENAR[k].indexOf(v) >= 0));
+  /* n bağlantılı kesintisiz yol (aynı noktadan iki kez geçmez) */
+  function yolCiz(rng, n) {
+    for (let t = 0; t < 50; t++) {
+      const e = Array(12).fill(0), k0 = rng.int(0, 11), uc = S.YOL_KENAR[k0].slice(), gez = new Set(uc);
+      e[k0] = 1;
+      let ok = true;
+      for (let i = 1; i < n && ok; i++) {
+        const son = rng.chance(0.5) ? 1 : 0, p = uc[son];
+        const ad = rng.shuffle(S.YOL_KENAR.map((x, j) => j).filter((j) => !e[j] && S.YOL_KENAR[j].indexOf(p) >= 0 && !gez.has(S.YOL_KENAR[j][0] === p ? S.YOL_KENAR[j][1] : S.YOL_KENAR[j][0])));
+        if (!ad.length) { ok = false; break; }
+        const j = ad[0], q2 = S.YOL_KENAR[j][0] === p ? S.YOL_KENAR[j][1] : S.YOL_KENAR[j][0];
+        e[j] = 1; gez.add(q2); uc[son] = q2;
+      }
+      if (ok) return e;
+    }
+    return null;
+  }
+  function yolMatrix(rng, xor) {
+    const color = rng.pick(COL), rows = [], say = (e) => e.filter(Boolean).length;
+    for (let r = 0; r < 3; r++) {
+      let A, Bs, C;
+      for (let t = 0; t < 80; t++) {
+        A = yolCiz(rng, rng.int(2, 3)); Bs = yolCiz(rng, rng.int(2, 3));
+        if (!A || !Bs) continue;
+        const ortak = A.filter((v, i) => v && Bs[i]).length;
+        if (xor ? ortak < 1 || ortak > 2 : ortak > 1) continue;     // xor'da silinen bağlantı görünsün
+        C = A.map((v, i) => (xor ? v ^ Bs[i] : v | Bs[i]));
+        const ks = [A, Bs, C].map((x) => x.join(''));
+        if (say(C) >= 2 && new Set(ks).size === 3 && !rows.some((row) => row.some((x) => ks.indexOf(x.join('')) >= 0))) break;
+        A = null;
+      }
+      if (!A) throw new Error('nokta yolu satırı kurulamadı');
+      rows.push([A, Bs, C]);
+    }
+    const hr = rng.int(0, 2), hc = xor ? rng.int(0, 2) : 2, hole = hr * 3 + hc, ans = rows[hr][hc], o = rows[hr].filter((_, c) => c !== hc);
+    const comb = (fn) => ans.map((_, i) => (fn(o[0][i], o[1][i]) ? 1 : 0));
+    // çeldiriciler: öbür birleştirme kuralları, satırın öbür kutuları; doğrudan bir bağlantı eklenmiş, silinmiş ya da kaymış hâller
+    const mod = (e) => {
+      const x = e.slice(), on = x.map((v, i) => i).filter((i) => x[i]), off = x.map((v, i) => i).filter((i) => !x[i]), k = rng.pick(['ekle', 'sil', 'kay']);
+      if (k === 'ekle') x[rng.pick(off)] = 1;
+      else if (k === 'sil') x[rng.pick(on)] = 0;
+      else { const a = rng.pick(on), b = rng.pick(YOL_KOMSU(a).filter((j) => !x[j])); if (b == null) return null; x[a] = 0; x[b] = 1; }
+      return x;
+    };
+    const wrong = Q.spread(rng, ans, mod, (e) => e.join(''), { ok: (e) => say(e) >= 1, pool: [comb((a, b) => a || b), comb((a, b) => a !== b), comb((a, b) => a && b), o[0], o[1]] });
+    return {
+      rows: rows, hole: hole,
+      stem: tableSvg(hole, (i, x, y, s) => S.figAt(yol(color, rows[Math.floor(i / 3)][i % 3]), x, y, s)),
+      correct: opt(yol(color, ans)), wrong: wrong.map((e) => opt(yol(color, e))),
+      why: xor ? 'Her satırda ilk iki kutu üst üste konuyor. İki kutuda da olan bağlantı siliniyor, yalnız birinde olan bağlantı kalıyor.'
+        : 'Her satırda ilk iki kutudaki bağlantılar birleşince üçüncü kutu oluşuyor.',
+    };
+  }
+
   B.GEN.matrix = function (rng, level, secenek) {
     const q = { prompt: 'Tablodaki boş kutuya hangisi gelmeli?' };
     // Usta turu: bugün hiç çıkmayan iki kural (üst üste binince silinen şekiller, dört özellikli tablo) + Zor'un en zoru
     // yeni şekil aileleri (S-04): Orta'da çizgi demeti, Zor'da çeyrek boyalı şekil ve nokta düzeni, Usta'da çeyrek xor
-    const kind = secenek && secenek.usta ? rng.pick(['xor', 'xor', 'latin4', 'latin4', 'latin3', 'ceyrekX', 'ceyrekX']) : rng.pick([null, ['rc1', 'rc1', 'latin1'], ['latin2', 'latin2', 'rc', 'demet'], ['latin3', 'sum', 'union', 'ceyrek', 'nokta'], ['xor', 'xor', 'latin4']][level]);
+    // nokta yolu (2026-12-10): Zor'da birleşim (yol), Usta'da xor (yolX); öbür ailelerin yanına bir seçenek olarak
+    const kind = secenek && secenek.usta ? rng.pick(['xor', 'xor', 'latin4', 'latin4', 'latin3', 'ceyrekX', 'ceyrekX', 'yolX']) : rng.pick([null, ['rc1', 'rc1', 'latin1'], ['latin2', 'latin2', 'rc', 'demet'], ['latin3', 'sum', 'union', 'ceyrek', 'nokta', 'yol'], ['xor', 'xor', 'latin4']][level]);
+
+    if (kind === 'yol' || kind === 'yolX') {
+      const m = yolMatrix(rng, kind === 'yolX');
+      q.stem = m.stem; q.explain = m.why; q.meta = { kind: kind, yol: m.rows, hole: m.hole };
+      return Q.finish(rng, q, m.correct, m.wrong);
+    }
 
     if (kind === 'ceyrek' || kind === 'ceyrekX') {
       const m = ceyrekMatrix(rng, kind === 'ceyrekX');
@@ -461,15 +551,88 @@
     };
   }
 
+  /* Nokta düzeniyle benzetme (2026-12-10): A'dan B'ye kural adımları sırayla uygulanır. kay: bütün noktalar bir sıra kayar
+     (sağa, sola, aşağı ya da yukarı; örnekte ve soruda kayınca dışarı taşan nokta yok); ekle: bir nokta eklenir (yeri serbest:
+     şıklarda eski noktaların hepsini taşıyıp tek nokta fazlası olan yalnız doğru şıktır); tersle: dolu yerler boşalır, boş
+     yerler dolar; renk: renk değişir. Orta iki, Zor üç adım. Ekle adımında örnekteki ve sorudaki eklenen yer ayrı seçilir. */
+  function noktaAnalogy(rng, q, zor) {
+    const ids = zor ? rng.pick([['kay', 'ekle', 'renk'], ['tersle', 'ekle', 'renk']]) : rng.pick([['ekle', 'renk'], ['kay', 'renk'], ['kay', 'ekle'], ['tersle', 'renk']]);
+    const dir = rng.pick([[0, 1, 'sağa', 'bir sütun'], [0, -1, 'sola', 'bir sütun'], [1, 0, 'aşağı', 'bir satır'], [-1, 0, 'yukarı', 'bir satır']]);
+    const cols = S.pickColors(rng, 3), nok = (on, c) => ({ aile: 'nokta', color: c, on: on.slice() });
+    const kay = (on, d) => { const x = Array(9).fill(0); for (let i = 0; i < 9; i++) if (on[i]) { const r = Math.floor(i / 3) + d[0], c = (i % 3) + d[1]; if (r < 0 || r > 2 || c < 0 || c > 2) return null; x[r * 3 + c] = 1; } return x; };
+    const bos = (on) => on.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+    // adımları uygula; ekle adımı için eklenen yer verilir (yoksa rastgele)
+    const uygula = (f, skip, yer) => {
+      let on = f.on.slice(), c = f.color;
+      for (let i = 0; i < ids.length; i++) {
+        if (i === skip) continue;
+        const id = ids[i];
+        if (id === 'kay') { on = kay(on, dir); if (!on) return null; }
+        else if (id === 'tersle') on = on.map((v) => 1 - v);
+        else if (id === 'ekle') { const b = bos(on); if (!b.length) return null; on[yer != null && b.indexOf(yer) >= 0 ? yer : rng.pick(b)] = 1; }
+        else c = cols[1];
+      }
+      return nok(on, c);
+    };
+    let A, Bf, C, ans, kuruldu = false;
+    for (let t = 0; t < 200; t++) {
+      const yap = () => { const on = Array(9).fill(0); rng.sample([0, 1, 2, 3, 4, 5, 6, 7, 8], rng.int(2, ids.indexOf('tersle') >= 0 ? 4 : 3)).forEach((i) => { on[i] = 1; }); return nok(on, cols[0]); };
+      A = yap(); C = yap();
+      if (S.key(A) === S.key(C)) continue;
+      Bf = uygula(A); ans = uygula(C);
+      if (!Bf || !ans || S.key(Bf) === S.key(A) || S.key(ans) === S.key(C)) continue;
+      if (S.key(ans) === S.key(Bf)) continue;                                      // örnek ile soru aynı sonuca varmasın
+      kuruldu = true;
+      break;
+    }
+    if (!kuruldu) throw new Error('nokta benzetmesi kurulamadı');
+    const ekleVar = ids.indexOf('ekle') >= 0;
+    const temel = ekleVar ? uygula(C, ids.indexOf('ekle')) : null;
+    // Doğru şıkla aynı kurala uyan başka şık olmasın. A -> B'yi açıklayan bütün kurallar aranır (tersle var/yok, kay 4 yön ya da
+    // yok, ekle var/yok; renk B'nin rengi); C'ye bunlardan biri uygulanınca çıkabilen her şık "doğru" sayılır ve çeldirici olamaz.
+    const uyar = (kr, X, Y) => {
+      let on = X.on.slice();
+      if (kr.t) on = on.map((v) => 1 - v);
+      if (kr.d) { on = kay(on, kr.d); if (!on) return false; }
+      return on.every((v, i) => !v || Y.on[i]) && Y.on.filter((v, i) => v && !on[i]).length === (kr.e ? 1 : 0);
+    };
+    const kurallar = [];
+    [null, [0, 1], [0, -1], [1, 0], [-1, 0]].forEach((d) => [0, 1].forEach((t) => [0, 1].forEach((e) => { if (uyar({ d: d, t: t, e: e }, A, Bf)) kurallar.push({ d: d, t: t, e: e }); })));
+    const hedefRenk = A.color === Bf.color ? C.color : Bf.color;
+    const dogruMu = (f) => f.color === hedefRenk && kurallar.some((kr) => uyar(kr, C, f));
+    if (!dogruMu(ans)) throw new Error('nokta benzetmesi tutarsız');
+    const ters = [dir[0] * -1, dir[1] * -1];
+    const yanlis = [];
+    ids.forEach((_, i) => { const x = uygula(C, i); if (x) yanlis.push(x); });          // bir adımı eksik
+    if (ids.indexOf('kay') >= 0) { const x = uygula(C, ids.indexOf('kay')); if (x) { const k = kay(x.on, ters); if (k) yanlis.push(nok(k, x.color)); } }
+    yanlis.push(C, Bf, nok(ans.on, cols[2]), nok(ans.on, cols[0]));
+    if (ekleVar) {
+      const b = bos(ans.on);
+      if (b.length) { const x = ans.on.slice(); x[rng.pick(b)] = 1; yanlis.push(nok(x, ans.color)); }                 // iki nokta eklenmiş
+      const on = ans.on.map((v, i) => i).filter((i) => ans.on[i] && temel.on[i]);
+      if (on.length && b.length) { const x = ans.on.slice(); x[rng.pick(on)] = 0; x[rng.pick(b)] = 1; yanlis.push(nok(x, ans.color)); }   // bir nokta yer değiştirmiş
+    }
+    const mod = (f) => { const x = f.on.slice(), i = rng.int(0, 8); x[i] = 1 - x[i]; return x.some(Boolean) ? nok(x, f.color) : null; };
+    const wrong = Q.spread(rng, ans, (f) => (rng.chance(0.25) ? nok(f.on, rng.pick(cols)) : mod(f)), S.key, { pool: yanlis.filter((f) => !dogruMu(f)), ok: (f) => !dogruMu(f) && f.on.some(Boolean) });
+    const TXT = { kay: 'noktalar ' + dir[3] + ' ' + dir[2] + ' kayıyor', ekle: 'bir nokta ekleniyor', tersle: 'dolu yerler boşalıyor, boş yerlere nokta geliyor', renk: 'renk ' + colName(cols[1]) + ' oluyor' };
+    q.stem = analogySvg([figDraw(A), figDraw(Bf), figDraw(C)]);
+    q.explain = 'Kural: ' + ids.map((id) => TXT[id]).join(', ') + '. Aynı kural üçüncü kutuya uygulanınca ' + S.name(ans) + ' elde edilir.' + (ekleVar ? ' Eklenen noktanın yeri önemli değil; öbür noktalar yerinde kalmalı.' : '');
+    q.meta = { kind: q.meta.kind, ids: ids, dir: dir.slice(0, 2), A: A, B: Bf, C: C };
+    return Q.finish(rng, q, opt(ans), wrong.filter((f) => !dogruMu(f)).map(opt));
+  }
+
   B.GEN.analogy = function (rng, level) {
     const q = { prompt: 'Soldaki değişime bak. Aynı kurala göre soru işaretinin yerine hangisi gelir?' };
     // Usta (4. kademe, 2026-12-10): yalnız iç-dış ailesi, üç kuralla: şekiller renkleriyle yer değiştirir (inout), yalnız şekiller
     // yer değiştirir ve renkler yerinde kalır (inoutSekil), yalnız renkler yer değiştirir (inoutRenk). Üç kuralın cevabı birbirinin
     // çeldiricisidir: örnekte neyin yer değiştirdiğini (şekil mi, renk mi, ikisi mi) ayırmak ek adımdır. Eskiden 4. kademenin yarısı
     // döndürme/ayna (gridtf) idi; Usta'da döndürme/ayna zorluğu istenmiyor. Zor'da bu aile yok.
-    const kind = level === 1 ? 'figs1' : level === 2 ? 'figs2' : level === 3 ? rng.pick(['figs3', 'figs3', 'gridtf']) : rng.pick(['inout', 'inoutSekil', 'inoutRenk']);
+    // Yeni aileler (2026-12-10): figs2 ve figs3 kurallarında kenar çizgisi (tek, çift, kesik) de değişebilir; Orta'da iki adımlı,
+    // Zor'da üç adımlı nokta düzeni kuralı (noktalar bir sıra kayar, bir nokta eklenir, renk değişir ya da dolu-boş yer değiştirir).
+    const kind = level === 1 ? 'figs1' : level === 2 ? rng.pick(['figs2', 'figs2', 'figs2', 'nokta2']) : level === 3 ? rng.pick(['figs3', 'figs3', 'gridtf', 'nokta3']) : rng.pick(['inout', 'inoutSekil', 'inoutRenk']);
 
     q.meta = { kind: kind };
+    if (kind === 'nokta2' || kind === 'nokta3') return noktaAnalogy(rng, q, kind === 'nokta3');
     if (kind === 'gridrot' || kind === 'gridtf') {
       const g = gridAnalogy(rng, kind === 'gridtf');
       q.stem = g.stem;
@@ -501,12 +664,15 @@
     }
 
     // üçüncü dalga: şekli değiştiren kural ('corner': köşe sayısı bir artar; üçgen -> kare -> beşgen -> altıgen)
+    // kenar çizgisi (cerceve) dolgu ve iç şekille birlikte kullanılmaz: kesik kenar gövdeyi kendisi çizer
     const ids = kind === 'figs1' ? rng.pick([['rot'], ['inner'], ['count'], ['fill'], ['color'], ['size']]) : kind === 'figs2'
-      ? rng.pick([['rot', 'fill'], ['rot', 'color'], ['count', 'color'], ['size', 'inner'], ['size', 'fill'], ['rot', 'size'], ['count', 'fill'], ['color', 'inner'], ['corner', 'color'], ['corner', 'fill']])
-      : rng.pick([['rot', 'color', 'size'], ['rot', 'fill', 'color'], ['count', 'color', 'fill'], ['size', 'fill', 'color'], ['rot', 'size', 'fill'], ['corner', 'color', 'size'], ['corner', 'fill', 'color']]);
+      ? rng.pick([['rot', 'fill'], ['rot', 'color'], ['count', 'color'], ['size', 'inner'], ['size', 'fill'], ['rot', 'size'], ['count', 'fill'], ['color', 'inner'], ['corner', 'color'], ['corner', 'fill'], ['cerceve', 'color'], ['cerceve', 'rot'], ['cerceve', 'count']])
+      : rng.pick([['rot', 'color', 'size'], ['rot', 'fill', 'color'], ['count', 'color', 'fill'], ['size', 'fill', 'color'], ['rot', 'size', 'fill'], ['corner', 'color', 'size'], ['corner', 'fill', 'color'], ['cerceve', 'color', 'size'], ['cerceve', 'rot', 'color']]);
     const turns = ids.indexOf('rot') >= 0, holds = ids.indexOf('inner') >= 0;
     // hem dönen hem içine şekil alan şekiller: ortası dolu ve yönü belli olanlar
-    const pool = turns && holds ? ['triangle', 'heart', 'drop', 'arrow'] : turns ? ROTS : holds ? HOLDERS : BASE;
+    // kenar çizgisi kuralında kesik kenar yıldız, kalp gibi girintili şekillerde küçükken okunmuyordu (2026-12-10 ekran denetimi)
+    const cer = ids.indexOf('cerceve') >= 0;
+    const pool = turns && holds ? ['triangle', 'heart', 'drop', 'arrow'] : turns ? (cer ? ['arrow', 'triangle', 'semi', 'pac'] : ROTS) : holds ? HOLDERS : cer ? ['circle', 'square', 'triangle', 'diamond', 'hexagon'] : BASE;
     const corner = ids.indexOf('corner') >= 0;
     const two = corner ? rng.sample(['triangle', 'square', 'pentagon'], 2) : rng.sample(pool, 2), cols = rng.shuffle(COL);
     const A = mk(two[0], cols[0]), C = mk(two[1], ids.indexOf('color') >= 0 ? cols[0] : cols[1]);
@@ -514,6 +680,14 @@
     ids.forEach((id) => {
       if (id === 'color') {
         T.push({ ap: (f) => clone(f, { color: cols[2] }), alt: (f) => [cols[3], cols[4]].map((c) => clone(f, { color: c })), txt: 'rengi ' + colName(cols[2]) + ' oluyor' });
+      } else if (id === 'cerceve') {
+        const ab = rng.pick([['tek', 'cift'], ['tek', 'kesik'], ['cift', 'tek'], ['kesik', 'tek'], ['cift', 'kesik'], ['kesik', 'cift']]);
+        A.cerceve = C.cerceve = ab[0];
+        T.push({
+          ap: (f) => clone(f, { cerceve: ab[1] }),
+          alt: (f) => CERCEVE3.filter((v) => v !== f.cerceve && v !== ab[1]).map((v) => clone(f, { cerceve: v })).concat([clone(f, { cerceve: ab[0] })]),
+          txt: 'kenar çizgisi ' + { tek: 'tek', cift: 'çift', kesik: 'kesik' }[ab[1]] + ' oluyor',
+        });
       } else if (id === 'corner') {
         const NEXT = { triangle: 'square', square: 'pentagon', pentagon: 'hexagon' }, PREV = { square: 'triangle', pentagon: 'square', hexagon: 'pentagon' };
         T.push({
@@ -570,15 +744,47 @@
     wrong = wrong.slice(0, 3).concat(foils, wrong.slice(3));
     q.stem = analogySvg([figDraw(A), figDraw(Bf), figDraw(C)]);
     q.explain = 'Kural: ' + T.map((t) => t.txt).join(', ') + '. Aynı kural üçüncü şekle uygulanınca ' + S.name(ans) + ' elde edilir.';
-    q.meta = Object.assign(q.meta || {}, { ids: ids, A: { count: A.count || 1 }, C: { count: C.count || 1 } });
+    q.meta = Object.assign(q.meta || {}, { ids: ids, A: { count: A.count || 1 }, C: { count: C.count || 1 }, ornek: [A, Bf, C].map(S.key) });
     return Q.finish(rng, q, opt(ans), wrong.map(opt));
   };
 
   /* ---------- Farklı Olan ---------- */
   B.GEN.odd = function (rng, level) {
     const q = { prompt: 'Hangisi diğerlerinden farklı?', stem: '' };
-    const kind = rng.pick([null, ['size', 'fill', 'count', 'rot'], ['mirror', 'mirror', 'relation', 'noise2'], ['mirror4', 'curved', 'relcolor', 'near', 'innerdir'], ['near', 'near', 'mirror5']][level]);
+    // yeni şekil aileleri (2026-12-10): Orta'da boyalı dilim sayısı (ceyrekSay) ve çizgi sayısı (demetSay), Zor'da dilimlerin
+    // yan yana mı karşılıklı mı olduğu (ceyrekKomsu). Dördü aynı kurala uyar, biri uymaz; öbür özellikler (renk, yön, şeklin
+    // kendisi) ya hepsinde aynı ya hepsinde farklı ya da ikiye iki bölünür: başka bir "üçü bir yanda" kuralı çıkmaz.
+    const kind = rng.pick([null, ['size', 'fill', 'count', 'rot'], ['mirror', 'mirror', 'relation', 'noise2', 'ceyrekSay', 'demetSay'], ['mirror4', 'curved', 'relcolor', 'near', 'innerdir', 'ceyrekKomsu'], ['near', 'near', 'mirror5']][level]);
     const tf = (rot, mirror) => ({ rot: rot, mirror: !!mirror });
+    const don = (d) => [d[3], d[0], d[1], d[2]];
+
+    if (kind === 'ceyrekSay') {
+      // üçünde boyalı dilim sayısı aynı (aynı düzenin ayrı dönüşleri), farklı olanda bir eksik ya da fazla
+      const base = rng.pick(['circle', 'square']), cols = rng.sample(COL, 4), k = rng.pick([1, 2, 3]);
+      const d0 = k === 1 ? [1, 0, 0, 0] : k === 2 ? [1, 1, 0, 0] : [1, 1, 1, 0], rots = [d0, don(d0), don(don(d0)), don(don(don(d0)))];
+      const rest = rng.sample(rots, 3).map((d, i) => ceyrek(base, cols[i + 1], d));
+      const k2 = rng.pick([1, 2, 3].filter((v) => v !== k)), d2 = k2 === 1 ? [1, 0, 0, 0] : k2 === 2 ? rng.pick([[1, 1, 0, 0], [1, 0, 1, 0]]) : [1, 1, 1, 0];
+      let dd = d2; for (let i = rng.int(0, 3); i > 0; i--) dd = don(dd);
+      q.explain = 'Diğer üçünde dört dilimden ' + k + ' tanesi boyalı. Farklı olanda ' + k2 + ' dilim boyalı.';
+      q.meta = { kind: kind, k: k, k2: k2 };
+      return Q.finish(rng, q, ceyrekOpt(ceyrek(base, cols[0], dd)), rest.map(ceyrekOpt));
+    }
+    if (kind === 'demetSay') {
+      // üçünde çizgi sayısı aynı; dördünün yönleri ve renkleri hep farklı (iki düz, iki yatık)
+      const n = rng.int(2, 4), n2 = n + rng.pick([1, -1]), yon = rng.shuffle([0, 90, 45, 135]), cols = rng.sample(COL, 4);
+      const all = [0, 1, 2, 3].map((i) => ({ aile: 'demet', color: cols[i], yon: yon[i], n: i ? n : n2 }));
+      q.explain = 'Diğer üçünde ' + n + ' çizgi var. Farklı olanda ' + n2 + ' çizgi var; çizgilerin yönü ve rengi önemli değil.';
+      q.meta = { kind: kind, n: n, n2: n2 };
+      return Q.finish(rng, q, opt(all[0]), all.slice(1).map(opt));
+    }
+    if (kind === 'ceyrekKomsu') {
+      // hepsinde iki dilim boyalı; üçünde boyalı dilimler yan yana, farklı olanda karşılıklı. Daire ve kare ikişer tane.
+      const bases = rng.shuffle(['circle', 'circle', 'square', 'square']), cols = rng.sample(COL, 4);
+      const yan = rng.sample([[1, 1, 0, 0], [0, 1, 1, 0], [0, 0, 1, 1], [1, 0, 0, 1]], 3), kar = rng.pick([[1, 0, 1, 0], [0, 1, 0, 1]]);
+      q.explain = 'Hepsinde iki dilim boyalı. Diğer üçünde boyalı dilimler yan yana. Farklı olanda boyalı dilimler karşı karşıya.';
+      q.meta = { kind: kind };
+      return Q.finish(rng, q, ceyrekOpt(ceyrek(bases[0], cols[0], kar)), yan.map((d, i) => ceyrekOpt(ceyrek(bases[i + 1], cols[i + 1], d))));
+    }
 
     if (kind === 'mirror' || kind === 'mirror4' || kind === 'mirror5') {
       const spec = kind === 'mirror5' ? { kind: 'grid', n: 5, cells: rng.int(9, 10), accent: 3 }

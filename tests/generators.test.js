@@ -627,17 +627,17 @@ test('usta turu: Şekil Tablosu ve Şeffaf Kâğıt\'ta sorular Zor\'un en zor a
   for (let seed = 1; seed <= 60; seed++) {
     const round = B.makeRound(B.ustaSpecs('matrix', 5), new B.RNG(seed));
     assert.strictEqual(round.length, 5);
-    round.forEach((q) => { assert.ok(q.usta && q.level === 3); assert.ok(['xor', 'latin4', 'latin3', 'ceyrekX'].includes(q.meta.kind), q.meta.kind); });
+    round.forEach((q) => { assert.ok(q.usta && q.level === 3); assert.ok(['xor', 'latin4', 'latin3', 'ceyrekX', 'yolX'].includes(q.meta.kind), q.meta.kind); });
     assert.strictEqual(new Set(round.map(B.qKey)).size, 5);
   }
   const mk = {};
   for (let seed = 1; seed <= 300; seed++) mk[B.generate('matrix', 3, new B.RNG(seed), { usta: true }).meta.kind] = 1;
-  assert.deepStrictEqual(Object.keys(mk).sort(), ['ceyrekX', 'latin3', 'latin4', 'xor']);
+  assert.deepStrictEqual(Object.keys(mk).sort(), ['ceyrekX', 'latin3', 'latin4', 'xor', 'yolX']);
   const kinds = {};
   for (let seed = 1; seed <= 200; seed++) { const q = B.generate('overlay', 3, new B.RNG(seed), { usta: true }); kinds[q.meta.n] = 1; if (q.meta.rots) assert.ok(q.meta.rots.every((v) => !v), 'usta turunda çevirme yok'); if (q.meta.n === 5) assert.strictEqual(q.meta.sheets.length, 3); }
   assert.ok(kinds[5], '5x5 üç kâğıt çıkmalı');
   // usta seçeneği verilmezse üreticiler eskisi gibi
-  for (let seed = 1; seed <= 100; seed++) assert.ok(['latin3', 'sum', 'union', 'ceyrek', 'nokta'].includes(gen('matrix', 3, seed).meta.kind));
+  for (let seed = 1; seed <= 100; seed++) assert.ok(['latin3', 'sum', 'union', 'ceyrek', 'nokta', 'yol'].includes(gen('matrix', 3, seed).meta.kind));
 });
 
 test('usta dalga 1: on bir tür 4. kademe dalından, tur içinde soru tekrarı yok, Zor\'la çakışma yok', () => {
@@ -784,9 +784,13 @@ test('terazi Usta: bütün tutarlı ağırlıklarda aynı tek cevap; üç terazi
 });
 
 test('simetri Usta: 5×5 tek renk; eksen sayısı dört ekseni yoklayan bağımsız sayımla aynı; 0, 1, 2, 4 dengeli', () => {
+  // 2026-12-10: Usta sorularının yarısı bozan kareye dokun (tests/serit.test.js); eksen sorusu sayısı aynı kalsın diye 600 tohum
   const say = {};
-  for (let i = 0; i < 300; i++) {
+  let ek = 0;
+  for (let i = 0; i < 600; i++) {
     const q = B.generate('sym', 4, new B.RNG(ustaSeed(i)), { usta: true }), g = q.meta.m, N = g.length;
+    if (q.meta.mode !== 'eksen') { assert.strictEqual(q.meta.mode, 'bozanDokun'); continue; }
+    ek++;
     assert.strictEqual(N, 5);
     assert.ok(new Set([].concat(...g).filter(Boolean)).size === 1, 'renk ipucu olmasın');
     const tut = (f) => g.every((row, r) => row.every((v, c) => { const t = f(r, c); return v === g[t[0]][t[1]]; }));
@@ -796,8 +800,9 @@ test('simetri Usta: 5×5 tek renk; eksen sayısı dört ekseni yoklayan bağıms
     assert.ok(B.seritMi(q), 'cevap rakam şeridiyle');
     say[n] = (say[n] || 0) + 1;
   }
+  assert.ok(ek / 600 > 0.4 && ek / 600 < 0.6, 'eksen payı ' + ek);
   assert.deepStrictEqual(Object.keys(say).sort(), ['0', '1', '2', '4']);
-  Object.values(say).forEach((v) => assert.ok(v / 300 > 0.18 && v / 300 < 0.32, JSON.stringify(say)));
+  Object.values(say).forEach((v) => assert.ok(v / ek > 0.18 && v / ek < 0.32, JSON.stringify(say)));
 });
 
 test('şekil benzetmesi Usta: yalnız iç-dış ailesi, dönme ve ayna yok; kural örnekten çıkarılınca tek şık denk gelir', () => {
@@ -815,4 +820,129 @@ test('şekil benzetmesi Usta: yalnız iç-dış ailesi, dönme ve ayna yok; kura
     assert.ok(es(parse(q.options[q.answer].key)));
   }
   assert.deepStrictEqual(Object.keys(kinds).sort(), ['inout', 'inoutRenk', 'inoutSekil']);
+});
+
+/* ---------- Nokta yolu ve yeni aile bağlantıları (2026-12-10) ---------- */
+const S = B.Shapes;
+const kenarlar = (e) => new Set(e.map((v, i) => (v ? i : -1)).filter((i) => i >= 0));
+
+test('nokta yolu (beşinci aile): 12 bağlantı komşu noktalar arasında, anahtar her bağlantıyı ayırır, ad sayıyı söyler', () => {
+  assert.strictEqual(S.YOL_KENAR.length, 12);
+  S.YOL_KENAR.forEach((k) => { const d = Math.abs(k[0] - k[1]); assert.ok((d === 1 && Math.floor(k[0] / 3) === Math.floor(k[1] / 3)) || d === 3, 'yalnız yatay ya da dikey komşu: ' + k); });
+  assert.strictEqual(new Set(S.YOL_KENAR.map((k) => k.join())).size, 12);
+  const e = Array(12).fill(0); e[0] = 1; e[7] = 1;
+  const f = { aile: 'yol', color: 'blue', e: e };
+  assert.strictEqual(S.name(f), '2 bağlantılı mavi nokta yolu');
+  const keys = new Set();
+  for (let i = 0; i < 12; i++) { const x = e.slice(); x[i] = 1 - x[i]; keys.add(S.key({ aile: 'yol', color: 'blue', e: x })); }
+  assert.strictEqual(keys.size, 12);
+  assert.ok(!keys.has(S.key(f)));
+  const svg = S.fig(f);
+  assert.strictEqual((svg.match(/<circle/g) || []).length, 9, 'dokuz sabit nokta');
+  assert.strictEqual((S.fig({ aile: 'yol', color: 'red', e: Array(12).fill(0) }).match(/<circle/g) || []).length, 9);
+});
+
+test('nokta yolu tablosu: Zor\'da birleşim, Usta\'da xor; kural küme hesabıyla tutar, tek doğru şık', () => {
+  let z = 0, u = 0;
+  for (const [o, kind] of [[undefined, 'yol'], [{ usta: true }, 'yolX']]) for (let i = 0; i < 600; i++) {
+    const q = B.generate('matrix', 3, new B.RNG(ustaSeed(i)), o), m = q.meta;
+    if (m.kind !== kind) continue;
+    if (o) u++; else z++;
+    m.yol.forEach((row) => {
+      const a = kenarlar(row[0]), b = kenarlar(row[1]), c = kenarlar(row[2]);
+      const bek = kind === 'yol' ? new Set([...a, ...b]) : new Set([...a, ...b].filter((x) => !(a.has(x) && b.has(x))));
+      assert.deepStrictEqual([...c].sort((x, y) => x - y), [...bek].sort((x, y) => x - y));
+      if (kind === 'yolX') assert.ok([...a].some((x) => b.has(x)), 'xor satırında ortak bağlantı var (silinen görünür)');
+    });
+    const ans = m.yol[Math.floor(m.hole / 3)][m.hole % 3];
+    const dogru = q.options.filter((x) => x.key.split('|').slice(2).join('') === ans.join(''));
+    assert.strictEqual(dogru.length, 1);
+    assert.strictEqual(q.options[q.answer], dogru[0]);
+    assert.ok(q.options.every((x) => /^yol\|/.test(x.key) && x.key.split('|').slice(2).includes('1')), 'boş şık yok');
+    if (kind === 'yol') assert.strictEqual(m.hole % 3, 2);
+  }
+  assert.ok(z > 60 && u > 50, z + ' ' + u);
+  for (let i = 0; i < 400; i++) { const k = gen('matrix', 2, i).meta.kind; assert.ok(k !== 'yol' && k !== 'yolX', 'Orta\'da nokta yolu yok'); }
+});
+
+test('nokta yolu örüntüsü (Orta): kural ilk iki adımdan çıkar (uzama ya da ilerleme, yön), tek şık uyar', () => {
+  const RING = [0, 1, 8, 11, 5, 4, 9, 6];
+  let n = 0;
+  for (let i = 0; i < 600; i++) {
+    const q = B.generate('pattern', 2, new B.RNG(ustaSeed(i)));
+    if (!q.meta || q.meta.kind !== 'yolDiz') continue;
+    n++;
+    const ds = q.meta.yol, h = q.meta.hole;
+    assert.ok(h >= 2);
+    ds.forEach((e) => assert.ok([2, 3, 7, 10].every((k) => !e[k]), 'yol dış halkada'));
+    // bağımsız: halkadaki yerlerden adımı hesapla
+    const yer = (e) => RING.map((k, j) => (e[k] ? j : -1)).filter((j) => j >= 0);
+    const uz = yer(ds[1]).length - yer(ds[0]).length;
+    assert.ok(uz === 0 || uz === 1);
+    let bulundu = 0;
+    for (const yon of [1, -1]) {
+      const sonraki = (e) => { const a = new Set(yer(e)), x = Array(12).fill(0); a.forEach((j) => { x[RING[j]] = 1; }); const uc = [...a].filter((j) => !a.has((j + yon + 8) % 8)); if (uc.length !== 1) return null; x[RING[(uc[0] + yon + 8) % 8]] = 1; if (!uz) x[RING[[...a].filter((j) => !a.has((j - yon + 8) % 8))[0]]] = 0; return x; };
+      let e = ds[0], ok = true;
+      for (let j = 1; j < ds.length && ok; j++) { e = sonraki(e); ok = !!e && e.join('') === ds[j].join(''); }
+      if (ok) bulundu++;
+    }
+    assert.strictEqual(bulundu, 1, 'yön tek biçimde belli');
+    const dogru = q.options.filter((x) => x.key.split('|').slice(2).join('') === ds[h].join(''));
+    assert.strictEqual(dogru.length, 1);
+    assert.strictEqual(q.options[q.answer], dogru[0]);
+  }
+  assert.ok(n > 60, 'yolDiz ' + n);
+  for (const lv of [1, 3]) for (let i = 0; i < 300; i++) { const q = gen('pattern', lv, i); assert.ok(!(q.meta && q.meta.kind === 'yolDiz'), 'yalnız Orta'); }
+});
+
+test('farklı olan: çeyrek dilim ve çizgi demeti aileleri; kuralı bozan tam bir şık, başka özellik üçe bir ayırmaz', () => {
+  const say = {};
+  for (const lv of [2, 3]) for (let i = 0; i < 600; i++) {
+    const q = B.generate('odd', lv, new B.RNG(ustaSeed(i))), k = q.meta && q.meta.kind;
+    if (!['ceyrekSay', 'demetSay', 'ceyrekKomsu'].includes(k)) continue;
+    say[k] = (say[k] || 0) + 1;
+    assert.strictEqual(lv, k === 'ceyrekKomsu' ? 3 : 2);
+    const P = q.options.map((o) => o.key.split('|'));
+    const ozel = k === 'demetSay' ? P.map((p) => p[2]) : k === 'ceyrekSay' ? P.map((p) => p[3].split('1').length - 1) : P.map((p) => (/^(1010|0101)$/.test(p[3]) ? 'karşı' : p[3].split('1').length - 1 === 2 ? 'yan' : 'başka'));
+    const tek = ozel.map((v, j) => (ozel.filter((x) => x === v).length === 1 ? j : -1)).filter((j) => j >= 0);
+    assert.deepStrictEqual(tek, [q.answer], k + ': ' + ozel.join(','));
+    assert.strictEqual(new Set(ozel).size, 2);
+    if (k === 'ceyrekKomsu') assert.ok(ozel.every((v) => v !== 'başka'), 'hepsinde iki dilim');
+    (k === 'demetSay' ? [1, 3] : [1, 2]).forEach((f) => {
+      const v = P.map((p) => p[f]), c = v.map((x) => v.filter((y) => y === x).length);
+      assert.ok(!(c.filter((x) => x === 3).length === 3), k + ' alan ' + f + ' üçe bir ayırıyor: ' + v.join(','));
+    });
+    assert.strictEqual(new Set(q.options.map((o) => o.key)).size, 4);
+  }
+  ['ceyrekSay', 'demetSay', 'ceyrekKomsu'].forEach((k) => assert.ok(say[k] > 60, k + ' ' + say[k]));
+});
+
+test('şekil benzetmesi: nokta düzeni kuralı örnekten aranınca tek şık; kenar çizgisi kuralı alan farkıyla tek şık', () => {
+  const kay = (on, d) => { const x = Array(9).fill(0); for (let i = 0; i < 9; i++) if (on[i]) { const r = Math.floor(i / 3) + d[0], c = (i % 3) + d[1]; if (r < 0 || r > 2 || c < 0 || c > 2) return null; x[r * 3 + c] = 1; } return x; };
+  const parse = (k) => { const p = k.split('|'); return { c: p[1], on: Array.from(p[2]).map(Number) }; };
+  const uyar = (kr, X, Y) => { let on = X.on.slice(); if (kr.t) on = on.map((v) => 1 - v); if (kr.d) { on = kay(on, kr.d); if (!on) return false; } return on.every((v, i) => !v || Y.on[i]) && Y.on.filter((v, i) => v && !on[i]).length === kr.e; };
+  const KR = []; [null, [0, 1], [0, -1], [1, 0], [-1, 0]].forEach((d) => [0, 1].forEach((t) => [0, 1].forEach((e) => KR.push({ d: d, t: t, e: e }))));
+  const NEXT = { triangle: 'square', square: 'pentagon', pentagon: 'hexagon' };
+  const say = {};
+  for (const lv of [2, 3]) for (let i = 0; i < 600; i++) {
+    const q = B.generate('analogy', lv, new B.RNG(ustaSeed(i))), m = q.meta;
+    if (m.kind === 'nokta2' || m.kind === 'nokta3') {
+      say[m.kind] = (say[m.kind] || 0) + 1;
+      assert.strictEqual(m.ids.length, lv);
+      const A = parse(S.key(m.A)), Bb = parse(S.key(m.B)), C = parse(S.key(m.C));
+      const kr = KR.filter((k) => uyar(k, A, Bb)), renk = A.c === Bb.c ? C.c : Bb.c;
+      assert.ok(kr.length >= 1);
+      const uyan = q.options.map((o, j) => (kr.some((k) => { const O = parse(o.key); return O.c === renk && uyar(k, C, O); }) ? j : -1)).filter((j) => j >= 0);
+      assert.deepStrictEqual(uyan, [q.answer], 'seviye ' + lv + ' tohum ' + i);
+    } else if ((m.kind === 'figs2' || m.kind === 'figs3') && m.ids.includes('cerceve')) {
+      say[m.kind] = (say[m.kind] || 0) + 1;
+      const [A, Bb, C] = m.ornek.map((k) => k.split('|'));
+      assert.ok(A[8] && A[8] !== Bb[8], 'kenar çizgisi değişiyor');
+      const w = C.map((c, j) => (A[j] === Bb[j] ? c : j === 4 ? String((+c + +Bb[j] - +A[j] + 720) % 360) : j === 6 ? String(+c + +Bb[j] - +A[j]) : j === 0 ? (NEXT[A[0]] === Bb[0] ? NEXT[c] : Bb[0]) : Bb[j])).join('|');
+      assert.deepStrictEqual(q.options.map((o, j) => (o.key === w ? j : -1)).filter((j) => j >= 0), [q.answer]);
+      assert.ok(!m.ids.includes('fill') && !m.ids.includes('inner'), 'kenar çizgisi dolgu ve iç şekille birlikte değil');
+    }
+  }
+  ['nokta2', 'nokta3', 'figs2', 'figs3'].forEach((k) => assert.ok(say[k] > 40, k + ' ' + say[k]));
+  for (let i = 0; i < 300; i++) { const k = gen('analogy', 1, i).meta; assert.ok(k.kind === 'figs1' && !k.ids.includes('cerceve')); }
 });

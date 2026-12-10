@@ -63,9 +63,7 @@
     else inner += S.Obj.atC(hero, sx + c / 2, sy + c / 2, c * 0.8);
     cells.forEach((it) => { inner += S.Obj.atC(it.e, o0 + it.x * c + c / 2, o0 + it.y * c + c / 2, c * 0.78); });
     /* Kareye dokun (S-05): her karenin üstünde görünmez dokunma alanı; numarası satır × n + sütun */
-    if (dokun) for (let ky = 0; ky < n; ky++) for (let kx = 0; kx < n; kx++) {
-      inner += '<rect class="dokun-kare" data-act="kare" data-k="' + (ky * n + kx) + '" x="' + r1(o0 + kx * c + 1) + '" y="' + r1(o0 + ky * c + 1) + '" width="' + r1(c - 2) + '" height="' + r1(c - 2) + '" rx="' + r1(c * 0.14) + '"/>';
-    }
+    if (dokun) inner += S.dokunKareler(n, o0, o0, c);   // ortak yardımcı (js/shapes.js), Simetri Usta da kullanır
     return { inner: inner, w: W };
   }
 

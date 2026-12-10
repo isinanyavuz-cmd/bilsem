@@ -7,6 +7,22 @@ Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanın
 
 Codex raporunun takip önerileri (T-01, M-02; buradaki kimlikler Codex raporununkiler).
 
+### Yeni biçimler: Simetri Usta'da kareye dokun, nokta yolu, aileler Farklı Olan ve Benzetme'de (S-04, S-05)
+- Simetri Usta: soruların yarısı eksen sayma, yarısı "bozan kareye dokun" (6×6, tek renk, telefonda kare ~46 px,
+  tablette ~80 px). Katlama çizgisi çizilmez: çocuk önce çizgiyi (dikey, yatay, iki çapraz) bulur. Yönerge
+  neyin yanlış olduğunu söyler ("fazladan boyanmış" ya da "boyası unutulmuş"), çünkü bozan kare yerine eşini
+  değiştirmek de simetriyi getirir. Üreteç 36 kareyi tek tek değiştirip yönergeye uyan tek kare olduğunu denetler.
+  Dokunma kareleri ortak yardımcıda (`S.dokunKareler`); Ok Yolu aynı yardımcıyı kullanır.
+- Beşinci aile, nokta yolu (`S.AILE.yol`): 3×3 sabit nokta, komşular arasında kalın kil bağlantılar. Şekil Tablosu
+  Zor'da birleşim, Usta'da xor; Şekil Örüntüsü Orta'da dış halkada uzayan ya da ilerleyen yol.
+- Farklı Olan: Orta'da boyalı dilim sayısı ve çizgi sayısı, Zor'da boyalı dilimler yan yana mı karşı karşıya mı.
+  Öbür özellikler hiçbir zaman "üçü bir yanda" ayrımı vermez.
+- Şekil Benzetmesi: Orta/Zor kurallarında kenar çizgisi (tek, çift, kesik) değişebilir; nokta düzeniyle iki adımlı
+  (Orta) ve üç adımlı (Zor) kural (kay, ekle, dolu-boş yer değiştir, renk). A'dan B'yi açıklayan her kurala uyan şık
+  çeldirici olamaz. Usta'daki iç-dış ailesi aynı.
+- Kalite kapısı (2.000 tohum): doğrudan çağrıda hata 0, bağımsız kural denetiminde hata 0, komşu kademe kesişimi 0.
+  Testler: `tests/generators.test.js`, `tests/serit.test.js`.
+
 ### Olay kaydı: bağlam, boş ve soru biçimi; veli panelinde Usta ayrı
 - Kayıtta yeni alan `olay`: bütün türlerin son cevapları, en çok 200 cevap ve 28 gün. Her olay kısa bir dizi:
   an, tür, kademe, bağlam (b bölüm, g Günün Görevi, u Usta, k Karışık Usta, d deneme), sonuç (1 doğru, 0 yanlış, 2 boş),
@@ -174,7 +190,7 @@ Araştırma raporundaki "Hemen" dalgası, ardından "Bugünün yolu" ve "Bugünl
 - Sınav tarihi açıklanınca (giriş belgeleri 15 Aralık) veli panelindeki "Sınav günü" alanına girin.
 
 ### Sıradaki işler
-- Yeni şekil ailelerini Farklı Olan, Aynısını Bul, Şifre Çözme ve Benzetme'ye de bağlamak; "kareye dokun"u
-  Simetri ve Desen Tamamlama'ya açmak.
+- Yeni şekil ailelerini (nokta yolu dahil) Aynısını Bul ve Şifre Çözme'ye de bağlamak; "kareye dokun"u Desen
+  Tamamlama'ya açmak. Simetri, Farklı Olan ve Benzetme bağlandı (2026-12-10 (2)).
 - Karışık Usta ve taç rafı (M-02 madde 5, M-07).
 - Güçlendirme turu ve veli sabitlemesi (Y-04, Y-06); Usta dalga 2.

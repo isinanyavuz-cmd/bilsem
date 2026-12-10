@@ -210,9 +210,59 @@
     return q;
   }
 
-  B.GEN.sym = function (rng, level) {
+  /* Usta ikinci aile (2026-12-10): bozan kareye dokun. 6×6 tek renkli desen (Zor'daki bozan ailesi 8×8; boyu geçmez,
+     telefonda kare ~50 px). Ek düşünme adımı: ayna çizgisi çizilmez; çocuk önce desenin hangi çizgiye göre simetrik
+     olması gerektiğini (dikey, yatay ya da iki çaprazdan biri) bulur, sonra o çizgiye göre eşi tutmayan kareye dokunur.
+     Tek kare değişikliğiyle simetri iki yoldan döner: bozan kare düzeltilir ya da aynadaki eşi ona uydurulur. Bu yüzden yönerge
+     neyin yanlış olduğunu söyler: "bir kare fazladan boyanmış" (cevap boyalı kare, eşi boş) ya da "bir karenin boyası
+     unutulmuş" (cevap boş kare, eşi boyalı). Üretimde denetlenir: 36 karenin her biri tek tek değiştirilir; dört eksenden
+     birine göre deseni simetrik yapan kareler yalnız bozan kare ve eşidir (eşi yönergeye uymaz), bozuk desen hiçbir eksene
+     göre simetrik değildir. Renk ipucu yok (tek renk).
+     Şıklar ("3. satır, 2. sütun") yalnız kayıt ve soru kimliği için durur; Usta'da ekranda görünmez (q.dokun). */
+  function symDokun(rng, usta) {
+    const N = 6, kind = rng.pick(['V', 'H', 'D', 'A']), op = OPS[kind], col = rng.pick(PAL);
+    const tut = (m) => ['V', 'H', 'D', 'A'].filter((o) => invariant(m, OPS[o]));
+    const cells = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) cells.push([r, c]);
+    for (let t = 0; t < 400; t++) {
+      const full = blankM(N);
+      cells.forEach((p) => { const e = op(p[0], p[1], N); if (full[e[0]][e[1]] === 0 && rng.chance(0.45)) { full[p[0]][p[1]] = 1; full[e[0]][e[1]] = 1; } });
+      const n = full.reduce((a, row) => a + row.filter(Boolean).length, 0);
+      if (n < 10 || n > 24) continue;
+      if (tut(full).join() !== kind) continue;                       // yalnız bir eksen: çizgi tek biçimde bulunur
+      const cand = cells.filter((p) => { const e = op(p[0], p[1], N); return e[0] !== p[0] || e[1] !== p[1]; });   // eksen üstündeki kare kendi eşidir
+      const filledWant = rng.chance(0.5), pool = cand.filter((p) => !!full[p[0]][p[1]] === filledWant);
+      const bad = rng.pick(pool.length ? pool : cand), m = full.map((row) => row.slice());
+      m[bad[0]][bad[1]] = 1 - m[bad[0]][bad[1]];
+      if (tut(m).length) continue;
+      // tek kare değişikliğiyle simetri dönen kareler yalnız bozan kare ve eşi olmalı; yönergeye uyan (aynı dolulukta) yalnız bozan kare
+      const twin = op(bad[0], bad[1], N), same = (p, x) => p[0] === x[0] && p[1] === x[1];
+      const fix = cells.filter((p) => { const x = m.map((row) => row.slice()); x[p[0]][p[1]] = 1 - x[p[0]][p[1]]; return tut(x).length > 0; });
+      if (fix.length !== 2 || !fix.some((p) => same(p, bad)) || !fix.some((p) => same(p, twin)) || m[twin[0]][twin[1]] === m[bad[0]][bad[1]]) continue;
+      const how = m[bad[0]][bad[1]] ? 'add' : 'remove', ad = (p) => (p[0] + 1) + '. satır, ' + (p[1] + 1) + '. sütun';
+      const g = G.geom(N, 288);
+      const q = { stem: S.svg(300, 306, G.draw(m, [col], 6, 6, 288) + (usta ? S.dokunKareler(N, 6 + g.pad, 6 + g.pad, g.c) : ''), { maxW: 320 }) };
+      q.prompt = 'Bu desen ortadan katlanınca iki yarısı tam üst üste oturmalı ama ' + (how === 'add' ? 'bir kare fazladan boyanmış' : 'bir karenin boyası unutulmuş') +
+        '. Katlama çizgisini sen bul: dikey, yatay ya da çapraz olabilir. ' + (how === 'add' ? 'Fazla boyanan kare' : 'Boyanması gereken boş kare') + (usta ? 'ye dokun.' : ' hangisi?');
+      q.meta = { mode: 'bozanDokun', N: N, kind: kind, m: m, full: full, bad: bad, how: how };
+      q.sim = 'bd' + kind + ':' + G.key(full);
+      if (usta) q.dokun = { k: bad[0] * N + bad[1], n: N };
+      q.explain = 'Desen ' + AXIS_NAME[kind] + ' çizgiye göre simetrik olmalı. ' + ad(bad).replace(',', '') + 'daki kare ' +
+        (how === 'add' ? 'boyanmış ama aynadaki eşi (' + ad(twin).replace(',', '') + ') boş.' : 'boş ama aynadaki eşi (' + ad(twin).replace(',', '') + ') boyalı.') +
+        ' O kare ' + (how === 'add' ? 'silinince' : 'boyanınca') + ' iki yan birbirinin ayna görüntüsü olur.';
+      // çeldiriciler: bozan karenin eşi, komşuları ve öbür eksenlerdeki eşleri (hepsi ayrı kare)
+      const near = [twin].concat([[0, 1], [1, 0], [0, -1], [-1, 0]].map((d) => [bad[0] + d[0], bad[1] + d[1]]), ['V', 'H', 'D', 'A'].map((o) => OPS[o](bad[0], bad[1], N)));
+      const yanlis = rng.shuffle(near.filter((p) => p[0] >= 0 && p[1] >= 0 && p[0] < N && p[1] < N)).concat(rng.shuffle(cells));
+      return Q.finish(rng, q, Q.text(ad(bad)), yanlis.map((p) => Q.text(ad(p))));
+    }
+    throw new Error('tek bozan kareli desen üretilemedi');
+  }
+
+  B.GEN.sym = function (rng, level, opt) {
     // dördüncü dalga: Orta ve Zor'da %30 simetriyi bozan kareyi bul
     if ((level === 2 || level === 3) && rng.chance(0.3)) return symBreak(rng, level);
+    // Usta: yarısı eksen sayma, yarısı bozan kareye dokun (Usta dışında dokunma yok; doğrudan çağrıda şıklı)
+    if (level === 4 && rng.chance(0.5)) return symDokun(rng, !!(opt && opt.usta));
     const col = rng.pick(PAL), pal = [col];
     if (level === 4) {
       // Usta (2026-12-10): eksen sayısı 0, 1, 2 ve 4 eşit sıklıkta (eskiden yarıya yakını 1 eksendi; "1 de" diye tahmin %44 tutuyordu).
