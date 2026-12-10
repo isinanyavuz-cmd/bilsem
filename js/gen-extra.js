@@ -377,13 +377,88 @@
     });
     return o;
   }
-  function scalesSvg(list) {
+  /* o.no: terazilerin sol üstüne sıra numarası (açıklama "1. terazi" diye anlatırken) */
+  function scalesSvg(list, o) {
     const cols = 2, rows = Math.ceil(list.length / cols), W = cols * 210, H = rows * 156;
     const lastRow = list.length - (rows - 1) * cols;
     return S.svg(W, H, list.map((sc, i) => {
-      const r = Math.floor(i / cols), shift = r === rows - 1 ? (cols - lastRow) * 105 : 0;
-      return scaleDraw(sc[0], sc[1], sc[2], 5 + (i % cols) * 210 + shift, r * 156 + 4);
+      const r = Math.floor(i / cols), shift = r === rows - 1 ? (cols - lastRow) * 105 : 0, x = 5 + (i % cols) * 210 + shift, y = r * 156 + 4;
+      return scaleDraw(sc[0], sc[1], sc[2], x, y) + (o && o.no ? S.badge(x + 16, y + 132, i + 1, 13) : '');
     }).join(''), { maxW: W });
+  }
+
+  /* Usta (2026-12-10): eğik terazilerle sıralama, ortak şekil ve grup çıkarımıyla. Dört şekil, üç terazi; her terazi bir yana
+     eğik ya da dengede. Teraziler üç çeşit: tek tek (X ile Y), ortak şekilli (iki kefede de aynı Z var: Z'yi yok say, X ile Y
+     karşılaştırılır) ve grup (tek X, Y ile Z'nin toplamından ağır: X ikisinden de ağır). "En ağır / en hafif hangisi?"
+     Cevap ancak üç terazinin üçü birlikte kullanılınca çıkar (herhangi ikisi yetmez) ve en az bir terazi ortak ya da grup.
+     Zor'daki aileler (yan yana tek şekilli eğik zincir, dengede zincir/toplam) bundan ayrı. Sayı yok, hesap yok. */
+  function balanceUsta(rng) {
+    const opt = (f) => ({ html: S.figSvg(f), key: S.key(f) });
+    for (let t = 0; t < 600; t++) {
+      const sh = S.pickShapes(rng, POOL, 4), co = rng.sample(COL, 4), F = sh.map((s, i) => ({ shape: s, color: co[i] }));
+      const w = [0, 1, 2, 3].map(() => rng.int(1, 6));
+      const sc = [];
+      for (let k = 0; k < 3; k++) {
+        const ids = rng.shuffle([0, 1, 2, 3]), tur = rng.pick(['tek', 'ortak', 'ortak', 'grup', 'grup']);
+        const x = ids[0], y = ids[1], z = ids[2];
+        if (tur === 'grup') {
+          if (w[x] <= w[y] + w[z]) { k--; continue; }   // grup terazisi yalnız tek şekil ağır bastığında bilgi verir
+          sc.push({ tur: tur, L: [x], R: [y, z], tilt: -1, facts: [[x, y, 1], [x, z, 1]] });
+        } else {
+          const d = Math.sign(w[x] - w[y]), L = tur === 'ortak' ? [z, x] : [x], R = tur === 'ortak' ? [z, y] : [y];
+          sc.push({ tur: tur, L: L, R: R, tilt: -d, z: z, facts: [d >= 0 ? [x, y, d] : [y, x, 1]] });
+        }
+      }
+      // kefeler rastgele yer değiştirir (ağır kefe hep solda olmasın)
+      sc.forEach((s) => { if (rng.chance(0.5)) { const a = s.L; s.L = s.R; s.R = a; s.tilt = -s.tilt; } });
+      if (!sc.some((s) => s.tur !== 'tek')) continue;
+      const ask = rng.pick(['agir', 'hafif']);
+      const solve = (list) => {
+        // eşitlikleri birleştir, sonra "ağır" ilişkisinin geçişli kapanışı
+        const rep = [0, 1, 2, 3];
+        const find = (i) => (rep[i] === i ? i : (rep[i] = find(rep[i])));
+        list.forEach((s) => s.facts.forEach((f) => { if (!f[2]) rep[find(f[0])] = find(f[1]); }));
+        const gt = [0, 1, 2, 3].map(() => [false, false, false, false]);
+        list.forEach((s) => s.facts.forEach((f) => { if (f[2]) gt[find(f[0])][find(f[1])] = true; }));
+        for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (gt[i][k] && gt[k][j]) gt[i][j] = true;
+        const ok = [0, 1, 2, 3].filter((i) => [0, 1, 2, 3].every((j) => j === i || (ask === 'agir' ? gt[find(i)][find(j)] : gt[find(j)][find(i)])));
+        return ok.length === 1 ? ok[0] : -1;
+      };
+      const ans = solve(sc);
+      if (ans < 0) continue;
+      if ([0, 1, 2].some((k) => solve(sc.filter((_, i) => i !== k)) >= 0)) continue;   // üç terazi de gerekli
+      // geçişlilik: cevabın en az bir şekille karşılaştırması hiçbir terazide doğrudan yok, zincirle çıkıyor
+      const yon = (f) => (ask === 'agir' ? [f[0], f[1]] : [f[1], f[0]]);   // [u, v]: u, v'den (ağır | hafif)
+      const kenar = [];
+      sc.forEach((s, k) => s.facts.forEach((f) => { const e = yon(f); kenar.push({ u: e[0], v: e[1], eq: !f[2], k: k }); if (!f[2]) kenar.push({ u: e[1], v: e[0], eq: true, k: k }); }));
+      const dolayli = [0, 1, 2, 3].filter((j) => j !== ans && !kenar.some((e) => e.u === ans && e.v === j && !e.eq));
+      if (!dolayli.length) continue;
+      const q = {};
+      const nm = (i) => S.name(F[i]), Ab = (i) => S.COLORS[F[i].color].name + ' ' + S.SHAPES[F[i].shape].abl;
+      const cumle = sc.map((s, k) => {
+        const f = s.facts[0], bas = (k + 1) + '. terazi: ';
+        if (s.tur === 'grup') return bas + 'tek ' + nm(f[0]) + ', ' + nm(s.facts[0][1]) + ' ile ' + nm(s.facts[1][1]) + ' birlikteyken bile ağır basıyor; demek ki ' + nm(f[0]) + ' ikisinden de ağır.';
+        const ilk = s.tur === 'ortak' ? 'iki kefede de ' + nm(s.z) + ' var, onu yok say; ' : '';
+        return bas + ilk + (f[2] ? nm(f[0]) + ' ' + Ab(f[1]) + ' ağır.' : nm(f[0]) + ' ile ' + nm(f[1]) + ' aynı ağırlıkta.');
+      });
+      q.prompt = ask === 'agir' ? 'Üç teraziye birlikte bak. En ağır şekil hangisi?' : 'Üç teraziye birlikte bak. En hafif şekil hangisi?';
+      q.stem = scalesSvg(sc.map((s) => [s.L.map((i) => F[i]), s.R.map((i) => F[i]), s.tilt]), { no: true });
+      const sif = ask === 'agir' ? 'ağır' : 'hafif';
+      // dolaylı karşılaştırmaların yolu (en kısa zincir): "A, B'den ağır; B ile C aynı ağırlıkta; öyleyse A, C'den de ağır"
+      const yol = (j) => {
+        const onc = { [ans]: null }, kuyruk = [ans];
+        while (kuyruk.length) { const u = kuyruk.shift(); kenar.forEach((e) => { if (e.u === u && !(e.v in onc)) { onc[e.v] = e; kuyruk.push(e.v); } }); }
+        const zin = [];
+        for (let v = j; onc[v]; v = onc[v].u) zin.unshift(onc[v]);
+        const da = /an$/.test(Ab(j)) ? ' da ' : ' de ';
+        return cap(zin.map((e) => (e.eq ? nm(e.u) + ' ile ' + nm(e.v) + ' aynı ağırlıkta' : nm(e.u) + ' ' + Ab(e.v) + ' ' + sif)).join('; ') + '; öyleyse ' + nm(ans) + ' ' + Ab(j) + da + sif + '.');
+      };
+      q.explain = cumle.join(' ') + ' Şimdi birleştir: ' + dolayli.map(yol).join(' ') + ' Böylece ' + nm(ans) + ' öbür üç şekilden ' + sif + ': en ' + sif + ' o.';
+      q.meta = { kind: 'ortakSira', ask: ask, answer: ans, figs: F, scales: sc.map((s) => ({ tur: s.tur, L: s.L, R: s.R, tilt: s.tilt })) };
+      q.sim = 'ortakSira:' + sc.map((s) => s.tur).sort().join('');
+      return Q.finish(rng, q, opt(F[ans]), rng.shuffle(F.filter((_, i) => i !== ans)).map(opt));
+    }
+    throw new Error('terazi sıralaması üretilemedi');
   }
 
   /* şekil ve renk birlikte değişir: iki nesne hiçbir zaman yalnız renkle ayrılmaz; beşgen-altıgen, damla-kalp birlikte gelmez */
@@ -392,8 +467,9 @@
     const opt = (f) => ({ html: S.figSvg(f), key: S.key(f) });
     const abl = (f) => S.COLORS[f.color].name + ' ' + S.SHAPES[f.shape].abl;
     const q = {};
+    if (level === 4) return balanceUsta(rng);
 
-    if (level === 4 || level === 3 && rng.chance(0.35)) {
+    if (level === 3 && rng.chance(0.35)) {
       // dengede duran teraziler: bir şekil diğerinden kaç tane eder? (En Zor kalkınca Zor'a taşındı)
       const sh = S.pickShapes(rng, POOL, 3), co = rng.sample(COL, 3);
       const A = { shape: sh[0], color: co[0] }, Bf = { shape: sh[1], color: co[1] }, C = { shape: sh[2], color: co[2] };

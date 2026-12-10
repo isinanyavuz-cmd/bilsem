@@ -286,19 +286,24 @@
     return Array.from({ length: n }, (_, i) => ({ type: type, level: i < kolay ? 1 : i < kolay + orta ? 2 : 3 }));
   };
 
-  /* Usta turu (2026-12-09; dalga 1 ile, 2026-12-10'dan beri 8 tür): bölümde 3 yıldız alındıktan sonra açılan daha zor tur. Yalnız USTA listesindeki türlerde.
+  /* Usta turu (2026-12-09; dalga 1 ile; 2026-12-10'da 8 türe indi, aynı gün beş türle 13'e çıktı): bölümde 3 yıldız alındıktan sonra
+     açılan daha zor tur. Yalnız USTA listesindeki türlerde.
      Sorular 4. kademe dalından (USTA_ZOR türlerinde Zor kademede {usta:true} aileleri). Cevaplar kayda USTA_LV (4) kademesiyle yazılır (js/seviye.js):
      Usta'da zorlanmak seviyeyi düşürmez, önerilen kademe en çok Zor kalır.
      Yıldızı ve kilidi değiştirmez; USTA_PASS oranında doğru (5'te 4) bölüme usta işareti kazandırır. */
   /* Dalga 1 (2026-12-09, araştırma raporu M-02): bu türlerin 4. kademe dalı Zor'la hiç çakışmıyor; Usta sorusu o daldan
      gelir. Şekil Tablosu ve Şeffaf Kâğıt, Zor kademede {usta:true} ile seçilen ailelerle kalır (USTA_ZOR).
-     2026-12-10: dört tür listeden çıkarıldı (USTA_BEKLE); 4. kademe dalları Zor'dan fazla düşünme adımı istemiyor
-     (ölçüm: sudoku'da hedef 2.000 sorunun 1.412'sinde tek satır ya da sütunla çıkıyor, Zor'da hiç; memory yalnız 9 nesne;
-     same'de dizi dalı hata verip kayboluyor, kalan yalnız daha büyük ızgara; balance Zor'da da gelen aile).
-     Dal düzeltilince tür USTA'ya geri alınır. Kazanılmış usta işareti ve 4. kademe cevapları kayıtta durur. */
+     İlke (Sinan): zorluk hesap yükünden, nesne sayısından ya da ızgara büyüklüğünden değil, düşünme adımından gelir; ek döndürme/ayna yok.
+     2026-12-10 sabah: dört tür bekletildi (USTA_BEKLE), 4. kademe dalları Zor'dan fazla düşünme adımı istemiyordu.
+     2026-12-10 akşam: üçü yeni ailelerle geri alındı, iki tür eklendi (ölçüm: 2.000 tohumda doğrudan çağrı hatası 0, Zor'la kesişim 0):
+       sudoku: iki adımlı (hedefin ilk bakışta en az iki adayı var; önce aynı satır/sütun/kutudaki bir kareyi bulmak gerekir),
+       same: iki parçayı kafada birleştirip karşılaştır (6×6, Zor boyu; dizi dalındaki şekil çakışması hatası da giderildi),
+       balance: ortak şekilli ve gruplu eğik terazilerle sıralama (üç terazi de gerekli, geçişlilik),
+       sym: 5×5'te simetri eksenlerini sayma (0, 1, 2, 4 eşit sıklıkta), analogy: iç-dış yer değişimi (şekil mi, renk mi, ikisi mi).
+     memory bekliyor: 4. kademe yalnız 9 nesne (8 yerine). Kazanılmış usta işareti ve 4. kademe cevapları kayıtta durur. */
   Bilsem.USTA_ZOR = ['matrix', 'overlay'];
-  Bilsem.USTA_BEKLE = ['same', 'memory', 'sudoku', 'balance'];
-  Bilsem.USTA = Bilsem.USTA_ZOR.concat(['stack', 'parts', 'diff', 'code', 'path', 'span']);
+  Bilsem.USTA_BEKLE = ['memory'];
+  Bilsem.USTA = Bilsem.USTA_ZOR.concat(['stack', 'parts', 'diff', 'code', 'path', 'span', 'sudoku', 'same', 'balance', 'sym', 'analogy']);
   Bilsem.USTA_PASS = 0.8;
   Bilsem.USTA_LV = 4;   // Usta cevabının kayıttaki kademesi
   Bilsem.ustaNeed = (n) => Math.ceil(n * Bilsem.USTA_PASS - 1e-9);

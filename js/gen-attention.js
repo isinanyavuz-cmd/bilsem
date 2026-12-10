@@ -17,10 +17,61 @@
     return S.svg(W, s + 8, inner, cls ? { cls: cls } : { maxW: W });
   }
 
+  /* Usta (2026-12-10): iki parçadan birleştir, sonra karşılaştır. 6×6 kareli şekil (Zor'la aynı boy) ikiye kesilmiş;
+     parçalar yan yana, rastgele sırada durur. Turuncu kesik çizgi birleşen kenarı gösterir: dikey kesimde parçalar
+     sağ-sol, yatay kesimde üst-alt birleşir (yatayda yan yana duran parçayı kafada alta koymak gerekir). Döndürme ve ayna yok.
+     Çeldiriciler: parçaları ters sırada birleştiren şekil (ve onun bir karesi farklı hâli), bir karesi farklı şekiller.
+     Eskiden 4. kademe yalnız 7×7 ızgaraydı; dizi dalı da hep hata verip yeniden denemeyle gizleniyordu (aşağıda). */
+  function sameParca(rng) {
+    const n = 6, colors = 3, h = n / 2, pal = S.pickColors(rng, 4), split = rng.pick(['dikey', 'yatay']);
+    let m;
+    for (let t = 0; ; t++) {
+      if (t > 200) throw new Error('parçalı şekil üretilemedi');
+      m = randCells(rng, n, rng.int(14, 16), colors);
+      // iki parçada da en az 5 kare olsun; ters sıra doğru şekilden en az 4 karede ayrılsın
+      const a = cut(m, split, 0), b = cut(m, split, 1), cnt = (p) => p.reduce((s, r) => s + r.filter(Boolean).length, 0);
+      const ters = join(b, a, split);
+      let fark = 0;
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (ters[r][c] !== m[r][c]) fark++;
+      if (cnt(a) >= 5 && cnt(b) >= 5 && fark >= 4) break;
+    }
+    const P = [cut(m, split, 0), cut(m, split, 1)], ters = join(P[1], P[0], split), once = rng.chance(0.5) ? 1 : 0;   // once: hangi parça solda durur
+    const mk = (g) => ({ html: S.gridSvg(g, pal), key: G.key(g) });
+    const nud = (g) => G.nudge(rng, g, colors, ['move', 'recolor', 'move']);
+    const tersAile = new Set([G.key(ters)]), tersler = [ters];
+    for (let i = 0; i < 4; i++) { const x = nud(ters); tersler.push(x); tersAile.add(G.key(x)); }
+    const wrong = [ters, tersler[1]].concat(Q.spread(rng, m, nud, G.key), tersler.slice(2));
+    for (let i = 0; i < 6; i++) wrong.push(nud(m));
+    // çizim: iki parça yan yana; birleşen kenar turuncu kesik çizgi
+    const cw = split === 'dikey' ? 26 : 22, pw = (split === 'dikey' ? h : n) * cw, gap = 44, y0 = 6;
+    const ph = (split === 'dikey' ? n : h) * cw, W = 2 * pw + gap + 12;
+    let inner = '';
+    [once, 1 - once].forEach((pi, slot) => {
+      const x = 6 + slot * (pw + gap), g = G.geom(split === 'dikey' ? h : n, pw), H = (split === 'dikey' ? n : h) * g.c + 2 * g.pad;
+      inner += G.draw(P[pi], pal, x, y0, pw);
+      const e = split === 'dikey' ? (pi === 0 ? 'M' + r1(x + pw + 5) + ' ' + (y0 - 2) + 'V' + r1(y0 + H + 2) : 'M' + r1(x - 5) + ' ' + (y0 - 2) + 'V' + r1(y0 + H + 2))
+        : (pi === 0 ? 'M' + r1(x - 2) + ' ' + r1(y0 + H + 5) + 'H' + r1(x + pw + 2) : 'M' + r1(x - 2) + ' ' + (y0 - 5) + 'H' + r1(x + pw + 2));
+      inner += S.dash(e, { w: S.STIL.W.bold, dash: '10 7' });
+    });
+    inner += S.label(6 + pw + gap / 2, y0 + ph / 2, '+', 34);
+    const q = { prompt: 'İki parça turuncu kesik çizgili kenarlarından birleşiyor. Birleşince hangi şekil olur?' };
+    q.stem = S.svg(W, ph + 2 * y0 + 6, inner, { maxW: split === 'yatay' ? 460 : 340 });   // yatay parçalar basık: tablette daha geniş
+    const yer = split === 'dikey' ? ['sola', 'sağa'] : ['üste', 'alta'], ad = once === 0 ? ['soldaki', 'sağdaki'] : ['sağdaki', 'soldaki'];
+    q.explain = 'Önce parçaları kafanda birleştir: kesik çizgisi ' + (split === 'dikey' ? 'sağında' : 'altında') + ' olan ' + ad[0] + ' parça ' + yer[0] + ', öbürü ' + yer[1] + ' gelir' +
+      (split === 'yatay' ? ' (yan yana duran parçalar üst üste konur)' : '') + '. Sonra birleşen şekli şıklarla satır satır karşılaştır. Parçaları ters sırada birleştiren ya da bir karesi farklı olan şıklar yanlış.';
+    q.meta = { kind: 'parca', split: split, once: once, pieces: P, full: m };
+    q.sim = 'parca:' + split + ':' + G.key(m);
+    return Q.finish(rng, q, mk(m), wrong.map(mk), 4, { need: { ok: (d) => tersAile.has(d.key), count: 1 } });
+  }
+  // parça: dikey kesimde 0 sol yarı, 1 sağ yarı; yatay kesimde 0 üst yarı, 1 alt yarı
+  function cut(m, split, i) { const h = m.length / 2; return split === 'dikey' ? m.map((r) => r.slice(i * h, (i + 1) * h)) : m.slice(i * h, (i + 1) * h).map((r) => r.slice()); }
+  function join(a, b, split) { return split === 'dikey' ? a.map((r, i) => r.concat(b[i])) : a.concat(b).map((r) => r.slice()); }
+
   B.GEN.same = function (rng, level) {
+    if (level === 4) return sameParca(rng);
     const q = { prompt: 'Üstteki şeklin tıpatıp aynısı hangisi?' };
     if (rng.chance(0.6)) {
-      const n = level + 3, colors = level === 4 ? 4 : 3, k = [0, 7, 11, 15, 21][level];
+      const n = level + 3, colors = 3, k = [0, 7, 11, 15][level];
       const pal = S.pickColors(rng, 4), m = randCells(rng, n, k, colors);   // yeniden boyanan kare renk körlüğünde de ayırt edilsin
       const mk = (g) => ({ html: S.gridSvg(g, pal), key: G.key(g) });
       const nud = (g) => G.nudge(rng, g, colors, ['move', 'recolor', 'move']);
@@ -28,22 +79,25 @@
       for (let i = 0; i < 6; i++) wrong.push(mk(nud(m)));
       q.stem = S.svg(202, 206, G.draw(m, pal, 6, 6, 190), { maxW: 210 });
       q.explain = 'Satır satır karşılaştır. Diğer şıklarda bir ya da iki kare başka yerde ya da başka renkte.';
+      q.meta = { kind: 'izgara' };
       return Q.finish(rng, q, mk(m), wrong);
     }
-    // şekil dizisi; en zor düzeyde şekillerin yönü de değişir
-    const len = [0, 4, 6, 8, 9][level], turning = level === 4;
-    const shapes = S.pickShapes(rng, turning ? ['arrow', 'triangle', 'heart', 'drop'] : ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'diamond', 'moon', 'drop', 'arrow'], level < 3 ? 3 : 4);
+    // şekil dizisi. 2026-12-10: 4. kademenin dönen şekilli dizisi kaldırıldı. Kök neden: havuz ['arrow', 'triangle', 'heart', 'drop']
+    // idi ve dördü birden seçiliyordu; damla ile kalp küçük boyda karışan çift (shapes.js CLASH), pickShapes her seferinde hata
+    // fırlatıyordu (doğrudan çağrıların ~%40'ı). B.generate yeniden denediği için hata görünmüyor, 4. kademe hep 7×7 ızgara oluyordu.
+    // Usta artık parçalı ailede (sameParca); döndürme zorluğu da istenmiyor.
+    const len = [0, 4, 6, 8][level];
+    const shapes = S.pickShapes(rng, ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'diamond', 'moon', 'drop', 'arrow'], level < 3 ? 3 : 4);
     const cols = S.pickColors(rng, 3);
     let seq;
     do {
-      seq = Array.from({ length: len }, () => ({ shape: rng.pick(shapes), color: rng.pick(cols), rot: turning ? rng.pick([0, 90, 180, 270]) : 0 }));
+      seq = Array.from({ length: len }, () => ({ shape: rng.pick(shapes), color: rng.pick(cols), rot: 0 }));
     } while (new Set(seq.map(S.key)).size < Math.min(4, len - 1));
     const mutate = (from) => {
       const x = (from || seq).map((f) => Object.assign({}, f)), i = rng.int(0, len - 1);
-      const kind = rng.pick(turning ? ['swap', 'color', 'rot', 'rot'] : ['swap', 'color', 'shape']);
+      const kind = rng.pick(['swap', 'color', 'shape']);
       if (kind === 'swap') { const j = i < len - 1 ? i + 1 : i - 1, t = x[i]; x[i] = x[j]; x[j] = t; }
       else if (kind === 'color') x[i].color = rng.pick(cols.filter((c) => c !== x[i].color));
-      else if (kind === 'rot') x[i].rot = (x[i].rot + rng.pick([90, 270])) % 360;
       else x[i].shape = rng.pick(shapes.filter((s) => s !== x[i].shape));
       return x;
     };
@@ -52,7 +106,8 @@
     for (let i = 0; i < 6; i++) wrong.push(mk(mutate()));
     q.stem = figRow(seq, 64);
     q.layout = 'wide';
-    q.explain = 'Soldan sağa tek tek karşılaştır. Diğer şıklarda en az bir şeklin yeri, rengi, biçimi ya da yönü farklı.';
+    q.explain = 'Soldan sağa tek tek karşılaştır. Diğer şıklarda en az bir şeklin yeri, rengi ya da biçimi farklı.';
+    q.meta = { kind: 'dizi' };
     return Q.finish(rng, q, mk(seq), wrong);
   };
 

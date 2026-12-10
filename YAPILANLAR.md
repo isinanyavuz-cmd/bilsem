@@ -21,6 +21,21 @@ Codex raporunun takip önerileri (T-01, M-02; buradaki kimlikler Codex raporunun
   bir dönüş; yanlış tekrarı bekleyen tür girmez. Vadesi gelen yoksa eski "Uzun zaman oldu" yeri sürer.
 - Deneme günü kuralı değişmedi (deneme günü Günün Görevi yerine deneme).
 
+### Usta dalları: üç tür geri döndü, iki tür eklendi
+- Mini Sudoku, Aynısını Bul ve Terazi yeni Usta aileleriyle `B.USTA`'ya geri alındı; Simetri ve Şekil Benzetmesi eklendi.
+  `USTA_BEKLE`'de yalnız Görsel Hafıza kaldı. Usta turu olan tür sayısı 8'den 13'e çıktı.
+- Sudoku: iki adımlı bulmaca. Hedef karenin ilk bakışta en az iki adayı var; önce aynı satır, sütun ya da kutudaki
+  bir kareyi bulmak gerekir. Açıklama iki adımı sırayla anlatır. 4×4, tek çözümlü.
+- Aynısını Bul: şekil iki parça hâlinde, rastgele sırada verilir; turuncu kesik çizgi birleşen kenarı gösterir.
+  Çocuk önce kafasında birleştirir, sonra karşılaştırır. 6×6 (Zor boyu). Dizi dalındaki gizli hata giderildi
+  (dönen şekil havuzunda damla ile kalp birlikte seçiliyordu; çağrıların ~%40'ı hata verip yeniden deneniyordu).
+- Terazi: üç eğik ya da dengede terazi; ortak şekilli (iki kefede aynı şekil) ve gruplu (tek şekil ikisinden ağır)
+  teraziler. "En ağır / en hafif" ancak üç terazi birlikte kullanılınca ve zincirle çıkar. Sayı yok.
+- Simetri: 5×5'te eksen sayma (0, 1, 2, 4 eşit sıklıkta). Şekil Benzetmesi: yalnız iç-dış yer değişimi (şekil mi,
+  renk mi, ikisi mi yer değiştiriyor); Usta'da döndürme/ayna yok.
+- Ölçüm (2.000 tohum, beş tür): doğrudan çağrı hatası 0, Zor'la kesişim 0, doğru şık konumu %23-27,
+  şıklardan tahmin en çok %35, turda tekrar yok. Bağımsız çözücüler testlerde.
+
 ## 2026-12-10
 
 Codex geliştirme raporu ile 9 Aralık akşamı yapılanların karşılaştırmasından çıkan ilk üç iş (Sinan onayı).

@@ -640,12 +640,13 @@ test('usta turu: Şekil Tablosu ve Şeffaf Kâğıt\'ta sorular Zor\'un en zor a
   for (let seed = 1; seed <= 100; seed++) assert.ok(['latin3', 'sum', 'union', 'ceyrek', 'nokta'].includes(gen('matrix', 3, seed).meta.kind));
 });
 
-test('usta dalga 1: altı tür 4. kademe dalından, tur içinde soru tekrarı yok, Zor\'la çakışma yok', () => {
-  const dalga = ['stack', 'parts', 'diff', 'code', 'path', 'span'];
+test('usta dalga 1: on bir tür 4. kademe dalından, tur içinde soru tekrarı yok, Zor\'la çakışma yok', () => {
+  // 2026-12-10 akşam: sudoku, same, balance yeni ailelerle geri alındı; sym ve analogy eklendi
+  const dalga = ['stack', 'parts', 'diff', 'code', 'path', 'span', 'sudoku', 'same', 'balance', 'sym', 'analogy'];
   assert.deepStrictEqual(B.USTA.slice().sort(), B.USTA_ZOR.concat(dalga).sort());
   ['fruit', 'machine', 'equiv', 'roll', 'net'].forEach((t) => assert.ok(!B.USTA.includes(t), t + ' şimdilik Usta\'ya uygun değil'));
-  // 2026-12-10: 4. kademe dalı Zor'dan fazla düşünme adımı istemeyen dört tür bekletiliyor
-  assert.deepStrictEqual(B.USTA_BEKLE.slice().sort(), ['balance', 'memory', 'same', 'sudoku']);
+  // 4. kademe dalı Zor'dan fazla düşünme adımı istemeyen tür bekletiliyor (Görsel Hafıza: yalnız 9 nesne)
+  assert.deepStrictEqual(B.USTA_BEKLE, ['memory']);
   B.USTA_BEKLE.forEach((t) => assert.ok(!B.USTA.includes(t), t + ' dalı düzelene kadar Usta\'da değil'));
   dalga.forEach((t) => {
     assert.ok(B.catById(t), t);
@@ -696,4 +697,122 @@ test('yeni şekil aileleri: Şekil Örüntüsü\'nde dönen çeyrek dilim (Orta)
     if (/^Çizgi sayısı/.test(z.explain)) { de++; assert.ok(z.options.every((o) => /^demet\|/.test(o.key))); }
   }
   assert.ok(ce > 30 && de > 30, ce + ' ' + de);
+});
+
+/* ---------- Usta dalları (2026-12-10 akşam): sudoku, same, balance, sym, analogy ---------- */
+const USTA5 = ['sudoku', 'same', 'balance', 'sym', 'analogy'];
+const ustaSeed = (i) => 1000003 + 7919 * i;
+const aile = (t, q) => (t === 'sym' ? q.meta.mode || 'tamamla' : q.meta.kind);
+
+test('usta dalları: doğrudan çağrıda hata yok, Zor\'la kesişim yok, aile Zor\'dakinden farklı, doğru şık dengeli, turda tekrar yok', () => {
+  USTA5.forEach((t) => {
+    const zor = new Set(), zAile = new Set(), pos = [0, 0, 0, 0], uAile = new Set();
+    for (let i = 0; i < 300; i++) {
+      assert.doesNotThrow(() => B.GEN[t](new B.RNG(ustaSeed(i)), 4), t + ' doğrudan çağrı ' + i);
+      const z = B.generate(t, 3, new B.RNG(ustaSeed(i)));
+      zor.add(B.qKey(z)); zAile.add(aile(t, z));
+    }
+    let kes = 0;
+    for (let i = 0; i < 300; i++) {
+      const q = B.generate(t, 4, new B.RNG(ustaSeed(i)), { usta: true });
+      if (zor.has(B.qKey(q))) kes++;
+      pos[q.answer]++; uAile.add(aile(t, q));
+      assert.strictEqual(q.options.length, 4, t);
+    }
+    assert.ok(kes / 300 < 0.02, t + ' Zor kesişimi ' + kes);
+    uAile.forEach((a) => assert.ok(a && !zAile.has(a), t + ': Usta ailesi ' + a + ' Zor\'da da var'));
+    pos.forEach((n, k) => assert.ok(n / 300 >= 0.18 && n / 300 <= 0.32, t + ' ' + 'ABCD'[k] + ' konumu %' + Math.round(n / 3)));
+    for (let s = 1; s <= 40; s++) {
+      const round = B.makeRound(B.ustaSpecs(t, 5), new B.RNG(s));
+      assert.strictEqual(round.length, 5);
+      assert.strictEqual(new Set(round.map(B.qKey)).size, 5, t + ' turda aynı soru');
+    }
+  });
+});
+
+test('sudoku Usta: hedef tek adımda çıkmaz, önce bir yardımcı kare bulunur; bulmaca tek çözümlü', () => {
+  const cells = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) cells.push([r, c]);
+  const un = (a, b) => a[0] === b[0] || a[1] === b[1] || (a[0] >> 1 === b[0] >> 1 && a[1] >> 1 === b[1] >> 1);
+  const cand = (g, p) => [1, 2, 3, 4].filter((v) => !cells.some((x) => g[x[0]][x[1]] === v && un(x, p)));
+  for (let i = 0; i < 300; i++) {
+    const q = B.generate('sudoku', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, g = m.puzzle.map((r) => r.slice());
+    let n = 0, sol = null;
+    const go = (k) => { if (n > 1) return; if (k === 16) { n++; sol = g.map((r) => r.slice()); return; } const p = cells[k]; if (g[p[0]][p[1]]) return go(k + 1); for (const v of cand(g, p)) { g[p[0]][p[1]] = v; go(k + 1); g[p[0]][p[1]] = 0; } };
+    go(0);
+    assert.strictEqual(n, 1, 'tek çözüm');
+    assert.strictEqual(q.options[q.answer].key, 'c' + m.cols[sol[m.ask[0]][m.ask[1]] - 1]);
+    const c0 = cand(m.puzzle, m.ask);
+    assert.ok(c0.length >= 2, 'hedefin ilk bakışta en az iki adayı var');
+    const birim = [(p) => p[0] === m.ask[0], (p) => p[1] === m.ask[1], (p) => p[0] >> 1 === m.ask[0] >> 1 && p[1] >> 1 === m.ask[1] >> 1];
+    assert.ok(!birim.some((u) => c0.some((v) => cells.filter((p) => u(p) && !m.puzzle[p[0]][p[1]] && cand(m.puzzle, p).includes(v)).length === 1)), 'hedef "tek yer" de değil');
+    const h = m.help, ch = cand(m.puzzle, h);
+    assert.strictEqual(ch.length, 1, 'yardımcı kare tek adımda çıkar');
+    const g2 = m.puzzle.map((r) => r.slice()); g2[h[0]][h[1]] = ch[0];
+    assert.strictEqual(cand(g2, m.ask).length, 1, 'yardımcı yerleşince hedefin tek adayı kalır');
+    assert.ok(/^Soru işaretine ilk bakışta .* Önce \d\. satır \d\. sütundaki boş kareyi bul/.test(q.explain) && q.explain.includes('Sonra soru işaretine dön'), q.explain);
+  }
+});
+
+test('aynısını bul Usta: iki parça birleşince tek şık denk gelir; ızgara Zor boyunu aşmaz; dizi dalı doğrudan çağrıda hata vermez', () => {
+  const G = B.Shapes.Grid;
+  for (let i = 0; i < 300; i++) {
+    const q = B.generate('same', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, P = m.pieces;
+    const full = m.split === 'dikey' ? P[0].map((r, k) => r.concat(P[1][k])) : P[0].concat(P[1]);
+    assert.strictEqual(full.length, 6); assert.strictEqual(full[0].length, 6);
+    assert.strictEqual(q.options.filter((o) => o.key === G.key(full)).length, 1);
+    assert.strictEqual(q.options[q.answer].key, G.key(full));
+    const ters = m.split === 'dikey' ? P[1].map((r, k) => r.concat(P[0][k])) : P[1].concat(P[0]);
+    assert.ok(q.options.some((o) => o.key === G.key(ters)) || q.options.some((o) => { const g = o.key.split('/'); let d = 0; g.forEach((r, a) => Array.from(r).forEach((v, b) => { if (Number(v) !== ters[a][b]) d++; })); return d === 1; }), 'ters sıradaki birleşim (ya da bir karesi farklı hâli) şıklarda');
+  }
+  // kök neden: dönen şekilli dizide damla ile kalp birlikte seçiliyordu; şimdi Kolay-Zor'da doğrudan çağrı hiç hata vermez
+  for (const lv of [1, 2, 3, 4]) for (let i = 0; i < 300; i++) assert.doesNotThrow(() => B.GEN.same(new B.RNG(ustaSeed(i)), lv), 'kademe ' + lv);
+});
+
+test('terazi Usta: bütün tutarlı ağırlıklarda aynı tek cevap; üç terazi de gerekli; sayı yok', () => {
+  for (let i = 0; i < 300; i++) {
+    const q = B.generate('balance', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta;
+    assert.strictEqual(m.kind, 'ortakSira');
+    const sat = (w, list) => list.every((s) => Math.sign(s.R.reduce((a, k) => a + w[k], 0) - s.L.reduce((a, k) => a + w[k], 0)) === s.tilt);
+    const ext = (w) => { const v = m.ask === 'agir' ? Math.max(...w) : Math.min(...w); return w.filter((x) => x === v).length === 1 ? w.indexOf(v) : -1; };
+    const cevaplar = (list) => { const s = new Set(); for (let a = 1; a <= 7; a++) for (let b = 1; b <= 7; b++) for (let c = 1; c <= 7; c++) for (let d = 1; d <= 7; d++) if (sat([a, b, c, d], list)) s.add(ext([a, b, c, d])); return s; };
+    assert.deepStrictEqual([...cevaplar(m.scales)], [m.answer]);
+    assert.strictEqual(q.options[q.answer].key, B.Shapes.key(m.figs[m.answer]));
+    [0, 1, 2].forEach((k) => assert.ok(cevaplar(m.scales.filter((_, j) => j !== k)).size > 1, 'iki terazi yetmemeli'));
+    assert.ok(m.scales.some((s) => s.tur !== 'tek'));
+    assert.ok(m.scales.every((s) => s.L.length <= 2 && s.R.length <= 2));
+  }
+});
+
+test('simetri Usta: 5×5 tek renk; eksen sayısı dört ekseni yoklayan bağımsız sayımla aynı; 0, 1, 2, 4 dengeli', () => {
+  const say = {};
+  for (let i = 0; i < 300; i++) {
+    const q = B.generate('sym', 4, new B.RNG(ustaSeed(i)), { usta: true }), g = q.meta.m, N = g.length;
+    assert.strictEqual(N, 5);
+    assert.ok(new Set([].concat(...g).filter(Boolean)).size === 1, 'renk ipucu olmasın');
+    const tut = (f) => g.every((row, r) => row.every((v, c) => { const t = f(r, c); return v === g[t[0]][t[1]]; }));
+    const n = [(r, c) => [r, N - 1 - c], (r, c) => [N - 1 - r, c], (r, c) => [c, r], (r, c) => [N - 1 - c, N - 1 - r]].filter(tut).length;
+    assert.strictEqual(q.options[q.answer].value, n);
+    assert.strictEqual(q.options.filter((o) => o.value === n).length, 1);
+    assert.ok(B.seritMi(q), 'cevap rakam şeridiyle');
+    say[n] = (say[n] || 0) + 1;
+  }
+  assert.deepStrictEqual(Object.keys(say).sort(), ['0', '1', '2', '4']);
+  Object.values(say).forEach((v) => assert.ok(v / 300 > 0.18 && v / 300 < 0.32, JSON.stringify(say)));
+});
+
+test('şekil benzetmesi Usta: yalnız iç-dış ailesi, dönme ve ayna yok; kural örnekten çıkarılınca tek şık denk gelir', () => {
+  const kinds = {};
+  const parse = (k) => { const p = k.split('|'), inn = p[7].split('.'); return { os: p[0], oc: p[1], is: inn[0], ic: inn[1], rot: p[4], ayna: p[5] }; };
+  for (let i = 0; i < 300; i++) {
+    const q = B.generate('analogy', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta;
+    kinds[m.kind] = 1;
+    assert.ok(['inout', 'inoutSekil', 'inoutRenk'].includes(m.kind), m.kind);
+    q.options.forEach((o) => { const x = parse(o.key); assert.ok(x.rot === '0' && x.ayna === '0', 'şıkta dönme/ayna: ' + o.key); });
+    const A = parse(m.ornek[0]), Bb = parse(m.ornek[1]), C = parse(m.ornek[2]);
+    const s = Bb.os === A.is, c = Bb.oc === A.ic, w = { os: s ? C.is : C.os, oc: c ? C.ic : C.oc, is: s ? C.os : C.is, ic: c ? C.oc : C.ic };
+    const es = (x) => x.os === w.os && x.oc === w.oc && x.is === w.is && x.ic === w.ic;
+    assert.strictEqual(q.options.filter((o) => es(parse(o.key))).length, 1);
+    assert.ok(es(parse(q.options[q.answer].key)));
+  }
+  assert.deepStrictEqual(Object.keys(kinds).sort(), ['inout', 'inoutRenk', 'inoutSekil']);
 });
