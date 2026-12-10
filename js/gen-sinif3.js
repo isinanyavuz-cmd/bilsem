@@ -815,6 +815,69 @@
     return HEX;
   }
 
+  /* Açılımın türü ve çocuğa gösterilecek tek adımlık neden (2026-12-10, Kolay/Orta çeldirici dengesi).
+     Sıra önemli, ilk tutan neden yazılır:
+       blok:  dört kare kare gibi bir arada (2×2),
+       sira:  beş ya da altı kare tek sırada,
+       kusak: dört kare tek sırada (kuşak gibi dolanır), kalan iki kare aynı yanda: bir uç açık kalır,
+       kose:  bir kareden iki yana üçer kare; üçlü sıranın ucu karşı yüze gelir, iki uç da aynı yüze biner,
+       ince:  bunların hiçbiri, ancak adım adım katlayınca görülür (Zor'un işi),
+       kup:   küp açılımı (kusak: true ise dört kare kuşak, biri üstte biri altta iki kapak).
+     red: açıklamada kırmızı boyanacak karelerin sırası (cells dizisindeki yer); blue: köşedeki kare (yalnız kose). */
+  function netTur(cells) {
+    const at = new Map(cells.map((c, i) => [ck(c[0], c[1]), i])), has = (r, c) => at.has(ck(r, c)), ix = (r, c) => at.get(ck(r, c));
+    let line = null;
+    cells.forEach((c) => [[0, 1], [1, 0]].forEach((d) => {
+      if (has(c[0] - d[0], c[1] - d[1])) return;
+      const l = [];
+      for (let n = 0; has(c[0] + d[0] * n, c[1] + d[1] * n); n++) l.push(ix(c[0] + d[0] * n, c[1] + d[1] * n));
+      if (!line || l.length > line.l.length) line = { l: l, d: d };
+    }));
+    const rest = cells.map((_, i) => i).filter((i) => line.l.indexOf(i) < 0);
+    const side = (i) => (line.d[0] === 0 ? Math.sign(cells[i][0] - cells[line.l[0]][0]) : Math.sign(cells[i][1] - cells[line.l[0]][1]));
+    if (fold(cells)) return { tur: 'kup', kusak: line.l.length === 4, red: [] };
+    for (const c of cells) if (has(c[0] + 1, c[1]) && has(c[0], c[1] + 1) && has(c[0] + 1, c[1] + 1)) return { tur: 'blok', red: [ix(c[0], c[1]), ix(c[0] + 1, c[1]), ix(c[0], c[1] + 1), ix(c[0] + 1, c[1] + 1)] };
+    if (line.l.length >= 5) return { tur: 'sira', red: line.l };
+    if (line.l.length === 4 && side(rest[0]) === side(rest[1])) return { tur: 'kusak', red: rest };
+    for (const c of cells) for (const a of D4) for (const b of D4) {
+      if (a[0] * b[0] + a[1] * b[1] !== 0) continue;   // dik iki yön
+      if (has(c[0] + a[0], c[1] + a[1]) && has(c[0] + 2 * a[0], c[1] + 2 * a[1]) && has(c[0] + b[0], c[1] + b[1]) && has(c[0] + 2 * b[0], c[1] + 2 * b[1])) {
+        return { tur: 'kose', red: [ix(c[0] + 2 * a[0], c[1] + 2 * a[1]), ix(c[0] + 2 * b[0], c[1] + 2 * b[1])], blue: ix(c[0], c[1]) };
+      }
+    }
+    const f = foldFaces(cells), n = {};
+    f.forEach((x) => { n[x] = (n[x] || 0) + 1; });
+    return { tur: 'ince', red: cells.map((_, i) => i).filter((i) => n[f[i]] > 1) };
+  }
+  const NET_NEDEN = {
+    blok: 'Kırmızı dört kare kare gibi bir arada: kapanmaz.',
+    sira: 'Kırmızı beş kare tek sırada: biri fazla, üst üste biner.',
+    kusak: 'Dört kare kuşak olur ama kırmızı iki kare aynı yanda: bir uç açık kalır.',
+    kose: 'Mavi kare taban olursa kırmızı iki kare de tavana kalkar, üst üste biner.',
+    ince: 'Kırmızı kareler katlanınca aynı yüze gelir, üst üste biner.',
+  };
+
+
+  /* Serbest şekil başına (dönme/ayna eşleri bir) havuz: tür, sınırlayıcı kutu, en uzun sıra ve bütün duruşları. */
+  let NETP = null;
+  function netHavuz() {
+    if (NETP) return NETP;
+    const by = new Map();
+    hexominoes().all.forEach((cells) => {
+      const k = freeKey(cells);
+      if (!by.has(k)) {
+        const R = Math.max.apply(null, cells.map((c) => c[0])) + 1, C = Math.max.apply(null, cells.map((c) => c[1])) + 1, t = netTur(cells);
+        let run = 0;
+        const set = new Set(cells.map((c) => ck(c[0], c[1])));
+        cells.forEach((c) => [[0, 1], [1, 0]].forEach((d) => { let n = 0; while (set.has(ck(c[0] + d[0] * n, c[1] + d[1] * n))) n++; run = Math.max(run, n); }));
+        by.set(k, { key: k, tur: t.tur, kusak: !!t.kusak, box: Math.min(R, C) + 'x' + Math.max(R, C), run: run, fixed: [] });
+      }
+      by.get(k).fixed.push(cells);
+    });
+    NETP = Array.from(by.values());
+    return NETP;
+  }
+
   function netDraw(cells, box, o) {
     o = o || {};
     const R = Math.max.apply(null, cells.map((c) => c[0])) + 1, C = Math.max.apply(null, cells.map((c) => c[1])) + 1;
@@ -837,36 +900,92 @@
   }
   const netOpt = (cells) => ({ html: S.svg(100, 100, '<g transform="translate(6 6)">' + netDraw(cells, 88, { max: 30 }) + '</g>', { cls: 'opt-svg' }), key: 'n' + freeKey(cells) });
 
-  B.GEN.net = function (rng, level) {
-    const H = hexominoes();
-    /* "Hangi açılım küp olur?" Kolay: üç yanlış şık da bariz (dörtlü blok ya da 5-6 karelik sıra).
-       Orta (2026-12-09): bir ince, iki bariz yanlış şık; eskiden üçü de inceydi ve dört açılımı kafada katlamak Zor'daki
-       "karşı yüz" sorusundan daha ağırdı (ilk gerçek veride 3 yanlışın 3'ü Orta'da). Üç ince şık artık Zor'un yarısıdır. */
-    /* "Hangisi küp OLMAZ?" (2026-12-09, çeşit): üç şık gerçek açılım, biri değil. 11 küp açılımının hepsi zaten
-       kullanılıyordu; çeşit yeni soru biçiminden gelir. Orta'da olmayan açılım bariz, Zor'da ince. Kolay'da yok. */
-    const bicim = level === 2 ? (rng.chance(0.35) ? 'olmaz' : 'hangi') : level === 3 ? rng.pick(['hangi', 'karsi', 'olmaz']) : 'hangi';
+  /* "Hangi açılım küp olur / olmaz?" (2026-12-10, çeldirici dengesi): şıklara bakıp "3×4 kutuya sığanı seç" kuralı
+     Kolay'da %97, Orta'da %50 tutuyordu (soru biçimine göre ayrı ölçünce Orta %90, Zor %67). 11 küp açılımının 10'u 3×4
+     kutuya sığar; eski Kolay çeldiricilerinin (blok, 5-6'lı sıra) hiçbiri sığmıyordu. Küp olmayan altıgenlerden 3×4 kutuya
+     yalnız beşi sığar: iki kuşak, iki köşe, bir ince (netTur). Artık her soruda k3 çeldirici 3×4 kutuda (her biri yarı
+     olasılıkla doğru şıkla aynı en uzun sıradan seçilir), gerisi 3×4 dışından. Görünüşten tahmin aşağı yukarı 1/(1+k3)
+     olur; k3 küçüldükçe çeşit artar, sızıntı da. Ayar 3.000 soruluk ölçümle seçildi (tests/sizinti.test.js, kör kutu).
+     Kolay: üç çeldiricinin de nedeni tek adımda gösterilir (blok, sira, kusak, kose). Doğru şık 1-4-1 ya da 2-3-1
+       açılımı: merdiven (2-2-2) ve 3-3 açılımlarının görünüşünde (en uzun sıra 2, 2×5 kutu) eşi olan küp olmayan şekil
+       yok, şıklara bakan bulurdu. O ikisi "olmaz" sorularında açılım olarak, Zor'da az da olsa cevap olarak gelir.
+     Orta: tam bir ince çeldirici (3×4 dışındaki üçünden), öbürleri Kolay türünden; "olmaz" sorusunda olmayan açılım
+       3×4 kutudaki iki kuşaktan biri, üç açılımın en az 1-2'si onunla aynı kutu ve en uzun sırada.
+     Zor: bariz (blok, sıra) çeldirici yok; 3×4 kutudaki ince şekil hep var (Orta'da hiç yok: iki kademe aynı soruyu
+       üretmez). Doğru şık çoğunlukla 2-3-1 açılımı (ince şekille aynı en uzun sıra). "Olmaz" sorusunda olmayan açılım
+       3×4 kutudaki iki köşeden ya da ince şekil. */
+  // k3: 3×4 kutudaki çeldirici sayısı (listeden rastgele), m: "olmaz" sorusunda olmayan açılımla aynı kutu ve en uzun
+  // sıradaki en az açılım sayısı, g: Zor'da cevabın merdiven ya da 3-3 olma olasılığı, f3: Zor'da cevabın 2-3-1 olma olasılığı.
+  const NET_AYAR = {
+    1: { k3: [1, 1, 2, 2, 3] },
+    2: { k3: [1, 2, 2], m: [1, 1, 2] },
+    3: { k3: [2, 2, 3], m: [1, 2], g: 0.05, f3: 0.7 },
+  };
+
+  function netKO(rng, level, bicim) {
+    const A = NET_AYAR[level], P = netHavuz(), feat = (e) => e.box + '|' + e.run, in34 = (e) => e.box === '3x4';
+    const kolay = (e) => ['blok', 'sira', 'kusak', 'kose'].indexOf(e.tur) >= 0, zor = (e) => ['kusak', 'kose', 'ince'].indexOf(e.tur) >= 0;
+    const yanlis = level === 3 ? zor : kolay;                                     // çeldirici türleri (ince şık ayrıca seçilir)
+    const span = (shown) => Math.max.apply(null, shown.map((cells) => Math.max.apply(null, cells.map((c) => Math.max(c[0], c[1]))) + 1));
+    const draw = (shown, q) => { const s = span(shown); q.options.forEach((o, i) => { o.html = S.svg(100, 100, '<g transform="translate(6 6)">' + netDraw(shown[i], 88, { max: Math.min(30, 88 / s) }) + '</g>', { cls: 'opt-svg' }); }); return s; };
+    const mini = (cells, s) => { const t = netTur(cells); return S.svg(60, 60, '<g transform="translate(3 3)">' + netDraw(cells, 54, { fills: cells.map((_, i) => (t.red.indexOf(i) >= 0 ? 'red' : i === t.blue ? 'blue' : null)), max: 54 / s }) + '</g>', { cls: 'exp-net', maxW: 60 }); };
+    // şıkkın nedeni küçük çizimin yanında durur (exp-sik satır içi esnek kutu: yazı çizimin sağında kırılır)
+    // çizim harfle aynı öğede: dar ekranda yazı yanında sıkışıp küçülmesin
+    const sik = (i, cells, s) => '<span class="exp-sik"><b>' + 'ABCD'[i] + ' ' + mini(cells, s) + '</b> <span>' + NET_NEDEN[netTur(cells).tur] + '</span></span>';
+    const target = S.isoCube({ T: 'paper', S: 'paper', E: 'paper' }, 34);
+    const stem = S.svg(target.w, target.h, target.inner, { maxW: 84 });
+    // her şekil rastgele bir duruşla çizilir; şık anahtarı serbest şekildir (dönme/ayna eşi iki şık aynı soruda olmaz)
+    const finish = (q, right, list, lead) => {
+      const cells = new Map(list.map((e) => [e.key, rng.pick(e.fixed)])), keys = new Set(lead.map((e) => 'n' + e.key));
+      Q.finish(rng, q, netOpt(right), list.map((e) => netOpt(cells.get(e.key))), 4, { need: { ok: (d) => keys.has(d.key), count: lead.length } });
+      const shown = q.options.map((o, i) => (i === q.answer ? right : cells.get(o.key.slice(1))));
+      return { shown: shown, s: draw(shown, q) };
+    };
     if (bicim === 'olmaz') {
-      const uniq = (pool) => { const seen = new Set(), out = []; rng.shuffle(pool).forEach((cells) => { const k = freeKey(cells); if (!seen.has(k)) { seen.add(k); out.push(cells); } }); return out; };
-      const bad = rng.pick(level === 2 ? H.easy : H.hard), cand = uniq(H.valid).slice(0, 6);
-      const q = { prompt: 'Hangi açılım katlanınca küp olmaz?', stem: '' };
-      const target = S.isoCube({ T: 'paper', S: 'paper', E: 'paper' }, 34);
-      q.stem = S.svg(target.w, target.h, target.inner, { maxW: 84 });
-      q.meta = { bad: bad, kind: 'olmaz' };
-      q.sim = freeKey(bad);
-      Q.finish(rng, q, netOpt(bad), cand.map(netOpt), 4);
-      const byKey = new Map(cand.map((c) => [netOpt(c).key, c]));
-      const shown = q.options.map((o, i) => (i === q.answer ? bad : byKey.get(o.key)));
-      q.meta.good = shown.filter((_, i) => i !== q.answer);
-      const span = Math.max.apply(null, shown.map((cells) => Math.max.apply(null, cells.map((c) => Math.max(c[0], c[1]))) + 1));
-      q.options.forEach((o, i) => { o.html = S.svg(100, 100, '<g transform="translate(6 6)">' + netDraw(shown[i], 88, { max: Math.min(30, 88 / span) }) + '</g>', { cls: 'opt-svg' }); });
+      const badE = rng.pick(P.filter((e) => in34(e) && (level === 2 ? e.tur === 'kusak' : e.tur === 'kose' || e.tur === 'ince')));   // Orta kuşak, Zor köşe ya da ince
+      const nets = rng.shuffle(P.filter((e) => e.tur === 'kup')), same = nets.filter((e) => feat(e) === feat(badE));
+      const lead = same.slice(0, rng.pick(A.m));
+      const bad = rng.pick(badE.fixed);
+      const q = { prompt: 'Hangi açılım katlanınca küp olmaz?', stem: stem };
+      const r = finish(q, bad, lead.concat(nets.filter((e) => lead.indexOf(e) < 0)), lead);
+      q.meta = { bad: bad, kind: 'olmaz', tur: badE.tur, good: r.shown.filter((_, i) => i !== q.answer) };
+      q.sim = badE.key;
       q.key = 'olmaz:' + q.options.map((o) => o.key).sort().join();
-      const f = foldFaces(bad), n = {};
-      f.forEach((x) => { n[x] = (n[x] || 0) + 1; });
-      const mini = S.svg(60, 60, '<g transform="translate(3 3)">' + netDraw(bad, 54, { fills: bad.map((_, i) => (n[f[i]] > 1 ? 'red' : null)), max: 54 / span }) + '</g>', { cls: 'exp-net', maxW: 60 });
-      q.explain = 'Küpün 6 yüzü var. Öbür üç açılımı katlayınca 6 kare 6 ayrı yüz olur. Bu açılımda kırmızı kareler katlanınca aynı yüze gelir, üst üste biner; bir yüz de boş kalır: ' +
-        '<span class="exp-sik"><b>' + 'ABCD'[q.answer] + '</b> ' + mini + '</span>';
+      q.explain = 'Öbür üç açılımı katlayınca 6 kare küpün 6 ayrı yüzü olur. ' + 'ABCD'[q.answer] + ' küp olmaz:<br>' + sik(q.answer, bad, r.s);
       return q;
     }
+    const goods = P.filter((e) => e.tur === 'kup' && in34(e) && e.run >= 3);
+    const gs = A.f3 == null ? goods : goods.filter((e) => (e.run === 3) === rng.chance(A.f3));
+    const goodE = A.g && rng.chance(A.g) ? rng.pick(P.filter((e) => e.tur === 'kup' && goods.indexOf(e) < 0)) : rng.pick(gs), good = rng.pick(goodE.fixed);
+    const k3 = rng.pick(A.k3);
+    const lead = [];
+    // Orta: tam bir ince çeldirici, 3×4 dışından; Zor: 3×4 kutudaki ince şekil hep var (Zor'da başka ince de gelebilir)
+    if (level >= 2) lead.push(rng.pick(P.filter((e) => e.tur === 'ince' && in34(e) === (level === 3))));
+    // 3×4 kutudaki çeldiriciler: doğru şıkla aynı en uzun sıradakiler yarı olasılıkla öne alınır
+    const p34 = rng.shuffle(P.filter((e) => in34(e) && yanlis(e) && lead.indexOf(e) < 0));
+    const near = p34.filter((e) => e.run === goodE.run && rng.chance(0.5));
+    near.concat(p34.filter((e) => near.indexOf(e) < 0)).slice(0, Math.min(k3 - lead.filter(in34).length, 3 - lead.length)).forEach((e) => lead.push(e));
+    const rest = rng.shuffle(P.filter((e) => !in34(e) && yanlis(e)));            // 3×4 dışından
+    const q = { prompt: 'Hangi açılım katlanınca bir küp olur?', stem: stem };
+    const r = finish(q, good, lead.concat(rest).slice(0, 8), lead);
+    q.meta = { good: good, kind: 'hangi', bad: r.shown.filter((_, i) => i !== q.answer) };
+    q.sim = goodE.key;                                                              // aynı açılım turda tekrar etmesin
+    q.key = q.options.map((o) => o.key).sort().join();                              // gövde hep aynı küp: soruyu şıklar belirler
+    q.explain = 'ABCD'[q.answer] + ' küp olur: ' +
+      (goodE.kusak ? 'dört kare kuşak gibi dolanır, biri üstte biri altta iki kare iki ucu kapatır.' : 'katlayınca 6 kare küpün 6 ayrı yüzü olur.') +
+      ' Öbürleri olmaz:' + q.options.map((o, i) => (i === q.answer ? '' : '<br>' + sik(i, r.shown[i], r.s))).join('');
+    return q;
+  }
+
+  B.GEN.net = function (rng, level) {
+    const H = hexominoes();
+    /* "Hangi açılım küp olur?" Orta (2026-12-09): bir ince çeldirici; eskiden üçü de inceydi ve dört açılımı kafada
+       katlamak Zor'daki "karşı yüz" sorusundan daha ağırdı (ilk gerçek veride 3 yanlışın 3'ü Orta'da).
+       "Hangisi küp OLMAZ?" (2026-12-09, çeşit): üç şık gerçek açılım, biri değil. Kolay'da yok.
+       Kolay, Orta ve Zor'un bu iki biçimi 2026-12-10'dan beri netKO'da (çeldirici dengesi); aşağıdaki eski "hangi" dalı
+       yalnız 4. kademede çalışır. */
+    const bicim = level === 2 ? (rng.chance(0.35) ? 'olmaz' : 'hangi') : level === 3 ? rng.pick(['hangi', 'karsi', 'olmaz']) : 'hangi';
+    if (level <= 2 || (level === 3 && bicim !== 'karsi')) return netKO(rng, level, bicim);
     if (bicim === 'hangi') {
       const good = rng.pick(H.valid), uniq = (pool) => { const seen = new Set(), out = []; rng.shuffle(pool).forEach((cells) => { const k = freeKey(cells); if (!seen.has(k)) { seen.add(k); out.push(cells); } }); return out; };
       const cand = level === 1 ? uniq(H.easy) : level === 2 ? uniq(H.hard).slice(0, 1).concat(uniq(H.easy)) : uniq(H.hard);
@@ -924,7 +1043,7 @@
     return Q.finish(rng, q, Q.num(label[ans]), rng.shuffle(blocked).map((i) => Q.num(label[i])));
   };
 
-  B.Net = { fold: fold, foldFaces: foldFaces, hexominoes: hexominoes, freeKey: freeKey, connected: connected, normalize: normalize };
+  B.Net = { fold: fold, foldFaces: foldFaces, hexominoes: hexominoes, freeKey: freeKey, connected: connected, normalize: normalize, tur: netTur };
 
   if (typeof module !== 'undefined') module.exports = B;
 })(typeof window !== 'undefined' ? window : globalThis);

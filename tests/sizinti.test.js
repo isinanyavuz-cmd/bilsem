@@ -194,3 +194,42 @@ test('simetri: doğru şık tek simetrik şık değil (verilen yarıyla karşıl
     assert.ok(symmetric.length >= 3, 'düzey ' + lv + ' tohum ' + seed + ': yalnız ' + symmetric.length + ' simetrik şık');
   }
 });
+
+/* Küp açılımı, kör kutu tahmincisi (2026-12-10): şıkkın yalnız görünüşünden (kare sayısı, sınırlayıcı kutu kısa×uzun
+   kenar, en uzun sıra) doğru olma oranı soruların ilk yarısında öğrenilir, ikinci yarısında en yüksek oranlı şık seçilir.
+   Soru biçimi ("olur" / "olmaz") da özelliğe katılır: çocuk soruyu okur. Eskiden Kolay'da "3×4 kutuya sığanı seç"
+   %97 tutuyordu (Orta %90, Zor %67, biçime göre). Şans %25; sınır %45. */
+const KUTU_N = 3000, KUTU_LIMIT = 0.45;
+function kutuOzellik(key) {
+  const cells = key.slice(1).split(';').filter(Boolean).map((s) => s.split(',').map(Number));
+  const R = Math.max(...cells.map((c) => c[0])) - Math.min(...cells.map((c) => c[0])) + 1, C = Math.max(...cells.map((c) => c[1])) - Math.min(...cells.map((c) => c[1])) + 1;
+  const set = new Set(cells.map((c) => c.join(',')));
+  let run = 1;
+  cells.forEach((c) => [[0, 1], [1, 0]].forEach((d) => { let n = 1; while (set.has((c[0] + d[0] * n) + ',' + (c[1] + d[1] * n))) n++; run = Math.max(run, n); }));
+  return cells.length + '|' + Math.min(R, C) + 'x' + Math.max(R, C) + '|' + run;
+}
+function korKutu(level) {
+  const data = [];
+  for (let i = 0; i < KUTU_N; i++) {
+    const q = B.generate('net', level, new B.RNG(1000003 + 7919 * i));
+    if (!q.options.every((o) => /^n\d/.test(o.key) && o.key.includes(';'))) continue;     // karşı yüz sorusu: şıklar renk
+    data.push({ F: q.options.map((o) => q.prompt + '#' + kutuOzellik(o.key)), a: q.answer });
+  }
+  const half = Math.floor(data.length / 2), cnt = {};
+  data.slice(0, half).forEach((d) => d.F.forEach((f, j) => { const c = cnt[f] || (cnt[f] = [0, 0]); c[0] += j === d.a ? 1 : 0; c[1]++; }));
+  const oran = (f) => (cnt[f] ? (cnt[f][0] + 0.25) / (cnt[f][1] + 1) : 0.25);
+  let hit = 0;
+  data.slice(half).forEach((d) => {
+    const sc = d.F.map(oran), m = Math.max(...sc), best = sc.map((v, j) => (v === m ? j : -1)).filter((j) => j >= 0);
+    if (best.includes(d.a)) hit += 1 / best.length;
+  });
+  return { acc: hit / (data.length - half), n: data.length };
+}
+
+test('küp açılımı: kör kutu tahmincisi (kare sayısı + kutu + en uzun sıra) şansa yakın', () => {
+  for (const lv of B.LEVELS) {
+    const r = korKutu(lv);
+    assert.ok(r.n >= 1500, 'net s' + lv + ': yeterli açılım sorusu yok');
+    assert.ok(r.acc < KUTU_LIMIT, 'net s' + lv + ': görünüşten tahmin %' + Math.round(r.acc * 100) + ' isabet ediyor');
+  }
+});
