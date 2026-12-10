@@ -3,6 +3,27 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-10
+
+Codex geliştirme raporu ile 9 Aralık akşamı yapılanların karşılaştırmasından çıkan ilk üç iş (Sinan onayı).
+
+### Usta listesinden dört tür bekletildi
+- Aynısını Bul, Görsel Hafıza, Mini Sudoku ve Terazi'de Usta turu kapatıldı (`B.USTA_BEKLE`). Bu türlerin 4. kademe
+  soruları Zor'dan fazla düşünme adımı istemiyor: Sudoku'da hedef kare 2.000 sorunun 1.412'sinde tek satır ya da
+  sütunla çıkıyor (Zor'da hiç), Görsel Hafıza yalnız 9 nesne, Aynısını Bul yalnız daha büyük ızgara (dizi dalı hata
+  verip kayboluyor), Terazi Zor'da da gelen aile. Dal düzeltilince geri alınır.
+- Kazanılmış usta işareti ve kayıtlı cevaplar silinmez. Usta turu olan tür sayısı 12'den 8'e indi.
+
+### Deneme günü
+- Deneme günü günün tek işi kısa denemedir; Günün Görevi'nin yerine geçer (önce ısınma, sonra deneme geri alındı).
+  Yol tek duraklı olur, deneme bitince "Bugünlük tamam".
+- Sınava son 21 günde kısa deneme 3 günde bir yerine 6 günde bir (en çok 3 deneme). Sınav günü girilmemişse
+  eskisi gibi 3 günde bir.
+
+### Eski metinler
+- README (30 tür, üç kademe, 5 soruluk tur, şifresiz veli paneli), `js/seviye.js` üst yorumu (%70, 0,405, 0,85) ve
+  veli panelindeki "MEB kılavuzunda duyurulur" notu düzeltildi.
+
 ## 2026-12-09 (akşam) · PR 80
 
 Yeni cevap biçimleri ve yeni şekiller (araştırma raporu S-05 ve S-04'ün ilk adımı).

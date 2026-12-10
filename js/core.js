@@ -286,14 +286,19 @@
     return Array.from({ length: n }, (_, i) => ({ type: type, level: i < kolay ? 1 : i < kolay + orta ? 2 : 3 }));
   };
 
-  /* Usta turu (2026-12-09; dalga 1 ile 12 tür): bölümde 3 yıldız alındıktan sonra açılan daha zor tur. Yalnız USTA listesindeki türlerde.
+  /* Usta turu (2026-12-09; dalga 1 ile, 2026-12-10'dan beri 8 tür): bölümde 3 yıldız alındıktan sonra açılan daha zor tur. Yalnız USTA listesindeki türlerde.
      Sorular 4. kademe dalından (USTA_ZOR türlerinde Zor kademede {usta:true} aileleri). Cevaplar kayda USTA_LV (4) kademesiyle yazılır (js/seviye.js):
      Usta'da zorlanmak seviyeyi düşürmez, önerilen kademe en çok Zor kalır.
      Yıldızı ve kilidi değiştirmez; USTA_PASS oranında doğru (5'te 4) bölüme usta işareti kazandırır. */
-  /* Dalga 1 (2026-12-09, araştırma raporu M-02): bu on türün 4. kademe dalı Zor'la hiç çakışmıyor; Usta sorusu o daldan
-     gelir. Şekil Tablosu ve Şeffaf Kâğıt, Zor kademede {usta:true} ile seçilen ailelerle kalır (USTA_ZOR). */
+  /* Dalga 1 (2026-12-09, araştırma raporu M-02): bu türlerin 4. kademe dalı Zor'la hiç çakışmıyor; Usta sorusu o daldan
+     gelir. Şekil Tablosu ve Şeffaf Kâğıt, Zor kademede {usta:true} ile seçilen ailelerle kalır (USTA_ZOR).
+     2026-12-10: dört tür listeden çıkarıldı (USTA_BEKLE); 4. kademe dalları Zor'dan fazla düşünme adımı istemiyor
+     (ölçüm: sudoku'da hedef 2.000 sorunun 1.412'sinde tek satır ya da sütunla çıkıyor, Zor'da hiç; memory yalnız 9 nesne;
+     same'de dizi dalı hata verip kayboluyor, kalan yalnız daha büyük ızgara; balance Zor'da da gelen aile).
+     Dal düzeltilince tür USTA'ya geri alınır. Kazanılmış usta işareti ve 4. kademe cevapları kayıtta durur. */
   Bilsem.USTA_ZOR = ['matrix', 'overlay'];
-  Bilsem.USTA = Bilsem.USTA_ZOR.concat(['stack', 'parts', 'diff', 'same', 'memory', 'sudoku', 'code', 'path', 'balance', 'span']);
+  Bilsem.USTA_BEKLE = ['same', 'memory', 'sudoku', 'balance'];
+  Bilsem.USTA = Bilsem.USTA_ZOR.concat(['stack', 'parts', 'diff', 'code', 'path', 'span']);
   Bilsem.USTA_PASS = 0.8;
   Bilsem.USTA_LV = 4;   // Usta cevabının kayıttaki kademesi
   Bilsem.ustaNeed = (n) => Math.ceil(n * Bilsem.USTA_PASS - 1e-9);

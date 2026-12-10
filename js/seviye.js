@@ -4,9 +4,9 @@
    Model: yetenek θ, 1 (Kolay) ile 4.9 arasında bir sayıdır; tam kısmı önerilen kademedir (en çok 3, Zor).
    Usta turu cevapları kayda 4. kademe olarak yazılır (2026-12-09, rapor M-01): Usta'da zorlanmak seviyeyi düşürmez,
    başarı ise θ'yı Zor'un üstüne taşır. Usta cevabı olmayan konuda θ eskisi gibi en çok 3.9 olur.
-   θ = L iken L kademesindeki bir soruyu doğru yapma olasılığı %75'tir. Dört şıklı sorularda şans payı %25 olduğu için
-   olasılık hiçbir zaman %25'in altına inmez:  P(doğru | L) = 0.25 + 0.75 · σ(EGIM · (θ − L) + ln 2)
-   Her cevap bir "puan" taşır: yanlış 0; doğru 1, ama çok uzun süren doğru biraz daha az (en az 0.7). Yani hızlı ve doğru
+   θ = L iken L kademesindeki bir soruyu doğru yapma olasılığı yaklaşık %70'tir. Dört şıklı sorularda şans payı %25 olduğu için
+   olasılık hiçbir zaman %25'in altına inmez:  P(doğru | L) = 0.25 + 0.75 · σ(EGIM · (θ − L) + 0.405)
+   Her cevap bir "puan" taşır: yanlış 0; doğru 1, ama çok uzun süren doğru biraz daha az (en az 0.85); ipucuyla bulunan doğru 0.5. Yani hızlı ve doğru
    cevap yeteneğin kanıtıdır, uzun düşünülerek bulunan doğru da sayılır ama biraz daha az.
    Az veride aşırı tepki vermesin diye θ bir ön kabulden (prior: çalışılan kademe) başlar ve ancak yeterli kanıt birikince ondan uzaklaşır.
    Son cevaplar daha ağır basar (yarı ömür 20 cevap); böylece çocuk geliştikçe tahmin de güncellenir.

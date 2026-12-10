@@ -20,8 +20,8 @@ test('sayı şeridi: yalnız Usta sorularında ve bütün şıklar sayıysa; yaz
     pay[t] = n / 200;
   });
   ['diff', 'code'].forEach((t) => assert.strictEqual(pay[t], 1, t));
-  assert.ok(pay.balance > 0.5 && pay.stack > 0.3, JSON.stringify(pay));
-  ['matrix', 'same', 'path'].forEach((t) => assert.strictEqual(pay[t], 0, t));
+  assert.ok(pay.stack > 0.3, JSON.stringify(pay));
+  ['matrix', 'path'].forEach((t) => assert.strictEqual(pay[t], 0, t));
   // Usta dışında hiç kullanılmaz (bölüm turları, Günün Görevi, deneme dört şıklı kalır)
   ['cubes', 'count', 'diff', 'code', 'fruit'].forEach((t) => {
     for (let s = 1; s <= 50; s++) for (const lv of [1, 2, 3]) assert.ok(!B.seritMi(B.generate(t, lv, new B.RNG(s))), t + lv);

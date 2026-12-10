@@ -640,10 +640,13 @@ test('usta turu: Şekil Tablosu ve Şeffaf Kâğıt\'ta sorular Zor\'un en zor a
   for (let seed = 1; seed <= 100; seed++) assert.ok(['latin3', 'sum', 'union', 'ceyrek', 'nokta'].includes(gen('matrix', 3, seed).meta.kind));
 });
 
-test('usta dalga 1: on tür 4. kademe dalından, tur içinde soru tekrarı yok, Zor\'la çakışma yok', () => {
-  const dalga = ['stack', 'parts', 'diff', 'same', 'memory', 'sudoku', 'code', 'path', 'balance', 'span'];
+test('usta dalga 1: altı tür 4. kademe dalından, tur içinde soru tekrarı yok, Zor\'la çakışma yok', () => {
+  const dalga = ['stack', 'parts', 'diff', 'code', 'path', 'span'];
   assert.deepStrictEqual(B.USTA.slice().sort(), B.USTA_ZOR.concat(dalga).sort());
   ['fruit', 'machine', 'equiv', 'roll', 'net'].forEach((t) => assert.ok(!B.USTA.includes(t), t + ' şimdilik Usta\'ya uygun değil'));
+  // 2026-12-10: 4. kademe dalı Zor'dan fazla düşünme adımı istemeyen dört tür bekletiliyor
+  assert.deepStrictEqual(B.USTA_BEKLE.slice().sort(), ['balance', 'memory', 'same', 'sudoku']);
+  B.USTA_BEKLE.forEach((t) => assert.ok(!B.USTA.includes(t), t + ' dalı düzelene kadar Usta\'da değil'));
   dalga.forEach((t) => {
     assert.ok(B.catById(t), t);
     const sp = B.ustaSpecs(t, 5);
