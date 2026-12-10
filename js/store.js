@@ -17,7 +17,7 @@
   /* settings.pin: eski veli şifresinin özeti. Veli paneli artık şifresiz; alan yalnızca eski kayıtlar ve
      cihazlar arası birleştirme bozulmasın diye durur, hiçbir yerde okunmaz. */
   function blank() {
-    return { v: 3, settings: { denemeSinir: true, yonlendir: true, sinav: null, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: SIRA, tekrar: {}, tanit: {}, bilet: { n: 0, ids: [] }, ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { denemeSinir: true, yonlendir: true, sinav: null, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: SIRA, tekrar: {}, donus: {}, tanit: {}, bilet: { n: 0, ids: [] }, ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -115,6 +115,23 @@
       const e = t[k];
       if (!Bilsem.catById(k) || !e || typeof e.from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.from)) return;
       out[k] = { from: e.from, step: Math.max(0, Math.min(TEKRAR_GUN.length, Math.floor(Number(e.step) || 0))), at: Number(e.at) || 0 };
+    });
+    return out;
+  }
+  /* Doğruya dönüş (Codex M-02, 2026-12-10): türde son yardımsız doğrunun üstünden DONUS_ILK (7) gün geçince Günün Görevi'nde
+     bir yer o türe ayrılır, aynı türden yeni soru gelir ("Hatırlayalım"). Bu dönüş yardımsız doğru çözülürse türün aralığı
+     DONUS_SONRA (14) güne çıkar; yanlışsa yanlış tekrarı (1, 3, 7) başlar ve aralık 7'ye iner. Türde başka bir yerde verilen
+     yanlış da aralığı 7'ye indirir. Son yardımsız doğrunun günü cevap geçmişinden (damgalı cevaplar) okunur; ayrı saklanmaz.
+     Günde en çok bir dönüş sorusu (Günün Görevi bugün yeniden oynansa da). Yanlış tekrarı bekleyen tür dönüşe girmez.
+     Kayıt: donus[tür] = { ara: 7 | 14, gun: son dönüş sorusunun günü ('' hiç), at: zaman damgası } (birleştirmede en yeni at). */
+  const DONUS_ILK = 7, DONUS_SONRA = 14;
+  function normDonus(t) {
+    const out = {};
+    if (!t || typeof t !== 'object' || Array.isArray(t)) return out;
+    Object.keys(t).forEach((k) => {
+      const e = t[k];
+      if (!Bilsem.catById(k) || !e || typeof e !== 'object') return;
+      out[k] = { ara: Number(e.ara) === DONUS_SONRA ? DONUS_SONRA : DONUS_ILK, gun: gunMu(e.gun) ? e.gun : '', at: Number(e.at) || 0 };
     });
     return out;
   }
@@ -233,6 +250,7 @@
         out.epoch = Number(out.epoch) || 0;
         out.badges = out.badges && typeof out.badges === 'object' && !Array.isArray(out.badges) ? out.badges : {};
         out.tekrar = normTekrar(out.tekrar);
+        out.donus = normDonus(out.donus);
         out.tanit = normTanit(out.tanit);
         const bl = out.bilet && typeof out.bilet === 'object' ? out.bilet : {};
         out.bilet = { n: Math.max(0, Math.floor(Number(bl.n) || 0)), ids: (Array.isArray(bl.ids) ? bl.ids : []).filter((k, i, a) => Bilsem.catById(k) && a.indexOf(k) === i) };
@@ -336,6 +354,11 @@
     Object.keys(older.tekrar || {}).forEach((k) => {
       const o = older.tekrar[k], n = out.tekrar[k];
       if (!n || (o.at || 0) > (n.at || 0)) out.tekrar[k] = Object.assign({}, o);
+    });
+    out.donus = Object.assign({}, out.donus || {});
+    Object.keys(older.donus || {}).forEach((k) => {
+      const o = older.donus[k], n = out.donus[k];
+      if (!n || (o.at || 0) > (n.at || 0)) out.donus[k] = Object.assign({}, o);
     });
     out.tanit = Object.assign({}, older.tanit || {}, out.tanit || {});
     // keşif bileti: kullanılan bilet sayısı büyük olan, keşfedilen bölümlerin birleşimi
@@ -654,6 +677,36 @@
       if (!Bilsem.catById(id)) return;
       this.data.tekrar = this.data.tekrar || {};
       this.data.tekrar[id] = { from: today || dayKey(), step: 0, at: Date.now() };
+      const dn = this.data.donus = this.data.donus || {};
+      if (dn[id] && dn[id].ara !== DONUS_ILK) dn[id] = { ara: DONUS_ILK, gun: dn[id].gun || '', at: Date.now() };
+    },
+    /* Türün son yardımsız doğru cevabının günü (damgalı geçmişten); yoksa null. */
+    sonDogru(id) {
+      const h = ((this.data.cats[id] || {}).hist || []).filter((x) => Array.isArray(x) && x[1] && !x[3] && Number(x[4]) > 0);
+      return h.length ? dayKey(new Date(Number(h[h.length - 1][4]))) : null;
+    },
+    /* Bugün dönüş sorusu gelecek tür (yoksa null). Aday: son yardımsız doğrusunun üstünden aralığı (7 ya da 14 gün) geçmiş,
+       yanlış tekrarı beklemeyen tür. En uzun süredir görülmeyen önce (eski "uzun zaman oldu" yeriyle aynı sıra, hiçbir tür geri kalmasın); eşitlikte asıl tür, sonra kimlik (aynı gün aynı sonuç). */
+    donusAday(today, haric) {
+      today = today || dayKey(new Date(Date.now()));
+      const dn = this.data.donus || {}, t = this.data.tekrar || {}, last = this.lastSeen();
+      if (Object.keys(dn).some((k) => dn[k].gun === today)) return null;
+      const ad = Bilsem.CATS.map((c) => {
+        const g = this.sonDogru(c.id);
+        if (!g || (haric && haric.indexOf(c.id) >= 0) || (t[c.id] && tekrarDue(t[c.id]))) return null;
+        const ara = (dn[c.id] && dn[c.id].ara) || DONUS_ILK, gun = gunFark(g, today);
+        return gun >= ara ? { id: c.id, son: last[c.id], core: c.core ? 1 : 0 } : null;
+      }).filter(Boolean);
+      ad.sort((a, b) => a.son - b.son || b.core - a.core || a.id.localeCompare(b.id));
+      return ad.length ? ad[0].id : null;
+    },
+    /* Dönüş sorusu cevaplandı: yardımsız doğruysa aralık 14 güne çıkar; ipucuyla doğruysa aralık aynı kalır;
+       yanlışsa yanlış tekrarı başlar (miss) ve aralık 7'ye iner. */
+    donusAnswer(id, ok, hint, today) {
+      today = today || dayKey(new Date(Date.now()));
+      const dn = this.data.donus = this.data.donus || {}, ara = (dn[id] && dn[id].ara) || DONUS_ILK;
+      if (!ok) this.miss(id);
+      dn[id] = { ara: !ok ? DONUS_ILK : hint ? ara : DONUS_SONRA, gun: today, at: Date.now() };
     },
     /* Günün Görevi'ndeki tekrar sorusu cevaplandı: doğruysa sonraki adım (üçüncüden sonra bitti), yanlışsa baştan. */
     reviewAnswer(id, ok, today) {
@@ -701,13 +754,17 @@
     },
     /* Günün görevi: az çalışılan ve zorlanılan kategoriler daha sık gelir. Tekrar zamanı gelen türler (planlı tekrar)
        önce yerleşir: n sorunun en çok %60'ı (5 soruda 3; 2026-12-09'a kadar %40), `tekrar: true` işaretli.
-       Sonra (5 ve daha uzun görevde) bir yer, en az bir kez çözülmüş türler arasında en uzun süredir görülmeyene ayrılır
+       Sonra (5 ve daha uzun görevde) bir yer doğruya dönüşe (donusAday, `donus: true`); dönüş yoksa en az bir kez çözülmüş
+       türler arasında en uzun süredir görülmeyene ayrılır
        (rapor M-03: doğru yapılan türe de geri dönülsün); 7 günden eskiyse `uzun: true` işaretli.
        Kalan yerler ağırlıklı çekilir: son cevaplarda zorlanılan tür 4 kata kadar sık gelir. Kademe: gorevKademe. */
     dailyPlan(rng, n) {
       const due = this.dueReviews().slice(0, Math.max(1, Math.floor(n * 0.6)));
       const plan0 = due.map((id) => ({ type: id, level: this.gorevKademe(id, rng), tekrar: true }));
-      if (n >= 5 && plan0.length < n) {
+      /* Bir yer doğruya dönüşe ayrılır (vadesi gelen tür varsa); yoksa en uzun süredir görülmeyen türe. */
+      const dId = n >= 5 && plan0.length < n ? this.donusAday(null, due) : null;
+      if (dId) plan0.push({ type: dId, level: this.gorevKademe(dId, rng), donus: true });
+      else if (n >= 5 && plan0.length < n) {
         const last = this.lastSeen();
         const aday = rng.shuffle(Bilsem.CATS.map((c) => c.id).filter((id) => due.indexOf(id) < 0 && (this.data.cats[id] || {}).seen > 0))
           .sort((a, b) => last[a] - last[b]);
@@ -771,7 +828,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
+  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -3,6 +3,24 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-10 (2)
+
+Codex raporunun takip önerileri (T-01, M-02; buradaki kimlikler Codex raporununkiler).
+
+### Veli panelinde haftalık kart (T-01)
+- Veli paneli "Bu hafta" kartıyla açılır: son 7 günde çalışılan gün ve ortanca süre, cevap ve doğru oranı (önceki
+  7 günle), 7+ gün ara verilen türlere dönüşte yardımsız doğru, zorlandığı tür, karar için erken olan türler,
+  son deneme (doğru/yanlış/boş ayrı), tek öneri.
+- Bir türe hüküm için en az 8 cevap ve 2 ayrı gün gerekir (eskiden 5 cevap, gün şartı yoktu). Kural haritada,
+  grafiklerde ve veli panelindeki zayıf/güçlü listesinde de aynı. Kartta tür kararı son 4 haftadaki yardımsız,
+  Usta olmayan cevaplara bakar. Damgasız eski cevaplar haritada tek gün sayılır, karta girmez.
+
+### Doğruya 7 ve 14 gün sonra dönüş (M-02)
+- Günün Görevi'nde bir yer, son yardımsız doğrusunun üstünden 7 gün geçmiş türe ayrılır ("Hatırlayalım", yeni soru).
+  Yardımsız doğruysa aralık 14 güne çıkar; yanlışsa yanlış tekrarı (1, 3, 7) başlar ve aralık 7'ye iner. Günde en çok
+  bir dönüş; yanlış tekrarı bekleyen tür girmez. Vadesi gelen yoksa eski "Uzun zaman oldu" yeri sürer.
+- Deneme günü kuralı değişmedi (deneme günü Günün Görevi yerine deneme).
+
 ## 2026-12-10
 
 Codex geliştirme raporu ile 9 Aralık akşamı yapılanların karşılaştırmasından çıkan ilk üç iş (Sinan onayı).

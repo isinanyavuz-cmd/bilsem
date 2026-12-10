@@ -7,7 +7,11 @@
   'use strict';
   const Bilsem = root.Bilsem = root.Bilsem || {};
 
-  const MIN_TYPE = 5;          // bir tür hakkında yorum yapmak için en az cevap
+  /* Bir tür hakkında yorum için en az MIN_TYPE cevap ve en az MIN_GUN ayrı gün (Codex T-01, 2026-12-10: 5 cevapla tek bir
+     günde "güçlü/zorlanıyor" denmesin; bir cevap etiketi değiştiriyordu). Gün, cevabın damgasından (hist[4]) bulunur;
+     damgasız eski cevaplar (2026-12-09'dan önce) hepsi birlikte bir gün sayılır, çünkü damgalı cevaplardan öncedir. */
+  const MIN_TYPE = 8;
+  const MIN_GUN = 2;
   /* Seviye adı: Usta cevaplarıyla θ 4'ü geçtiyse "Usta", yoksa kademe adı (js/seviye.js) */
   const lvName = (e) => (Bilsem.Seviye && Bilsem.Seviye.adi ? Bilsem.Seviye.adi(e) : Bilsem.LEVEL_NAMES[e.level]);
   const MIN_ALL = 60;          // genel tablo için "yeterli veri" sayılan cevap
@@ -19,6 +23,22 @@
     if (!a.length) return null;
     const s = a.slice().sort((x, y) => x - y), m = s.length >> 1;
     return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  const p2 = (n) => (n < 10 ? '0' : '') + n;
+  function gunOf(ms) { const d = new Date(ms); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  /* Türün cevaplarının dağıldığı ayrı gün sayısı (damgasız cevaplar bir gün sayılır; geçmiş yoksa ama cevap varsa 1) */
+  function gunSay(hist, seen) {
+    const g = {};
+    let eski = false;
+    hist.forEach((h) => { if (Number(h[4]) > 0) g[gunOf(Number(h[4]))] = 1; else eski = true; });
+    const n = Object.keys(g).length + (eski ? 1 : 0);
+    return n || (seen ? 1 : 0);
+  }
+  /* Türe hüküm verilebilir mi: en az MIN_TYPE cevap, en az MIN_GUN ayrı gün */
+  function yeterli(d) {
+    d = d || {};
+    const hist = (Array.isArray(d.hist) ? d.hist : []).filter((h) => Array.isArray(h));
+    return (d.seen || 0) >= MIN_TYPE && gunSay(hist, d.seen || 0) >= MIN_GUN;
   }
   const speedOf = (sec) => (sec == null ? null : sec <= FAST ? 'hizli' : sec <= SLOW ? 'normal' : 'yavas');
 
@@ -35,15 +55,16 @@
       const allSec = timed.length ? median(timed.map((h) => h[2])) : seen ? (d.ms || 0) / seen / 1000 : null;
       const fastWrong = timed.filter((h) => !h[1] && h[2] < RUSH).length;
       const acc = seen ? ok / seen : null;
+      const gun = gunSay(hist, seen), yeter = seen >= MIN_TYPE && gun >= MIN_GUN;
       let status = 'yok';
-      if (seen >= MIN_TYPE) {
+      if (yeter) {
         if (acc < WEAK) status = 'zayif';
         else if (acc >= GOOD && e && e.theta >= 2) status = 'guclu';
         else status = 'orta';
       } else if (seen > 0) status = 'az';
       return {
         id: c.id, name: c.name, area: c.area, core: !!c.core, seen: seen, ok: ok, acc: acc, avgSec: seen ? (d.ms || 0) / seen / 1000 : null,
-        n: hist.length, timed: timed.length, okSec: okSec == null ? null : Math.round(okSec), sec: allSec == null ? null : Math.round(allSec),
+        n: hist.length, gun: gun, yeter: yeter, timed: timed.length, okSec: okSec == null ? null : Math.round(okSec), sec: allSec == null ? null : Math.round(allSec),
         speed: speedOf(okSec), rush: timed.length >= 5 && fastWrong / timed.length >= 0.2, fastWrong: fastWrong, est: e, status: status,
         lastLevel: hist.length ? hist[hist.length - 1][0] : null,
       };
@@ -80,12 +101,12 @@
     types.filter((t) => t.status === 'zayif').sort((a, b) => (b.core - a.core) || (a.acc - b.acc)).forEach((t) => add(t, 'doğruluk %' + Math.round(t.acc * 100) + ', Kolay kademeden ipucuyla tekrar'));
     types.filter((t) => t.rush).forEach((t) => add(t, 'hızlı verilen yanlışlar var; soruyu sonuna kadar okusun'));
     types.filter((t) => t.core && (t.status === 'yok' || t.status === 'az')).forEach((t) => add(t, t.seen ? 'yalnızca ' + t.seen + ' soru çözüldü' : 'hiç çalışılmadı; sınavda sık çıkan tür'));
-    types.filter((t) => t.status !== 'zayif' && t.speed === 'yavas' && t.seen >= MIN_TYPE).forEach((t) => add(t, 'doğru ama yavaş (' + t.okSec + ' sn); aynı kademede hız çalışması'));
+    types.filter((t) => t.status !== 'zayif' && t.speed === 'yavas' && t.yeter).forEach((t) => add(t, 'doğru ama yavaş (' + t.okSec + ' sn); aynı kademede hız çalışması'));
 
     /* kısa Türkçe özet: yalnızca yeterli verisi olan alanlar için hüküm */
     const lines = [];
     // alan hükmü: en az 20 cevap ve en az iki türde yeterli veri
-    const enough = areas.filter((a) => a.seen >= 20 && a.types.filter((t) => t.seen >= MIN_TYPE).length >= 2);
+    const enough = areas.filter((a) => a.seen >= 20 && a.types.filter((t) => t.yeter).length >= 2);
     const strong = enough.filter((a) => a.status === 'guclu').map((a) => a.name);
     const weak = enough.filter((a) => a.status === 'zayif').map((a) => a.name);
     const slow = enough.filter((a) => a.speed === 'yavas').map((a) => a.name);
@@ -103,7 +124,7 @@
     const none = areas.filter((a) => enough.indexOf(a) < 0).map((a) => a.name);
     if (none.length) lines.push(list(none) + ' alanında henüz yorum yapacak kadar cevap yok.');
 
-    return { types: types, areas: areas, buckets: buckets, overall: overall, total: total, timedN: timedN, enough: total >= MIN_ALL && types.filter((t) => t.seen >= MIN_TYPE).length >= 8, rec: rec, summary: lines };
+    return { types: types, areas: areas, buckets: buckets, overall: overall, total: total, timedN: timedN, enough: total >= MIN_ALL && types.filter((t) => t.yeter).length >= 8, rec: rec, summary: lines };
   }
 
   /* ---------- çizim ---------- */
@@ -136,8 +157,8 @@
         const t = a.types.find((x) => x.id === id), s = STAT[t.status];
         const info = t.seen ? '%' + P(t.acc) + ' doğru · ' + t.seen + ' soru' + (t.okSec != null ? ' · ' + t.okSec + ' sn' : '') : 'henüz soru yok';
         return '<div class="an-cell st-' + t.status + (t.core ? ' core' : '') + '" title="' + esc(t.name + ': ' + s.t + ', ' + info) + '">' +
-          '<span class="an-ic" aria-hidden="true">' + s.i + '</span><b>' + esc(t.name) + '</b><small>' + (t.seen >= MIN_TYPE ? '%' + P(t.acc) + (t.est ? ' · ' + lvName(t.est) : '') : t.seen ? t.seen + ' soru' : '—') +
-          (t.speed === 'yavas' && t.seen >= MIN_TYPE ? ' · yavaş' : '') + (t.rush ? ' · acele' : '') + '</small><span class="sr">' + s.t + '</span></div>';
+          '<span class="an-ic" aria-hidden="true">' + s.i + '</span><b>' + esc(t.name) + '</b><small>' + (t.yeter ? '%' + P(t.acc) + (t.est ? ' · ' + lvName(t.est) : '') : t.seen ? t.seen + ' soru' : '—') +
+          (t.speed === 'yavas' && t.yeter ? ' · yavaş' : '') + (t.rush ? ' · acele' : '') + '</small><span class="sr">' + s.t + '</span></div>';
       }).join('');
       const lv = a.est ? lvName(a.est) + ' ' + fmt1(a.est.theta) : a.seen ? 'seviye için az veri' : 'veri yok';
       return '<div class="an-area" style="--area: var(--a-' + a.id + ')"><div class="an-area-h">' + shapeIcon(a.id) + '<b>' + esc(a.formal) + '</b><span>' + lv +
@@ -145,7 +166,7 @@
         '<div class="an-cells">' + cells + '</div></div>';
     }).join('');
     const legend = '<div class="an-legend">' + ['guclu', 'orta', 'zayif', 'az', 'yok'].map((k) => '<span class="an-key st-' + k + '"><i aria-hidden="true">' + STAT[k].i + '</i>' + STAT[k].t + '</span>').join('') + '</div>';
-    const crit = '<p class="note">Güçlü: en az ' + MIN_TYPE + ' soruda %' + P(GOOD) + ' ve üstü doğru, seviye Orta ya da üstü. Zorlanıyor: %' + P(WEAK) + '\'ın altı. Az veri: ' + MIN_TYPE + '\'ten az soru; bu kutulara göre karar vermeyin. Kalın kenarlı kutular sınavda sık çıkan asıl türler. Her satır, o alandaki bölümlerin sırasıyla dizildi.</p>';
+    const crit = '<p class="note">Bir türe hüküm için en az ' + MIN_TYPE + ' cevap ve ' + MIN_GUN + ' ayrı gün gerekir. Güçlü: bu şartla %' + P(GOOD) + ' ve üstü doğru, seviye Orta ya da üstü. Zorlanıyor: %' + P(WEAK) + '\'ın altı. Az veri: ' + MIN_TYPE + '\'den az cevap ya da hepsi tek günde; bu kutulara göre karar vermeyin. Kalın kenarlı kutular sınavda sık çıkan asıl türler. Her satır, o alandaki bölümlerin sırasıyla dizildi.</p>';
     const ov = A.overall;
     const head = '<div class="an-theta">' + (ov ? '<b>' + lvName(ov) + '</b><span>genel yetenek tahmini θ = ' + fmt1(ov.theta) + ' (1 Kolay, 2 Orta, 3 Zor, 4 Usta) · ' + ov.n + ' cevaba göre</span>'
       : '<span>Genel yetenek tahmini için henüz yeterli cevap yok.</span>') + '</div>';
@@ -159,7 +180,7 @@
     const max = 60;
     const groups = A.areas.map((a) => {
       const rows = a.types.map((t) => {
-        const low = t.seen < MIN_TYPE;
+        const low = !t.yeter;
         const acc = t.acc == null ? '' : '<i class="an-fill' + (low ? ' low' : '') + '" style="width:' + Math.max(1, P(t.acc)) + '%"></i>';
         const sec = t.sec == null ? '' : '<i class="an-fill sec' + (t.timed < MIN_TYPE ? ' low' : '') + '" style="width:' + Math.max(1, Math.min(100, (t.sec / max) * 100)) + '%"></i>';
         return '<div class="an-row" title="' + esc(t.name + ': ' + (t.seen ? '%' + P(t.acc) + ' doğru, ' + t.seen + ' soru' : 'soru yok') + (t.sec != null ? ', ortanca süre ' + t.sec + ' sn' : '')) + '">' +
@@ -171,7 +192,7 @@
     }).join('');
     return '<div class="card an-types"><h2>Soru türlerine göre doğruluk ve süre</h2>' +
       '<div class="an-row an-hdr" aria-hidden="true"><span class="an-name"></span><span class="an-bar-h">Doğru cevap oranı <small>(çizgi: %70 hedef)</small></span><span></span><span class="an-bar-h">Cevap süresi, ortanca <small>(çizgiler: 12 ve 30 sn)</small></span><span></span></div>' +
-      groups + '<p class="note">Doğruluk bütün cevaplardan, süre son 40 cevaptan hesaplanır (0–60 sn ölçeği). Açık renkli çubuklar ' + MIN_TYPE + '\'ten az cevaba dayanır; kesin sayılmaz.</p></div>';
+      groups + '<p class="note">Doğruluk bütün cevaplardan, süre son 40 cevaptan hesaplanır (0–60 sn ölçeği). Açık renkli çubuklar ' + MIN_TYPE + '\'den az cevaba ya da tek güne dayanır; kesin sayılmaz.</p></div>';
   }
 
   /* 3a) Süre kovalarına göre doğruluk (sütun) */
@@ -221,13 +242,13 @@
     s += '<text class="ax" x="' + (L + pw / 2) + '" y="' + (H - 2) + '" text-anchor="middle">ortanca cevap süresi (saniye)</text>';
     pts.forEach((t) => {
       const x = X(t.sec), y = Y(t.acc);
-      s += '<g class="pt' + (t.seen < MIN_TYPE ? ' low' : '') + '" style="--area: var(--a-' + t.area + ')">' + mark(SHAPE[t.area], x, y, 5.5) +
+      s += '<g class="pt' + (!t.yeter ? ' low' : '') + '" style="--area: var(--a-' + t.area + ')">' + mark(SHAPE[t.area], x, y, 5.5) +
         '<title>' + esc(t.name) + ': %' + P(t.acc) + ' doğru, ' + t.sec + ' sn, ' + t.seen + ' soru</title></g>';
     });
     // yalnızca dikkat gerektiren noktalar adıyla yazılır (hepsini yazmak üst üste biner)
     // yazılar birbirinin üstüne binerse önce alta/üste kaydırılır, olmazsa o ad yazılmaz (adı aşağıdaki listede var)
     const boxes = [];
-    pts.filter((t) => t.seen >= MIN_TYPE && (t.acc < 0.7 || t.sec > 20)).sort((a, b) => a.acc - b.acc).slice(0, 5).forEach((t) => {
+    pts.filter((t) => t.yeter && (t.acc < 0.7 || t.sec > 20)).sort((a, b) => a.acc - b.acc).slice(0, 5).forEach((t) => {
       const x = X(t.sec), y = Y(t.acc), w = t.name.length * 6.2, right = x + 9 + w < W - R;
       const x0 = right ? x + 9 : x - 9 - w;
       const dy = [0, 12, -12].find((d) => !boxes.some((b) => x0 < b[0] + b[2] && b[0] < x0 + w && Math.abs(b[1] - (y + d)) < 12));
@@ -236,7 +257,7 @@
       s += '<text class="lbl" x="' + (right ? x + 9 : x - 9) + '" y="' + (y + dy + 4) + '" text-anchor="' + (right ? 'start' : 'end') + '">' + esc(t.name) + '</text>';
     });
     s += '</svg>';
-    const zone = (f) => pts.filter((t) => t.seen >= MIN_TYPE && f(t)).map((t) => t.name);
+    const zone = (f) => pts.filter((t) => t.yeter && f(t)).map((t) => t.name);
     const lists = [
       ['Hızlı ve doğru', zone((t) => t.sec <= 20 && t.acc >= 0.7)], ['Hızlı ama yanlış (acele?)', zone((t) => t.sec <= 20 && t.acc < 0.7)],
       ['Doğru ama yavaş', zone((t) => t.sec > 20 && t.acc >= 0.7)], ['Yavaş ve yanlış (zorlanıyor)', zone((t) => t.sec > 20 && t.acc < 0.7)],
@@ -252,15 +273,107 @@
     const who = opts.name || 'Çocuğun';
     let warn = '';
     if (!A.total) warn = '<div class="an-warn"><b>Henüz cevap yok.</b> Grafikler, alıştırma, Günün Görevi ve deneme sınavında verilen cevaplarla dolar.</div>';
-    else if (!A.enough) warn = '<div class="an-warn"><b>Az veri: ' + A.total + ' cevap.</b> Grafikler yön gösterir ama kesin sonuç için en az ' + MIN_ALL + ' cevap ve türlerin çoğunda ' + MIN_TYPE + '+ cevap gerekir (şu an ' + A.types.filter((t) => t.seen >= MIN_TYPE).length + ' türde). "Az veri" işaretli türlere göre karar vermeyin.</div>';
+    else if (!A.enough) warn = '<div class="an-warn"><b>Az veri: ' + A.total + ' cevap.</b> Grafikler yön gösterir ama kesin sonuç için en az ' + MIN_ALL + ' cevap ve türlerin çoğunda ' + MIN_TYPE + '+ cevap (en az ' + MIN_GUN + ' ayrı günde) gerekir (şu an ' + A.types.filter((t) => t.yeter).length + ' türde). "Az veri" işaretli türlere göre karar vermeyin.</div>';
     const tiles = '<div class="tiles"><div class="tile"><b>' + A.total + '</b><span>cevap (toplam)</span></div><div class="tile"><b>' + A.timedN + '</b><span>süresi kayıtlı cevap</span></div>' +
-      '<div class="tile"><b>' + A.types.filter((t) => t.seen >= MIN_TYPE).length + ' / ' + A.types.length + '</b><span>yeterli verisi olan tür</span></div>' +
+      '<div class="tile"><b>' + A.types.filter((t) => t.yeter).length + ' / ' + A.types.length + '</b><span>yeterli verisi olan tür</span></div>' +
       '<div class="tile"><b>' + (A.overall ? fmt1(A.overall.theta) : '—') + '</b><span>yetenek tahmini θ</span></div></div>';
     return warn + tiles + mapHtml(A, who) + typeChart(A) +
       '<div class="card an-time"><h2>Süre ve doğruluk</h2><div class="an-two">' + bucketChart(A) + scatter(A) + '</div>' +
       '<p class="note">Sınavda soru başına süre sınırlı. Sol üst bölge en iyisidir. Çok kısa sürede verilen yanlışlar acele ya da tahmin; uzun sürüp yanlış biten sorular seviyenin üstünde olabilir. Süreler son 40 cevaptan; eski cevapların süresi kayıtlı değil.</p></div>';
   }
 
-  Bilsem.Analiz = { compute: compute, html: html, MIN_TYPE: MIN_TYPE, MIN_ALL: MIN_ALL, BUCKETS: BUCKETS };
+  /* ---------- Haftalık veli kartı (Codex T-01, 2026-12-10) ----------
+     Veli panelini açınca ilk görülen kısa özet: son 7 gün (bugün dahil). Satırlar: çalışma günleri ve süre, cevaplar,
+     ara verilen türe dönüş, tür kararı, karar için erken olanlar, deneme, bu haftanın tek önerisi.
+     Tür kararı son HAFTA_TUR_GUN gündeki yardımsız (ipucusuz), Usta olmayan, damgalı cevaplara bakar; en az MIN_TYPE cevap
+     ve MIN_GUN ayrı gün yoksa hüküm verilmez ("karar için erken"). Damgasız eski cevaplar hangi güne ait bilinmediği için
+     bu karta girmez. Pay ve payda aynı kaynaktan (cevap geçmişi) gelir.
+     Dönüş: 7 ya da daha çok gün ara verilmiş türe gelen cevap (geçmişte bir önceki cevap en az DONUS_GUN gün önce).
+     hafta(data, today) saf hesaptır; haftaHtml(H) kartı kurar. */
+  const HAFTA_TUR_GUN = 28, DONUS_GUN = 7;
+  function gunEkle(key, n) { const p = key.split('-').map(Number); return gunOf(new Date(p[0], p[1] - 1, p[2] + n).getTime()); }
+  function gunMs(key) { const p = key.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]).getTime(); }
+  function hafta(data, today) {
+    const days = (data && data.days) || {}, cats = (data && data.cats) || {}, exams = (data && data.exams) || [];
+    const bas = gunEkle(today, -6), t0 = gunMs(bas), t1 = gunMs(gunEkle(today, 1));
+    const keys = [];
+    for (let i = 0; i < 7; i++) keys.push(gunEkle(bas, i));
+    const worked = (k) => !!(days[k] && days[k].n > 0);
+    const gunler = keys.filter(worked).length;
+    const oncekiGun = [7, 8, 9, 10, 11, 12, 13].map((i) => gunEkle(today, -i)).filter(worked).length;
+    const sureler = keys.filter((k) => worked(k) && days[k].sure > 0).map((k) => days[k].sure / 60);
+    const dk = sureler.length ? Math.round(median(sureler)) : null;
+
+    /* Cevap ve doğru toplamları gün sayaçlarından (days): tür geçmişi (hist) türde son 40 cevabı tuttuğu için yoğun bir
+       haftada eksik sayardı (Codex PR 82 incelemesi). Gün sayaçlarına Sayı Hafızası denemeleri de girer. */
+    const topla = (ks) => ks.reduce((a, k) => { const d = days[k]; if (d) { a.n += d.n || 0; a.ok += d.ok || 0; } return a; }, { n: 0, ok: 0 });
+    const bu = topla(keys), once = topla([7, 8, 9, 10, 11, 12, 13].map((i) => gunEkle(today, -i)));
+    const n = bu.n, ok = bu.ok, onceN = once.n, onceOk = once.ok;
+    let ipucu = 0;
+    const donus = { n: 0, ok: 0 }, tur = [];
+    const turBas = gunMs(gunEkle(today, -(HAFTA_TUR_GUN - 1)));
+    Bilsem.CATS.forEach((c) => {
+      const hist = ((cats[c.id] && cats[c.id].hist) || []).filter((h) => Array.isArray(h));
+      const g = {};
+      let tn = 0, tok = 0;
+      hist.forEach((h, i) => {
+        const t = Number(h[4]) || 0;
+        if (!t || t >= t1) return;
+        if (t >= t0) {
+          if (h[3]) ipucu++;
+          const prev = i > 0 ? Number(hist[i - 1][4]) || 0 : 0;
+          if (prev && t - prev >= DONUS_GUN * 864e5 - 36e5) { donus.n++; if (h[1] && !h[3]) donus.ok++; }
+        }
+        if (t >= turBas && !h[3] && h[0] <= 3) { tn++; if (h[1]) tok++; g[gunOf(t)] = 1; }
+      });
+      if (tn) tur.push({ id: c.id, name: c.name, core: !!c.core, n: tn, ok: tok, gun: Object.keys(g).length, yeter: tn >= MIN_TYPE && Object.keys(g).length >= MIN_GUN });
+    });
+    const karar = tur.filter((t) => t.yeter);
+    const zor = karar.filter((t) => t.ok / t.n < WEAK).sort((a, b) => (b.core - a.core) || (a.ok / a.n - b.ok / b.n));
+    const iyi = karar.filter((t) => t.ok / t.n >= GOOD).sort((a, b) => b.ok / b.n - a.ok / a.n || b.n - a.n);
+    const erken = tur.filter((t) => !t.yeter).sort((a, b) => (b.core - a.core) || (b.n - a.n));
+    const den = exams.filter((e) => e && e.date >= bas && e.date <= today).sort((a, b) => (a.at || 0) - (b.at || 0));
+    return { bas: bas, son: today, gunler: gunler, oncekiGun: oncekiGun, dk: dk, n: n, ok: ok, ipucu: ipucu, onceN: onceN, onceOk: onceOk,
+      donus: donus, karar: karar, zor: zor, iyi: iyi, erken: erken, deneme: den };
+  }
+  const AY = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  const tarih = (k) => { const p = k.split('-').map(Number); return p[2] + ' ' + AY[p[1] - 1]; };
+  const ad = (xs, k) => { xs = xs.slice(0, k); return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' ve ' + xs[xs.length - 1]; };
+  /* Kartın satırları: [{ k: anahtar, t: metin }]. Metinler düz yazı (HTML değil). */
+  function haftaSatir(H) {
+    const L = [], pc = (a, b) => Math.round((a / b) * 100);
+    L.push({ k: 'gun', t: H.gunler ? 'Son 7 günde ' + H.gunler + ' ayrı günde çalıştı' + (H.dk != null ? ', bir günde ortanca ' + H.dk + ' dakika' : '') + '. Önceki 7 günde ' + H.oncekiGun + ' gün.'
+      : 'Son 7 günde hiç çalışmadı' + (H.oncekiGun ? ' (önceki 7 günde ' + H.oncekiGun + ' gün)' : '') + '.' });
+    if (H.n) L.push({ k: 'cevap', t: H.n + ' cevap verdi (Sayı Hafızası dahil), %' + pc(H.ok, H.n) + '\'i doğru' + (H.ipucu ? ' (' + H.ipucu + ' soruda ipucu aldı)' : '') +
+      (H.onceN >= MIN_TYPE ? '. Önceki 7 günde %' + pc(H.onceOk, H.onceN) + ' (' + H.onceN + ' cevap).' : '.') });
+    L.push({ k: 'donus', t: H.donus.n ? 'En az ' + DONUS_GUN + ' gün ara verilen türlere dönünce gelen ' + H.donus.n + ' sorunun ' + H.donus.ok + '\'ini yardımsız çözdü.'
+      : 'Bu hafta ' + DONUS_GUN + ' günden uzun ara verilmiş bir türe dönülmedi.' });
+    if (H.zor.length) L.push({ k: 'zor', t: 'Zorlandığı tür: ' + H.zor.slice(0, 2).map((t) => t.name + ' (' + t.gun + ' ayrı günde ' + t.n + ' cevabın ' + t.ok + '\'i doğru)').join(', ') + '.' });
+    if (H.iyi.length) L.push({ k: 'iyi', t: 'Oturmuş görünen: ' + ad(H.iyi.map((t) => t.name), 4) + (H.iyi.length > 4 ? ' ve ' + (H.iyi.length - 4) + ' tür daha' : '') + ' (en az ' + MIN_TYPE + ' cevap, ' + MIN_GUN + '+ gün, %' + Math.round(GOOD * 100) + '+ doğru).' });
+    if (!H.karar.length) L.push({ k: 'erken', t: 'Hiçbir türde son 4 haftada ' + MIN_GUN + ' ayrı günde ' + MIN_TYPE + ' yardımsız cevap birikmedi; tür hakkında karar vermek için erken.' });
+    else if (H.erken.length) {
+      const e = H.erken[0];
+      L.push({ k: 'erken', t: e.name + ' için ' + (e.gun > 1 ? e.gun + ' ayrı günde' : 'tek günde') + ' yalnız ' + e.n + ' cevap var, karar vermek erken' + (H.erken.length > 1 ? ' (' + (H.erken.length - 1) + ' tür daha böyle).' : '.') });
+    }
+    const d = H.deneme[H.deneme.length - 1];
+    L.push({ k: 'deneme', t: d ? (H.deneme.length > 1 ? 'Bu hafta ' + H.deneme.length + ' deneme; sonuncusunda ' : 'Kısa denemede ') + d.n + ' sorudan ' + d.ok + ' doğru, ' + (d.n - d.ok - (d.blank || 0)) + ' yanlış, ' + (d.blank || 0) + ' boş.'
+      : 'Bu hafta deneme çözülmedi.' });
+    let o;
+    if (H.zor.length) o = 'Bu hafta bir ' + H.zor[0].name + ' sorusunu birlikte açın; önce kendisi anlatsın, "İlk neye baktın?" diye sorup dinleyin.';
+    else if (H.gunler < 2) o = 'Bu hafta az çalışıldı. Haftada 4 gün, günde 15-20 dakika Günün Görevi yeterli.';
+    else if (H.donus.n >= 4 && H.donus.ok / H.donus.n < 0.6) o = 'Ara verilen türlerde unutma var. Uygulama bu türleri 7 ve 14 gün sonra yeniden getiriyor; ek bir şey gerekmez, haftaya bu satıra yeniden bakın.';
+    else if (!H.karar.length) o = 'Karar için örnek birikiyor. Günün Görevi\'ne devam etmesi yeterli; haftaya bakın.';
+    else o = 'Belirgin bir zorlanma yok. Günlük akışla (Günün Görevi, sonra Usta ya da bölüm turu) devam edin.';
+    L.push({ k: 'oneri', t: o });
+    return L;
+  }
+  function haftaHtml(H) {
+    const L = haftaSatir(H);
+    return '<div class="card hafta-kart"><h2>Bu hafta <small>' + esc(tarih(H.bas) + ' – ' + tarih(H.son)) + '</small></h2><ul class="hafta-list">' +
+      L.map((x) => '<li class="hk-' + x.k + '">' + esc(x.t) + '</li>').join('') + '</ul>' +
+      '<p class="note">Tür kararı son 4 haftadaki yardımsız cevaplara bakar; bir türde en az ' + MIN_TYPE + ' cevap ve ' + MIN_GUN + ' ayrı gün yoksa hüküm verilmez.</p></div>';
+  }
+
+  Bilsem.Analiz = { compute: compute, html: html, hafta: hafta, haftaSatir: haftaSatir, haftaHtml: haftaHtml, yeterli: yeterli, gunSay: gunSay, MIN_TYPE: MIN_TYPE, MIN_GUN: MIN_GUN, MIN_ALL: MIN_ALL, BUCKETS: BUCKETS, DONUS_GUN: DONUS_GUN };
   if (typeof module !== 'undefined') module.exports = Bilsem.Analiz;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -21,7 +21,8 @@
         const lv = j < k / 2 ? 1 : 2;
         const okj = r() < acc ? 1 : 0;
         const t = Math.max(1.5, Math.round(sec * (okj ? 1 : id === 'shadow' ? 0.5 : 1.3) * (0.5 + r()) * 10) / 10);
-        hist.push([lv, okj, t]); ok += okj; ms += t * 1000;
+        // cevap anı: son 10 güne yayılır (tür kararı 2 ayrı gün ister); hep aynı başlangıçtan, sahte
+        hist.push([lv, okj, t, 0, Date.UTC(2026, 11, 1, 9) + Math.floor((j * 10) / Math.max(1, k)) * 864e5 + j * 6e4]); ok += okj; ms += t * 1000;
       }
       cats[id] = { seen: k, ok: ok, ms: ms, recent: hist.map((h) => h[1]).slice(-10), stars: [0, 0, 0], skill: 1, hist: hist.slice(-40), base: null };
     });
