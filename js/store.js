@@ -648,7 +648,7 @@
       const denemeBugun = (this.data.exams || []).some((e) => e.date === today), dd = this.denemeDurum(today);
       if (denemeBugun || (dd.ok && dd.kisa)) out.push({ id: 'is', is: { kind: 'exam', key: 'exam::deneme' }, tamam: denemeBugun });
       else {
-        out.push({ id: 'isinma', is: { kind: 'daily' }, tamam: !!d.daily });
+        out.push({ id: 'isinma', is: { kind: 'daily', key: 'daily::isinma' }, tamam: !!d.daily });   // anahtarsız durağın Başla düğmesi çalışmıyordu (2026-12-10)
         const is = d.y2 ? yolIs(d.y2) : this.yolIkinci();
         out.push({ id: 'is', is: is, tamam: !!d.y2 });
         out.push({ id: 'sec', secenek: this.yolSecenek(is, today), tamam: !!d.y3 });
