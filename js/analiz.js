@@ -296,7 +296,6 @@
   function hafta(data, today) {
     const days = (data && data.days) || {}, cats = (data && data.cats) || {}, exams = (data && data.exams) || [];
     const bas = gunEkle(today, -6), t0 = gunMs(bas), t1 = gunMs(gunEkle(today, 1));
-    const once0 = gunMs(gunEkle(today, -13));
     const keys = [];
     for (let i = 0; i < 7; i++) keys.push(gunEkle(bas, i));
     const worked = (k) => !!(days[k] && days[k].n > 0);
@@ -305,7 +304,12 @@
     const sureler = keys.filter((k) => worked(k) && days[k].sure > 0).map((k) => days[k].sure / 60);
     const dk = sureler.length ? Math.round(median(sureler)) : null;
 
-    let n = 0, ok = 0, ipucu = 0, onceN = 0, onceOk = 0;
+    /* Cevap ve doğru toplamları gün sayaçlarından (days): tür geçmişi (hist) türde son 40 cevabı tuttuğu için yoğun bir
+       haftada eksik sayardı (Codex PR 82 incelemesi). Gün sayaçlarına Sayı Hafızası denemeleri de girer. */
+    const topla = (ks) => ks.reduce((a, k) => { const d = days[k]; if (d) { a.n += d.n || 0; a.ok += d.ok || 0; } return a; }, { n: 0, ok: 0 });
+    const bu = topla(keys), once = topla([7, 8, 9, 10, 11, 12, 13].map((i) => gunEkle(today, -i)));
+    const n = bu.n, ok = bu.ok, onceN = once.n, onceOk = once.ok;
+    let ipucu = 0;
     const donus = { n: 0, ok: 0 }, tur = [];
     const turBas = gunMs(gunEkle(today, -(HAFTA_TUR_GUN - 1)));
     Bilsem.CATS.forEach((c) => {
@@ -316,10 +320,10 @@
         const t = Number(h[4]) || 0;
         if (!t || t >= t1) return;
         if (t >= t0) {
-          n++; if (h[1]) ok++; if (h[3]) ipucu++;
+          if (h[3]) ipucu++;
           const prev = i > 0 ? Number(hist[i - 1][4]) || 0 : 0;
           if (prev && t - prev >= DONUS_GUN * 864e5 - 36e5) { donus.n++; if (h[1] && !h[3]) donus.ok++; }
-        } else if (t >= once0) { onceN++; if (h[1]) onceOk++; }
+        }
         if (t >= turBas && !h[3] && h[0] <= 3) { tn++; if (h[1]) tok++; g[gunOf(t)] = 1; }
       });
       if (tn) tur.push({ id: c.id, name: c.name, core: !!c.core, n: tn, ok: tok, gun: Object.keys(g).length, yeter: tn >= MIN_TYPE && Object.keys(g).length >= MIN_GUN });
@@ -340,8 +344,8 @@
     const L = [], pc = (a, b) => Math.round((a / b) * 100);
     L.push({ k: 'gun', t: H.gunler ? 'Son 7 günde ' + H.gunler + ' ayrı günde çalıştı' + (H.dk != null ? ', bir günde ortanca ' + H.dk + ' dakika' : '') + '. Önceki 7 günde ' + H.oncekiGun + ' gün.'
       : 'Son 7 günde hiç çalışmadı' + (H.oncekiGun ? ' (önceki 7 günde ' + H.oncekiGun + ' gün)' : '') + '.' });
-    if (H.n) L.push({ k: 'cevap', t: H.n + ' soruya cevap verdi, %' + pc(H.ok, H.n) + '\'i doğru' + (H.ipucu ? ' (' + H.ipucu + ' soruda ipucu aldı)' : '') +
-      (H.onceN >= MIN_TYPE ? '. Önceki 7 günde %' + pc(H.onceOk, H.onceN) + ' (' + H.onceN + ' soru).' : '.') });
+    if (H.n) L.push({ k: 'cevap', t: H.n + ' cevap verdi (Sayı Hafızası dahil), %' + pc(H.ok, H.n) + '\'i doğru' + (H.ipucu ? ' (' + H.ipucu + ' soruda ipucu aldı)' : '') +
+      (H.onceN >= MIN_TYPE ? '. Önceki 7 günde %' + pc(H.onceOk, H.onceN) + ' (' + H.onceN + ' cevap).' : '.') });
     L.push({ k: 'donus', t: H.donus.n ? 'En az ' + DONUS_GUN + ' gün ara verilen türlere dönünce gelen ' + H.donus.n + ' sorunun ' + H.donus.ok + '\'ini yardımsız çözdü.'
       : 'Bu hafta ' + DONUS_GUN + ' günden uzun ara verilmiş bir türe dönülmedi.' });
     if (H.zor.length) L.push({ k: 'zor', t: 'Zorlandığı tür: ' + H.zor.slice(0, 2).map((t) => t.name + ' (' + t.gun + ' ayrı günde ' + t.n + ' cevabın ' + t.ok + '\'i doğru)').join(', ') + '.' });

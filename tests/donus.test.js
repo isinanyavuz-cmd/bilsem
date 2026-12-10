@@ -127,3 +127,13 @@ test('tür hükmü (harita): en az 8 cevap ve 2 ayrı gün', () => {
   assert.strictEqual(A.gunSay(e.hist, 10), 2);
   assert.strictEqual(A.yeterli({ seen: 10, ok: 9 }), false, 'geçmişi olmayan eski kayıt: gün bilinmiyor');
 });
+
+test('haftalık kart: toplamlar gün sayaçlarından, türde 40\'tan çok cevap olsa da eksik saymaz', () => {
+  const S2 = B.Store, data = U.blank();
+  S2.data = data;
+  for (let i = 0; i < 20; i++) withNow(T0 + i * 6e4, () => S2.recordAnswer('odd', 2, false, 5000));
+  for (let i = 0; i < 40; i++) withNow(T0 + (20 + i) * 6e4, () => S2.recordAnswer('odd', 2, true, 5000));
+  const H = A.hafta(S2.data, U.dayKey());
+  assert.strictEqual(H.n, 60);
+  assert.strictEqual(H.ok, 40);
+});
