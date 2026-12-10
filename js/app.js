@@ -341,6 +341,13 @@
     if (left <= 0) next();
   }
 
+  /* Olay kaydı (Store.olayEkle): cevabın bağlamı, sorunun biçimi (üretecin meta.mode ya da meta.kind değeri) ve seçilen şık.
+     Bağlam: d deneme, g Günün Görevi, k Karışık Usta, u Usta turu, b bölüm turu. Rakam şeridi ve kareye dokunda şık -1. */
+  function olayEk(it, bos) {
+    const m = (it.q && it.q.meta) || {}, bicim = typeof m.mode === 'string' ? m.mode : typeof m.kind === 'string' ? m.kind : '';
+    const baglam = ses.mode === 'exam' ? 'd' : ses.mode === 'daily' ? 'g' : ses.mode === 'karisik' ? 'k' : ses.usta ? 'u' : 'b';
+    return { baglam: baglam, bos: !!bos, bicim: bicim, sik: bos || it.serit || it.dokun || it.chosen == null ? -1 : it.chosen };
+  }
   function pick(i) {
     const it = cur();
     if (!it || view !== 'quiz' || it.intro || (it.q.memo && !it.memoSeen) || i >= it.q.options.length) return;   // çözümlü örnek açıkken (klavyeyle de) cevap verilmez
@@ -356,7 +363,7 @@
     it.msg = rng.pick(ok ? (it.q.level >= B.TOP ? PRAISE_ZOR : PRAISE) : CHEER);
     ses.combo = ok ? (ses.combo || 0) + 1 : 0;   // yanlışta sessizce sıfırlanır, "seri bozuldu" denmez
     it.combo = ok ? Odul.comboText(ses.combo) : '';
-    Store.recordAnswer(it.q.type, it.q.usta ? B.USTA_LV : it.q.level, ok, it.ms, !!it.hint);   // ipucuyla doğru seviyede yarım sayılır; Usta 4. kademe
+    Store.recordAnswer(it.q.type, it.q.usta ? B.USTA_LV : it.q.level, ok, it.ms, !!it.hint, olayEk(it));   // ipucuyla doğru seviyede yarım sayılır; Usta 4. kademe
     if (it.tekrar) Store.reviewAnswer(it.q.type, ok);   // planlı tekrar: doğruysa sonraki adım, yanlışsa baştan
     else if (it.donus) Store.donusAnswer(it.q.type, ok, !!it.hint);   // doğruya dönüş: yardımsız doğruysa sonraki 14 gün sonra
     else if (!ok) Store.miss(it.q.type);                 // yanlış yapılan tür 1, 3, 7 gün sonra tekrar gelir
@@ -384,9 +391,10 @@
       if (good) ok++;
       if (it.chosen == null) blank++;
       /* Denemede boş kalan (süresi dolan ya da geçilen) soru da yanlış olarak yazılır; süresi soruda geçen süre,
-         ölçülemediyse 60 sn. Böylece yetişilemeyen türler haritada olduğundan iyi görünmez. */
+         ölçülemediyse 60 sn. Böylece yetişilemeyen türler haritada olduğundan iyi görünmez. Olay listesinde ise sonucu
+         "boş" (2) olarak ayrı durur. */
       if (ses.mode === 'exam') {
-        Store.recordAnswer(it.q.type, it.q.level, good, it.chosen == null ? it.ms || EXAM_Q_SEC * 1000 : it.ms);
+        Store.recordAnswer(it.q.type, it.q.level, good, it.chosen == null ? it.ms || EXAM_Q_SEC * 1000 : it.ms, false, olayEk(it, it.chosen == null));
         if (!good) Store.miss(it.q.type);
       }
     });
@@ -435,7 +443,7 @@
     let n = 0;
     ses.items.forEach((it) => {
       if (it.chosen == null) return;
-      Store.recordAnswer(it.q.type, it.q.level, it.chosen === it.q.answer, it.ms);
+      Store.recordAnswer(it.q.type, it.q.level, it.chosen === it.q.answer, it.ms, false, olayEk(it));
       if (it.chosen !== it.q.answer) Store.miss(it.q.type);
       n++;
     });
@@ -1067,6 +1075,7 @@
     return '<div class="page parent">' +
       '<header class="parent-top"><button type="button" class="icon-btn" data-act="home" aria-label="Ana sayfaya dön">' + I.back + '</button><h1>Veli paneli</h1></header>' +
       B.Analiz.haftaHtml(B.Analiz.hafta(Store.data, U.dayKey())) +
+      B.Analiz.ustaHtml(B.Analiz.usta(Store.data, U.dayKey()), TAC) +
       '<div class="tiles"><div class="tile"><b>' + seen + '</b><span>çözülen soru</span></div>' +
       '<div class="tile"><b>' + (seen ? '%' + pct(ok, seen) : '—') + '</b><span>doğru cevap oranı</span></div>' +
       '<div class="tile"><b>' + Math.round(ms / 60000) + ' dk</b><span>soru başında geçen süre</span></div>' +

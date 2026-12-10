@@ -17,7 +17,7 @@
   /* settings.pin: eski veli şifresinin özeti. Veli paneli artık şifresiz; alan yalnızca eski kayıtlar ve
      cihazlar arası birleştirme bozulmasın diye durur, hiçbir yerde okunmaz. */
   function blank() {
-    return { v: 3, settings: { denemeSinir: true, yonlendir: true, sinav: null, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: SIRA, tekrar: {}, donus: {}, tanit: {}, bilet: { n: 0, ids: [] }, ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { denemeSinir: true, yonlendir: true, sinav: null, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: SIRA, tekrar: {}, donus: {}, tanit: {}, bilet: { n: 0, ids: [] }, olay: [], ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -136,6 +136,42 @@
     });
     return out;
   }
+  /* Olay listesi (2026-12-10): tür geçmişi (hist) türde son 40 cevabı tutar ama cevabın hangi turda verildiğini, denemede boş mu
+     bırakıldığını ve sorunun biçimini bilmez. data.olay bütün türlerin son cevaplarını kısa dizilerle tutar; en çok OLAY_MAX (200)
+     cevap ve en yeni olaydan geriye OLAY_GUN (28) gün, hangisi önce dolarsa (eskiler düşer). Serbest metin, soru metni, tohum,
+     cihaz ya da kişi bilgisi yazılmaz. Alan sırası:
+       [0 an (ms), 1 tür kimliği, 2 kademe (1-4; 4 Usta), 3 bağlam, 4 sonuç, 5 süre (sn, tam sayı, en çok 120), 6 ipucu (0/1),
+        7 biçim (üretecin meta.mode ya da meta.kind değeri, yoksa ''; en çok 12 karakter), 8 seçilen şık (0-3; rakam şeridi,
+        kareye dokun ya da boş: -1)]
+     Bağlam tek harf: b bölüm turu (keşif dahil), g Günün Görevi, u Usta turu, k Karışık Usta, d deneme. Sonuç: 1 doğru, 0 yanlış,
+     2 boş (yalnız denemede; türün geçmişine yine yanlış yazılır, bilinçli karar). Aynı olay (aynı an + tür) bir kez sayılır;
+     bir cihazda olayların anı artan tutulur (aynı milisaniyede yazılan deneme cevapları +1 ms kaydırılır), böylece iki cihaz
+     birleşirken aynı an + tür yalnız aynı cevaptır. Sınır en yeni olaya göre uygulanır (saat değil): saf ve tekrarlanabilir. */
+  const OLAY_MAX = 200, OLAY_GUN = 28, BAGLAM = 'bgukd', OLAY_ILK = Date.UTC(2026, 0, 1);
+  function olayTemiz(e) {
+    if (!Array.isArray(e) || e.length < 9) return null;
+    const an = Number(e[0]), lv = Number(e[2]), so = Number(e[4]), sn = Number(e[5]), ik = Number(e[6]), sk = Number(e[8]);
+    if (!Number.isInteger(an) || an < OLAY_ILK || an > Date.now() + 2 * 864e5) return null;   // gelecekteki an: bozuk saat
+    if (typeof e[1] !== 'string' || !Bilsem.catById(e[1]) || !Number.isInteger(lv) || lv < 1 || lv > 4) return null;
+    if (typeof e[3] !== 'string' || e[3].length !== 1 || BAGLAM.indexOf(e[3]) < 0 || [0, 1, 2].indexOf(so) < 0) return null;
+    if (!Number.isInteger(sn) || sn < 0 || sn > 120 || (ik !== 0 && ik !== 1) || !Number.isInteger(sk) || sk < -1 || sk > 3) return null;
+    const bc = typeof e[7] === 'string' && /^[A-Za-z0-9_]{0,12}$/.test(e[7]) ? e[7] : '';
+    return [an, e[1], lv, e[3], so, sn, ik, bc, sk];
+  }
+  /* Temizler, aynı olayı (an + tür) bir kez alır, ana göre sıralar, 28 gün ve 200 sınırını uygular. */
+  function olayDuzen(list) {
+    const have = {}, out = [];
+    (Array.isArray(list) ? list : []).forEach((e) => {
+      const o = olayTemiz(e);
+      if (!o || have[o[0] + ':' + o[1]]) return;
+      have[o[0] + ':' + o[1]] = 1;
+      out.push(o);
+    });
+    out.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+    if (!out.length) return out;
+    const esik = out[out.length - 1][0] - OLAY_GUN * 864e5;
+    return out.filter((o) => o[0] >= esik).slice(-OLAY_MAX);
+  }
   const tekrarDue = (e) => (e.step >= TEKRAR_GUN.length ? null : addDays(e.from, TEKRAR_GUN[e.step]));
   /* İlk kez görülen türde çözümlü örnek gösterildi mi (önerisi 1): tanit[tür] = 1 */
   function normTanit(t) {
@@ -253,6 +289,7 @@
         out.tekrar = normTekrar(out.tekrar);
         out.donus = normDonus(out.donus);
         out.tanit = normTanit(out.tanit);
+        out.olay = olayDuzen(out.olay);   // eski kayıtta yok: boş liste; bozuk girdiler atılır
         const bl = out.bilet && typeof out.bilet === 'object' ? out.bilet : {};
         out.bilet = { n: Math.max(0, Math.floor(Number(bl.n) || 0)), ids: (Array.isArray(bl.ids) ? bl.ids : []).filter((k, i, a) => Bilsem.catById(k) && a.indexOf(k) === i) };
         return out;
@@ -366,6 +403,8 @@
     // keşif bileti: kullanılan bilet sayısı büyük olan, keşfedilen bölümlerin birleşimi
     const ob = older.bilet || { n: 0, ids: [] }, nb = out.bilet || { n: 0, ids: [] };
     out.bilet = { n: Math.max(ob.n || 0, nb.n || 0), ids: (nb.ids || []).concat((ob.ids || []).filter((k) => (nb.ids || []).indexOf(k) < 0)) };
+    // olaylar: iki cihazınkinin birleşimi, aynı olay (an + tür) bir kez; ardından 200 / 28 gün sınırı
+    out.olay = olayDuzen((older.olay || []).concat(out.olay || []));
     out.ts = Math.max(a.ts || 0, b.ts || 0);
     return out;
   }
@@ -460,8 +499,9 @@
       return d[key];
     },
     /* Her cevap konunun geçmişine yazılır (kademe, doğru mu, saniye); beceri puanı (skill) bu geçmişten
-       Bilsem.Seviye ile yeniden hesaplanır. Geçmiş tutulmadan önce çözülmüş konularda eski beceri puanı ön kabul olur. */
-    recordAnswer(id, level, ok, ms, hint) {
+       Bilsem.Seviye ile yeniden hesaplanır. Geçmiş tutulmadan önce çözülmüş konularda eski beceri puanı ön kabul olur.
+       ek verilirse (uygulama hep verir) cevap olay listesine de yazılır (olayEkle): { baglam, bos, bicim, sik }. */
+    recordAnswer(id, level, ok, ms, hint, ek) {
       const c = this.cat(id);
       if (!Array.isArray(c.hist)) { c.hist = []; c.base = c.seen ? c.skill : null; }
       c.seen++;
@@ -471,13 +511,28 @@
       if (c.recent.length > 20) c.recent.shift();
       const h = [level, ok ? 1 : 0, Math.round(Math.max(0, Math.min(ms || 0, 120000)) / 100) / 10];
       h.push(hint ? 1 : 0);   // ipucuyla verilen cevap: seviye modeli doğruyu yarım sayar (js/seviye.js)
-      h.push(Date.now());     // cevap anı: iki cihaz birleşirken aynı cevabı tanımak için (mergeCat)
+      const an = Date.now();
+      h.push(an);             // cevap anı: iki cihaz birleşirken aynı cevabı tanımak için (mergeCat)
       c.hist.push(h);
       if (c.hist.length > Bilsem.Seviye.KEEP) c.hist.splice(0, c.hist.length - Bilsem.Seviye.KEEP);
       c.skill = this.level(id).theta;
       const d = this.day();
       d.n++;
       if (ok) d.ok++;
+      if (ek) this.olayEkle({ an: an, id: id, level: level, ok: ok, ms: ms, hint: hint, baglam: ek.baglam, bos: ek.bos, bicim: ek.bicim, sik: ek.sik });
+    },
+    /* Olay listesine bir cevap ekler (alanlar olayTemiz'de). An bu cihazdaki son olaydan büyük tutulur. Geçersizse false. */
+    olayEkle(o) {
+      const L = Array.isArray(this.data.olay) ? this.data.olay : (this.data.olay = []);
+      const son = L.length ? L[L.length - 1][0] : 0, an = Math.max(Math.round(Number(o.an) || Date.now()), son + 1);
+      const sn = Math.round(Math.max(0, Math.min(Number(o.ms) || 0, 120000)) / 1000);
+      const e = olayTemiz([an, o.id, Number(o.level), String(o.baglam || ''), o.bos ? 2 : o.ok ? 1 : 0, sn, o.hint ? 1 : 0,
+        String(o.bicim || '').slice(0, 12), o.bos || !(o.sik >= 0 && o.sik <= 3) ? -1 : Math.floor(o.sik)]);
+      if (!e) return false;
+      L.push(e);
+      const esik = an - OLAY_GUN * 864e5;
+      while (L.length && (L.length > OLAY_MAX || L[0][0] < esik)) L.shift();
+      return true;
     },
     /* En iyi yıldız saklanır; yeni kazanılan yıldız sayısını döndürür (rekor kırılmadıysa 0). */
     setStar(id, stars) {
@@ -878,7 +933,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge };
+  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge, OLAY_MAX: OLAY_MAX, OLAY_GUN: OLAY_GUN, olayDuzen: olayDuzen };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);

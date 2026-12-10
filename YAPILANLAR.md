@@ -7,6 +7,19 @@ Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanın
 
 Codex raporunun takip önerileri (T-01, M-02; buradaki kimlikler Codex raporununkiler).
 
+### Olay kaydı: bağlam, boş ve soru biçimi; veli panelinde Usta ayrı
+- Kayıtta yeni alan `olay`: bütün türlerin son cevapları, en çok 200 cevap ve 28 gün. Her olay kısa bir dizi:
+  an, tür, kademe, bağlam (b bölüm, g Günün Görevi, u Usta, k Karışık Usta, d deneme), sonuç (1 doğru, 0 yanlış, 2 boş),
+  süre (sn), ipucu, biçim (üretecin `meta.mode` ya da `meta.kind` değeri), seçilen şık (rakam şeridi, kare, boş: -1).
+  Soru metni, tohum, cihaz ya da kişi bilgisi yazılmaz. 200 olay en çok ~11,6 KB; dolu bir kayıt ~58 KB.
+- Denemede boş soru türün geçmişine eskisi gibi yanlış yazılır; olayda "boş" olarak ayrı durur.
+- İki cihaz birleşirken olaylar birleşir, aynı olay (an + tür) bir kez sayılır. Eski kayıt sorunsuz açılır.
+- Veli panelinde "Usta turları" kartı: tür başına kaç günde kaç sorudan kaç doğru, ipucu, ortanca süre (5 sorudan azsa
+  "karar için erken"), Karışık Usta toplamı; olay yazılmadan önceki Usta cevapları türün geçmişinden gelir.
+- Haftalık kartta zorlandığı türün yanlışları tek biçimde toplanıyorsa (en az 3 ve yarısı) kısa ek:
+  "yanlışlar özellikle "hangisi küp olmaz" sorularında". Biçim adları `js/analiz.js` BICIM_AD sözlüğünde.
+  Test: `tests/olay.test.js`, `tests/analiz.test.js`.
+
 ### Karışık Usta: taçtan sonra kuralları karışık kullanmak
 - En az 3 türde usta işareti olunca ve bölümler bitmişse, haftada en çok bir kez (pazartesi başlayan hafta) bugünün
   yolunun "Sen seç" durağının başında "Karışık Usta" önerilir; üç seçenek sınırı için "başka bir Usta turu"nun yerini
