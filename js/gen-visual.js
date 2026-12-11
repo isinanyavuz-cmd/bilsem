@@ -33,6 +33,16 @@
     RELINNER: ['yengec', 'davul', 'gitar'],                        // renk farkı sorusunda içteki küçük şekil
     MIRROR: ['saksafon', 'karides', 'balina', 'denizati', 'arp', 'trompet'],   // aynası hiçbir dönüşüne benzemeyenler
   };
+  const odAile = (s) => (S.SET.calgi.includes(s) ? 'calgi' : 'deniz');
+  // dört şekil; aile de bir özellik: üçü çalgı biri deniz canlısı (ya da tersi) çıkarsa o şık ikinci bir cevap olur.
+  // Bu yüzden aileler 4-0 ya da 2-2 bölünür.
+  const odPick = (rng, pool) => {
+    for (let t = 0; t < 300; t++) {
+      const sh = S.pickShapes(rng, pool, 4), n = sh.filter((s) => odAile(s) === 'calgi').length;
+      if (n !== 1 && n !== 3) return sh;
+    }
+    throw new Error('Farklı Olan: aileleri dengeli dört şekil bulunamadı');
+  };
   const COL = S.COLOR_IDS;
   const SIZES3 = [1, 0.72, 0.46];
   const FILLS3 = ['solid', 'empty', 'stripe'];
@@ -782,7 +792,7 @@
     const q = { prompt: 'Hangisi diğerlerinden farklı?', stem: '' };
     // yeni şekil aileleri (2026-12-10): Orta'da boyalı dilim sayısı (ceyrekSay) ve çizgi sayısı (demetSay), Zor'da dilimlerin
     // yan yana mı karşılıklı mı olduğu (ceyrekKomsu). Dördü aynı kurala uyar, biri uymaz; öbür özellikler (renk, yön, şeklin
-    // kendisi) ya hepsinde aynı ya hepsinde farklı ya da ikiye iki bölünür: başka bir "üçü bir yanda" kuralı çıkmaz.
+    // kendisi, çalgı / deniz canlısı ailesi: odPick) ya hepsinde aynı ya hepsinde farklı ya da ikiye iki bölünür: başka bir "üçü bir yanda" kuralı çıkmaz.
     const kind = rng.pick([null, ['size', 'fill', 'count', 'rot', 'aile'], ['mirror', 'mirror', 'relation', 'noise2', 'ceyrekSay', 'demetSay'], ['mirror4', 'relcolor', 'near', 'innerdir', 'ceyrekKomsu'], ['near', 'near', 'mirror5']][level]);
     const tf = (rot, mirror) => ({ rot: rot, mirror: !!mirror });
     const don = (d) => [d[3], d[0], d[1], d[2]];
@@ -839,9 +849,10 @@
     // içteki rengin farkı tek ipucuysa (relcolor) renk körlüğünde karışan çiftler kullanılmaz
     const colors = kind === 'relcolor' ? S.pickColors(rng, 4) : rng.sample(COL, 4);
     if (kind === 'innerdir') {
-      // dıştaki ve içteki aynı şekil; üçünde içteki dıştakinin tersine bakıyor, farklı olanda aynı yöne
-      const sh = OD.INNERDIR, rots = [0, 90, 180, 270];
-      const fig = (i, same) => mk(rng.pick(sh), colors[i], { rot: rng.pick(rots), inner: { shape: null, color: colors[(i + 1) % 4], rot: same ? 0 : 180 } });
+      // dıştaki ve içteki aynı şekil; üçünde içteki dıştakinin tersine bakıyor, farklı olanda aynı yöne.
+      // İki şekil ikişer kez: şekil de aile de ikiye iki bölünür, tek kalan şekil ikinci bir cevap olmaz.
+      const sh = rng.shuffle(S.pickShapes(rng, OD.INNERDIR, 2).flatMap((s) => [s, s])), rots = [0, 90, 180, 270];
+      const fig = (i, same) => mk(sh[i], colors[i], { rot: rng.pick(rots), inner: { shape: null, color: colors[(i + 1) % 4], rot: same ? 0 : 180 } });
       const all = [fig(0, true), fig(1), fig(2), fig(3)];
       all.forEach((f) => { f.inner.shape = f.shape; });
       odd = all[0]; rest = all.slice(1);
@@ -849,9 +860,11 @@
       return Q.finish(rng, q, opt(odd), rest.map(opt));
     }
     if (kind === 'relation' || kind === 'relcolor') {
-      const sh = S.pickShapes(rng, OD.HOLDERS, 4);
+      const sh = odPick(rng, OD.HOLDERS);
       if (kind === 'relation') {
-        const other = rng.pick(sh.filter((s) => s !== sh[0]));
+        // içteki "başka" şekil dıştakiyle aynı aileden: iç şekillerin aileleri de ikiye iki kalır (4-0 gelirse öbür üçünden biri)
+        const es = sh.filter((s, i) => i && odAile(s) === odAile(sh[0]));
+        const other = rng.pick(es.length ? es : sh.slice(1));
         odd = mk(sh[0], colors[0], { inner: { shape: other, color: colors[1] } });
         rest = [1, 2, 3].map((i) => mk(sh[i], colors[i], { inner: { shape: sh[i], color: colors[(i + 1) % 4] } }));
         q.explain = 'Diğerlerinde içteki küçük şekil dıştaki şekille aynı. Farklı olanda içteki şekil başka.';
@@ -871,7 +884,7 @@
     } else {
       // tek özellik farkı. size/fill/count/rot: şekil ya da renkten yalnız biri değişir; noise2: ikisi de dördünde farklıdır
       const single = kind !== 'noise2', target = single ? kind : rng.pick(['size', 'fill', 'count']);
-      const shapes = S.pickShapes(rng, target === 'rot' ? OD.ROTS : target === 'fill' ? OD.FILL : OD.BASE, 4);
+      const shapes = odPick(rng, target === 'rot' ? OD.ROTS : target === 'fill' ? OD.FILL : OD.BASE);   // aileler 4-0 ya da 2-2
       const varyShape = !single || (target !== 'rot' && rng.chance(0.5)), varyColor = !single || !varyShape;
       const vals = target === 'size' ? rng.shuffle([1, 0.46]) : target === 'fill' ? rng.sample(FILLS3, 2)
         : target === 'count' ? rng.sample([1, 2, 3, 4], 2) : rng.sample([0, 90, 180, 270], 2);

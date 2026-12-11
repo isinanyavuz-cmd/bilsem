@@ -91,3 +91,29 @@ test('resmi olmayan renk, dolgu ya da çerçeve istenince hata; sağı solu eş 
   // defs: kırpma yolu yalnız vektör şekillere
   assert.ok(S.defs().includes('bz-in-yamuk') && !S.defs().includes('bz-in-kilit'));
 });
+
+// Farklı Olan (2026-12-11): cevabı belirleyen özellik dışında hiçbir özellik "üçü bir yanda" bölünmez. Çalgı / deniz canlısı
+// ailesi (dış ve iç şekil) ile dış şeklin kendisi için: üçü bir yanda biri öbür yanda ise o tek kalan şık doğru cevaptır.
+test('Farklı Olan: aile ya da şekil bakımından tek kalan şık hep doğru cevap', () => {
+  const aile = (s) => (S.SET.calgi.includes(s) ? 'calgi' : S.SET.deniz.includes(s) ? 'deniz' : s);
+  const tek = (vals) => {   // 3-1 bölünmede tek kalanın sırası, yoksa -1
+    const say = {}; vals.forEach((v) => { say[v] = (say[v] || 0) + 1; });
+    return Object.keys(say).length === 2 && Object.values(say).includes(1) ? vals.findIndex((v) => say[v] === 1) : -1;
+  };
+  for (let lv = 1; lv <= 3; lv++) {
+    for (let seed = 1; seed <= 600; seed++) {
+      const q = B.generate('odd', lv, new B.RNG(seed)), where = 'odd s' + lv + ' #' + seed;
+      const f = q.options.map((o) => o.key.split('|'));
+      if (!f.every((k) => S.SHAPES[k[0]])) continue;   // ayna türleri: anahtar başka biçimde
+      const dis = f.map((k) => k[0]);
+      [['aile', dis.map(aile)], ['şekil', dis]].forEach(([ad, vals]) => {
+        const i = tek(vals);
+        if (i >= 0) assert.strictEqual(i, q.answer, where + ': ' + ad + ' bakımından tek kalan şık cevap değil');
+      });
+      if (f.every((k) => k[7] && k[7] !== '-')) {
+        const i = tek(f.map((k) => aile(k[7].split('.')[0])));
+        if (i >= 0) assert.strictEqual(i, q.answer, where + ': iç şeklin ailesi bakımından tek kalan şık cevap değil');
+      }
+    }
+  }
+});
