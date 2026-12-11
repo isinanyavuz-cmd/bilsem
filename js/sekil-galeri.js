@@ -170,32 +170,63 @@
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   if (typeof document === 'undefined') return;
 
-  /* ---------- sayfa ---------- */
+  /* ---------- sayfa ----------
+     Kartlar hep aynı boyda kalır (seçince büyümez, sayfa kaymaz). Dokunuş tek adım:
+     - şekle dokun → seçilir ya da seçim kalkar (yalnız çerçeve değişir); son dokunulan şeklin yorumu alttaki çubuktan yazılır;
+     - kartın altındaki "Kaldır" kutusu → tek dokunuşla kaldır kararı (seçim gerekmez). */
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const secili = new Set();
-  let yalnizKarar = false, durumYazi = { text: '', ok: false };
+  let yalnizKarar = false, durumYazi = { text: '', ok: false }, aktif = null;
   const kutu = document.getElementById('sg');
 
   function kart(b, s) {
     const r = kayit(sekilId(s.id)) || {}, sec = secili.has(s.id), kal = r.karar === 'kaldir';
     if (yalnizKarar && !kal && !r.not) return '';
-    return '<div class="sg-kart' + (sec ? ' sec' : '') + (kal ? ' kal' : '') + '" data-id="' + esc(s.id) + '" data-b="' + b.key + '">' +
+    return '<div class="sg-kart' + (sec ? ' sec' : '') + (kal ? ' kal' : '') + (r.not ? ' not' : '') + (aktif && aktif.s.id === s.id ? ' aktif' : '') +
+      '" data-id="' + esc(s.id) + '" data-b="' + b.key + '">' +
       '<button type="button" class="sg-sec" aria-pressed="' + sec + '" aria-label="' + esc(s.ad) + ' seç">' +
-      S.figSvg(s.f) + '<span class="sg-ad">' + esc(s.ad) + '</span>' +
-      (kal ? '<span class="sg-rozet">Kaldırılacak</span>' : '') + (r.not && !sec ? '<span class="sg-not-var" title="' + esc(r.not) + '">💬</span>' : '') +
-      '</button>' +
-      (sec ? '<div class="sg-duzen"><textarea rows="2" placeholder="Yorum yaz…" data-not>' + esc(r.not || '') + '</textarea>' +
-        '<label class="sg-kal"><input type="checkbox" data-kal' + (kal ? ' checked' : '') + '> Kaldır</label></div>' : '') +
-      '</div>';
+      S.figSvg(s.f) + '<span class="sg-ad">' + esc(s.ad) + '</span><span class="sg-not-var" title="' + esc(r.not || '') + '" aria-hidden="true">💬</span>' +
+      '<span class="sg-tik" aria-hidden="true">✓</span></button>' +
+      '<label class="sg-kal"><input type="checkbox" data-kal' + (kal ? ' checked' : '') + '> Kaldır</label></div>';
+  }
+
+  function ustSayac() {
+    const c = sayac(), el = kutu.querySelector('.sg-sayac');
+    if (el) el.innerHTML = '<b>' + c.kaldir + '</b> şekil kaldırılacak, <b>' + c.yorum + '</b> şekle yorum yazıldı.';
+  }
+  function cubuk() {
+    const el = kutu.querySelector('.sg-cubuk');
+    if (!el) return;
+    el.querySelector('.sg-sayi b').textContent = secili.size;
+    el.querySelectorAll('[data-act="kaldir"], [data-act="geri"], [data-act="temizle"]').forEach((x) => { x.disabled = !secili.size; });
+    const y = el.querySelector('.sg-yorum'), ta = y.querySelector('textarea');
+    if (aktif) {
+      y.hidden = false;
+      y.querySelector('.sg-yorum-ad').textContent = aktif.s.ad + ' için yorum';
+      const r = kayit(sekilId(aktif.s.id));
+      if (document.activeElement !== ta) ta.value = (r && r.not) || '';
+    } else y.hidden = true;
+  }
+  function kartYenile(id) {
+    const el = kutu.querySelector('.sg-kart[data-id="' + id + '"]');
+    if (!el) return;
+    const r = kayit(sekilId(id)) || {};
+    el.classList.toggle('sec', secili.has(id));
+    el.classList.toggle('kal', r.karar === 'kaldir');
+    el.classList.toggle('not', !!r.not);
+    el.classList.toggle('aktif', !!aktif && aktif.s.id === id);
+    el.querySelector('.sg-sec').setAttribute('aria-pressed', secili.has(id));
+    el.querySelector('[data-kal]').checked = r.karar === 'kaldir';
+    el.querySelector('.sg-not-var').title = r.not || '';
   }
 
   function render() {
     if (!kutu || kutu.hidden) return;
     const c = sayac();
     let h = '<header class="sg-ust"><h1>Şekil galerisi</h1><p class="sg-alt">Oyundaki bütün şekiller, bölüm bölüm (' + c.toplam + ' şekil). ' +
-      'Bir şekle dokununca seçilir: yorum yazabilir ya da "Kaldır" diyebilirsin. Altta seçilenlerin hepsini birden kaldırabilirsin. ' +
-      'Kaldır bir karardır; şekil oyundan ayrıca çıkarılır.</p>' +
-      '<p class="sg-alt"><b>' + c.kaldir + '</b> şekil kaldırılacak, <b>' + c.yorum + '</b> şekle yorum yazıldı. ' +
+      'Şekle dokununca seçilir; yorumunu alttaki kutuya yaz. Kartın altındaki "Kaldır" kutusu tek dokunuşla işaretlenir. ' +
+      'Seçtiklerini alttaki düğmeyle birden kaldırabilirsin. Kaldır bir karardır; şekil oyundan ayrıca çıkarılır.</p>' +
+      '<p class="sg-alt"><span class="sg-sayac"></span> ' +
       '<label class="sg-suz"><input type="checkbox" data-suz' + (yalnizKarar ? ' checked' : '') + '> Yalnız kararlı olanları göster</label></p></header>';
     bolumler().forEach((b) => {
       const bn = kayit(bolumId(b.key));
@@ -211,14 +242,18 @@
         ic + '</section>';
     });
     h += '<div class="sg-alt-bosluk"></div>';
-    h += '<div class="sg-cubuk" role="region" aria-label="Seçilenler"><span class="sg-sayi"><b>' + secili.size + '</b> seçili</span>' +
-      '<button type="button" class="sg-btn sg-kirmizi" data-act="kaldir"' + (secili.size ? '' : ' disabled') + '>Seçilenleri kaldır</button>' +
-      '<button type="button" class="sg-btn" data-act="geri"' + (secili.size ? '' : ' disabled') + '>Kaldırmayı geri al</button>' +
-      '<button type="button" class="sg-btn" data-act="temizle"' + (secili.size ? '' : ' disabled') + '>Seçimi bırak</button>' +
-      '<button type="button" class="sg-btn" data-act="kopya">Kararları kopyala</button>' +
+    h += '<div class="sg-cubuk" role="region" aria-label="Seçilenler">' +
+      '<label class="sg-yorum" hidden><span class="sg-yorum-ad"></span><textarea rows="1" data-not placeholder="Yorum yaz…"></textarea></label>' +
+      '<div class="sg-dugmeler"><span class="sg-sayi"><b>0</b> seçili</span>' +
+      '<button type="button" class="sg-btn sg-kirmizi" data-act="kaldir">Seçilenleri kaldır</button>' +
+      '<button type="button" class="sg-btn" data-act="geri">Kaldırmayı geri al</button>' +
+      '<button type="button" class="sg-btn" data-act="temizle">Seçimi bırak</button>' +
+      '<button type="button" class="sg-btn" data-act="kopya">Kararları kopyala</button></div>' +
       '<span class="sg-durum' + (durumYazi.ok ? ' ok' : '') + '" role="status">' + esc(durumYazi.text) + '</span></div>';
     const y = window.scrollY;
     kutu.innerHTML = S.defs() + h;
+    ustSayac();
+    cubuk();
     window.scrollTo(0, y);
   }
   api.render = render;
@@ -239,24 +274,35 @@
   function hepsi(karar) {
     tumSekiller().forEach(({ bolum, s }) => { if (secili.has(s.id)) sekilKarar(bolum, s, { karar: karar }); });
   }
+  function seciliBirak() {
+    const ids = [...secili];
+    secili.clear();
+    const eski = aktif; aktif = null;
+    ids.forEach(kartYenile);
+    if (eski) kartYenile(eski.s.id);
+  }
 
   if (kutu) {
     kutu.addEventListener('click', (e) => {
       const sec = e.target.closest('.sg-sec');
       if (sec) {
-        const id = sec.closest('.sg-kart').dataset.id;
-        if (secili.has(id)) secili.delete(id); else secili.add(id);
-        render();
-        const ta = kutu.querySelector('.sg-kart[data-id="' + id + '"] [data-not]');
-        if (ta) ta.focus({ preventScroll: true });
+        const x = bul(sec), id = x.s.id, eski = aktif;
+        if (secili.has(id)) { secili.delete(id); if (aktif && aktif.s.id === id) aktif = null; }
+        else { secili.add(id); aktif = x; }
+        if (eski && eski.s.id !== id) kartYenile(eski.s.id);
+        kartYenile(id);
+        cubuk();
         return;
       }
       const btn = e.target.closest('[data-act]');
       if (!btn) return;
       const act = btn.dataset.act;
-      if (act === 'kaldir') { const n = secili.size; hepsi('kaldir'); secili.clear(); render(); api.status(n + ' şekil kaldırılacak diye işaretlendi.'); }
-      else if (act === 'geri') { hepsi(''); secili.clear(); render(); }
-      else if (act === 'temizle') { secili.clear(); render(); }
+      if (act === 'kaldir') {
+        const n = secili.size, ids = [...secili];
+        hepsi('kaldir'); seciliBirak(); ids.forEach(kartYenile); ustSayac(); cubuk();
+        api.status(n + ' şekil kaldırılacak diye işaretlendi.');
+      } else if (act === 'geri') { const ids = [...secili]; hepsi(''); seciliBirak(); ids.forEach(kartYenile); ustSayac(); cubuk(); }
+      else if (act === 'temizle') { seciliBirak(); cubuk(); }
       else if (act === 'kopya') {
         const t = ozet();
         (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(
@@ -267,11 +313,11 @@
     kutu.addEventListener('change', (e) => {
       const t = e.target;
       if (t.matches('[data-suz]')) { yalnizKarar = t.checked; render(); return; }
-      if (t.matches('[data-kal]')) { const x = bul(t); sekilKarar(x.b, x.s, { karar: t.checked ? 'kaldir' : '' }); render(); return; }
-      if (t.matches('[data-not]')) { const x = bul(t); sekilKarar(x.b, x.s, { not: t.value.trim() }); return; }
+      if (t.matches('[data-kal]')) { const x = bul(t); sekilKarar(x.b, x.s, { karar: t.checked ? 'kaldir' : '' }); kartYenile(x.s.id); ustSayac(); return; }
+      if (t.matches('[data-not]')) { if (aktif) { sekilKarar(aktif.b, aktif.s, { not: t.value.trim() }); kartYenile(aktif.s.id); ustSayac(); } return; }
       if (t.matches('[data-bolum]')) { const b = bolumler().find((x) => x.key === t.dataset.bolum); bolumNotu(b, t.value.trim()); }
     });
-    /* Yazarken de kaydet (sayfadan çıkılsa bile kaybolmasın): yazmayı bıraktıktan kısa süre sonra */
+    /* Yazarken de kaydet: yazmayı bıraktıktan kısa süre sonra */
     let zam = null;
     kutu.addEventListener('input', (e) => {
       const t = e.target;
