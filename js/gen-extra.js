@@ -60,26 +60,32 @@
 
   /* ---------- Şekil makinesi (dördüncü dalga, 2026-12-06) ----------
      Sayı yerine şekil girer, makine şekli bir kurala göre değiştirir: çeyrek tur döndürür, içini boşaltır, bir tane daha
-     ekler, bir köşe ekler ya da içteki ve dıştaki şeklin yerini değiştirir. Zor'da iki kural birlikte ya da "hangi şekil
+     ekler, tırmığa bir diş ekler ya da içteki ve dıştaki şeklin yerini değiştirir. Zor'da iki kural birlikte ya da "hangi şekil
      girmiş?" (tersine). Benzetmeden (analogy) farkı: kural üç örnek satırdan bulunur. Örnek satırlara başka hiçbir kural
-     (yakın kurallar dahil: ters yöne/yarım tur dönme, çizgili yapma, iki tane ekleme) uymaz; uyarsa satırlar yeniden seçilir. */
-  const TURN_SH = ['triangle', 'arrow', 'flag', 'ell', 'moon', 'drop', 'heart', 'semi'];
-  const GEN_SH = ['circle', 'square', 'triangle', 'star', 'heart', 'hexagon', 'diamond', 'arrow', 'moon', 'drop'];
-  const CORNER = ['triangle', 'square', 'pentagon', 'hexagon'];
-  const OUTER = ['circle', 'square', 'hexagon'], INNER = ['star', 'heart', 'triangle', 'circle', 'square'];
+     (yakın kurallar dahil: ters yöne/yarım tur dönme, çizgili yapma, iki tane ekleme) uymaz; uyarsa satırlar yeniden seçilir.
+     Şekiller bölümün kendi takımlarından (2026-12-10): aletler (S.SET.alet), diş sayısı artan tırmıklar (S.SET.tirmik),
+     içine küçük şekil sığan kaplar (S.SET.kap). */
+  const GEN_SH = S.SET.alet;
+  // dönünce yönü açıkça değişenler: dönme simetrisi olmayan aletler (2026-12-11: Canva çiziminde somun anahtarının iki ucu
+  // farklı, o da artık dönen aletlerden; hepsi dönüyor)
+  const TURN_SH = GEN_SH.filter((s) => S.SHAPES[s].sym === 360);
+  // içi boş ve çizgili resmi olan aletler (çekiç, tornavida, somun anahtarı, makas ince: dolgu hâlleri okunmuyor, resmi yok)
+  const FILL_SH = GEN_SH.filter((s) => S.dolguVar(s, 'empty') && S.dolguVar(s, 'stripe'));
+  const CORNER = S.SET.tirmik;   // 2, 3, 4, 5 dişli tırmık: "bir köşe ekler" kuralı burada "bir diş ekler"
+  const OUTER = S.SET.kap, INNER = S.SET.kap;   // iç ve dış şekil aynı takımdan, birbirinden farklı
   const cpF = (f) => Object.assign({}, f, f.inner ? { inner: Object.assign({}, f.inner) } : {});
   const setF = (f, o) => Object.assign(cpF(f), o);
   // ok: kural bu şekle uygulanabilir mi; fwd: makinenin yaptığı; back: tersi (çıkandan gireni bulmak için)
   const SRULES = {
     rot: { ok: (f) => TURN_SH.includes(f.shape), fwd: (f) => setF(f, { rot: ((f.rot || 0) + 90) % 360 }), back: (f) => setF(f, { rot: ((f.rot || 0) + 270) % 360 }),
       why: 'şekli saat yönünde çeyrek tur döndürüyor' },
-    fill: { ok: (f) => (f.fill || 'solid') === 'solid' && !f.inner, fwd: (f) => setF(f, { fill: 'empty' }), back: (f) => setF(f, { fill: 'solid' }), okBack: (f) => f.fill === 'empty',
+    fill: { ok: (f) => (f.fill || 'solid') === 'solid' && !f.inner && S.dolguVar(f.shape, 'empty'), fwd: (f) => setF(f, { fill: 'empty' }), back: (f) => setF(f, { fill: 'solid' }), okBack: (f) => f.fill === 'empty',
       why: 'şeklin içini boşaltıyor' },
     count: { ok: (f) => (f.count || 1) <= 3 && !f.inner, fwd: (f) => setF(f, { count: (f.count || 1) + 1 }), back: (f) => setF(f, { count: (f.count || 1) - 1 }), okBack: (f) => (f.count || 1) >= 2,
       why: 'aynı şekilden bir tane daha ekliyor' },
     corner: { ok: (f) => CORNER.indexOf(f.shape) >= 0 && CORNER.indexOf(f.shape) < 3, fwd: (f) => setF(f, { shape: CORNER[CORNER.indexOf(f.shape) + 1] }),
       back: (f) => setF(f, { shape: CORNER[CORNER.indexOf(f.shape) - 1] }), okBack: (f) => CORNER.indexOf(f.shape) >= 1,
-      why: 'şekle bir köşe ekliyor (üçgen kare olur, kare beşgen olur, beşgen altıgen olur)' },
+      why: 'tırmığa bir diş ekliyor (2 dişli tırmık 3 dişli olur, 3 dişli 4 dişli olur, 4 dişli 5 dişli olur)' },
     swap: { ok: (f) => !!f.inner, fwd: (f) => setF(f, { shape: f.inner.shape, color: f.inner.color, inner: { shape: f.shape, color: f.color } }),
       back: (f) => setF(f, { shape: f.inner.shape, color: f.inner.color, inner: { shape: f.shape, color: f.color } }),
       why: 'içteki şekille dıştaki şeklin yerini değiştiriyor (renkleri de yer değiştirir)' },
@@ -88,7 +94,7 @@
   const NEAR = {
     rotL: { ok: (f) => TURN_SH.includes(f.shape), fwd: (f) => setF(f, { rot: ((f.rot || 0) + 270) % 360 }) },
     rot2: { ok: (f) => TURN_SH.includes(f.shape), fwd: (f) => setF(f, { rot: ((f.rot || 0) + 180) % 360 }) },
-    stripe: { ok: (f) => (f.fill || 'solid') === 'solid' && !f.inner, fwd: (f) => setF(f, { fill: 'stripe' }) },
+    stripe: { ok: (f) => (f.fill || 'solid') === 'solid' && !f.inner && S.dolguVar(f.shape, 'stripe'), fwd: (f) => setF(f, { fill: 'stripe' }) },
     count2: { ok: (f) => (f.count || 1) <= 2 && !f.inner, fwd: (f) => setF(f, { count: (f.count || 1) + 2 }) },
     cornerM: { ok: (f) => CORNER.indexOf(f.shape) >= 1, fwd: (f) => setF(f, { shape: CORNER[CORNER.indexOf(f.shape) - 1] }) },
     mirror: { ok: (f) => S.SHAPES[f.shape].chiral, fwd: (f) => setF(f, { mirror: !f.mirror }) },
@@ -107,8 +113,9 @@
     for (let t = 0; ; t++) {
       if (t > 400) throw new Error('şekil makinesi kuralı ayırt edilemedi');
       const colors = S.pickColors(rng, 4);
-      const pool = has('rot') ? TURN_SH : has('corner') ? CORNER.slice(0, 3) : GEN_SH;
-      // köşe kuralında üç başlangıç şeklinin hepsi örneklerde görünür (yalnız "beşgen altıgen olur" sanılmasın)
+      // dolgu kuralında şekiller dolgusu olan aletlerden (yoksa kural uygulanamaz, deneme boşa gider)
+      const pool = has('rot') ? (has('fill') ? TURN_SH.filter((s) => FILL_SH.includes(s)) : TURN_SH) : has('corner') ? CORNER.slice(0, 3) : has('fill') ? FILL_SH : GEN_SH;
+      // diş kuralında üç başlangıç tırmığının hepsi örneklerde görünür (yalnız "4 dişli 5 dişli olur" sanılmasın)
       const shapes = pool.length >= 4 ? S.pickShapes(rng, pool, 4) : rng.shuffle(pool).concat([rng.pick(pool)]);
       rows = shapes.map((sh, i) => {
         const f = { shape: sh, color: colors[i] };
@@ -461,8 +468,9 @@
     throw new Error('terazi sıralaması üretilemedi');
   }
 
-  /* şekil ve renk birlikte değişir: iki nesne hiçbir zaman yalnız renkle ayrılmaz; beşgen-altıgen, damla-kalp birlikte gelmez */
-  const POOL = ['circle', 'square', 'triangle', 'star', 'heart', 'hexagon', 'diamond', 'pentagon', 'plus', 'moon', 'drop'];
+  /* Terazinin kendi takımı (kaplar, 10 şekil; yalnız Terazi ve onun Usta kademesi kullanır). Şekil ve renk birlikte değişir:
+     iki nesne hiçbir zaman yalnız renkle ayrılmaz; şişe-vazo, kavanoz-fıçı birlikte gelmez (en çok 6 şekil gerekir). */
+  const POOL = S.SET.kaplar;
   B.GEN.balance = function (rng, level) {
     const opt = (f) => ({ html: S.figSvg(f), key: S.key(f) });
     const abl = (f) => S.COLORS[f.color].name + ' ' + S.SHAPES[f.shape].abl;

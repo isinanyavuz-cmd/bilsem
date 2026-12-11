@@ -90,7 +90,9 @@
   /* Kareli şekil dışındaki resimler (2026-12-05, Sinan: "görüntüler hep kareli ızgara"): harf/rakam, şekillerden resim, saat.
      Her resim iki dönüşümle çizilir: P parçaların yerini, O parçaların kendi yönünü belirler. Doğru cevapta ikisi aynıdır;
      "yerler aynalı ama harfler düz" gibi yakın yanlışlarda ayrılır. */
-  const FULL = ['circle', 'square', 'plus'], UPRIGHT = ['triangle', 'star', 'heart', 'arrow', 'drop', 'semi'];
+  /* Bölümün kendi takımları (2026-12-10). FULL: döndürünce ve aynalayınca hiç değişmeyenler (papatya, tekerlek, pul; dört
+     yönde eş). UPRIGHT: sağı solu eş, başı ve ayağı belli olanlar (aynada aynı kalır, suda baş aşağı döner). */
+  const FULL = S.SET.aynaTam, UPRIGHT = S.SET.aynaDik;
   const LATTICE = [22, 50, 78];
   function scenePic(items) {
     const ori = (o, T) => (o.kind === 'glyph' || o.kind === 'obj' || S.SHAPES[o.shape].chiral ? T.rot + (T.mirror ? 'm' : '') : FULL.indexOf(o.shape) >= 0 ? '' : T.rot);

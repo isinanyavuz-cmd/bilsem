@@ -121,8 +121,78 @@
   }
   const UP = light(0, false).gl;
 
+  /* ---------- Resim şekiller (2026-12-11) ----------
+     Bölüm şekillerinin çoğu (js/sekil-ek.js) Canva'nın çizdiği hazır resimdir: assets/sekil/<kimlik>-<renk>[-<dolgu>].webp,
+     256×256, saydam zemin, şekil ortada ve en uzun kenarı karenin %92'si. Şeklin img alanı hangi renk ve dolgu hâllerinin
+     bulunduğunu söyler: { renk: null (altısı) | ['yellow'], dolgu: ['bos', 'cizgi', ...], ic: [dx, dy] (içe konan şeklin merkezi) }.
+     Işık parlaması resme gömülü olduğu için resim yalnız gerekiyorsa aynalanır (sağı solu farklı şekil ya da yarısı boyalı)
+     ve dönme simetrisi kadar döndürülmez: yoksa yalnız parlamanın yeri değişir, istenmeyen bir ipucu olur.
+     RESIM.gomulu: tek dosya önizlemede { 'ad.webp': 'data:...' } (tools/tek-dosya.js). */
+  const RESIM = { kok: 'assets/sekil/', v: 1, gomulu: null };
+  const DOLGU_AD = { solid: '', empty: 'bos', stripe: 'cizgi', half: 'yari', dots: 'nokta' };
+  const resimAdi = (id, renk, dolgu) => id + '-' + renk + (dolgu ? '-' + dolgu : '') + '.webp';
+  const resimAdres = (ad) => (RESIM.gomulu && RESIM.gomulu[ad]) || RESIM.kok + ad + '?v=' + RESIM.v;
+  /* Bu şeklin bu dolguyla çizilebilir mi? Vektör şekiller her dolguyu çizer; resim şekilde o hâlin resmi olmalı. */
+  function dolguVar(shape, fill) {
+    const im = SHAPES[shape].img;
+    if (!im) return true;
+    const d = DOLGU_AD[fill || 'solid'];
+    return d === '' || (d != null && im.dolgu.indexOf(d) >= 0);
+  }
+  /* Üstveriden bütün resim dosyalarının adları (test ve önbellek için). */
+  function resimListesi() {
+    const out = [];
+    Object.keys(SHAPES).forEach((k) => {
+      const im = SHAPES[k].img;
+      if (!im) return;
+      (im.renk || COLOR_IDS).forEach((c) => [''].concat(im.dolgu).forEach((d) => out.push(resimAdi(k, c, d))));
+    });
+    return out;
+  }
+  /* Bir HTML parçasındaki şekil resmi adresleri (sürüm damgası olmadan): ['assets/sekil/at-red.webp', ...] */
+  function resimAdresleri(html) {
+    return (String(html).match(/assets\/sekil\/[^"'?#)\s]+/g) || []);
+  }
+  /* Resim şeklin tek bir hâli: <image>. İstenen renk ya da dolgu yoksa hata (sessizce başka hâl çizilmez). */
+  function resim(shape, color, dolgu) {
+    const im = SHAPES[shape].img;
+    if (typeof color !== 'string' || !COLORS[color] || (im.renk && im.renk.indexOf(color) < 0)) {
+      throw new Error(SHAPES[shape].name + ' şeklinin ' + (COLORS[color] ? COLORS[color].name : String(color)) + ' renkte resmi yok');
+    }
+    if (dolgu && im.dolgu.indexOf(dolgu) < 0) throw new Error(SHAPES[shape].name + ' şeklinin "' + dolgu + '" dolgulu resmi yok');
+    return '<image href="' + resimAdres(resimAdi(shape, color, dolgu)) + '" x="-43" y="-43" width="86" height="86"/>';
+  }
+  /* İçe konan küçük şekil (dış şeklin kendi ekseninde, ic noktasında, 0.36 boyda). Dönüşü iç şeklin simetrisine göre indirgenir. */
+  function icSekil(inner, dis) {
+    const ish = SHAPES[inner.shape], c = (dis.img && dis.img.ic) || [0, 0];
+    const rot = ((((inner.rot || 0) % ish.sym) + ish.sym) % ish.sym);
+    const t = (c[0] || c[1] ? 'translate(' + c[0] + ' ' + c[1] + ') ' : '') + (rot ? 'rotate(' + rot + ') ' : '') + 'scale(0.36)';
+    if (ish.img) return '<g transform="' + t + '">' + resim(inner.shape, inner.color, '') + '</g>';
+    const ic = tone(inner.color);
+    return '<g transform="' + t + '" fill="' + ic.fill + '" stroke="' + ic.edge + '" stroke-width="9">' + ish.d + '</g>';
+  }
+  /* Resim şeklin çizimi: one() ile aynı tarif (shape, color, fill, size, rot, mirror, inner, cerceve). */
+  function oneResim(f) {
+    const sh = SHAPES[f.shape], size = f.size || 1;
+    if (f.cerceve === 'cift' || f.cerceve === 'kesik') throw new Error(sh.name + ' şeklinin ' + CERCEVE_ADI[f.cerceve] + ' resmi yok');
+    let dolgu = DOLGU_AD[f.fill || 'solid'];
+    if (dolgu == null) throw new Error(sh.name + ' şekli için bilinmeyen dolgu: ' + f.fill);
+    if (f.inner) {
+      if (dolgu !== '') throw new Error(sh.name + ' şeklinin içine şekil konunca içi dolu olmalı');
+      dolgu = 'duz';
+    }
+    const sym = f.fill === 'half' ? 360 : sh.sym, rot = (((f.rot || 0) % sym) + sym) % sym;
+    const mir = !!f.mirror && (sh.chiral || f.fill === 'half');
+    const t = [];
+    if (rot) t.push('rotate(' + rot + ')');
+    if (mir || size !== 1) t.push('scale(' + (mir ? -size : size) + ' ' + size + ')');
+    return '<g' + (t.length ? ' transform="' + t.join(' ') + '"' : '') + ' stroke-linejoin="round" stroke-linecap="round">' +
+      resim(f.shape, f.color, dolgu) + (f.inner ? icSekil(f.inner, sh) : '') + '</g>';
+  }
+
   /* Tek bir şekil; merkez (0,0), yaklaşık 40 birim yarıçap. */
   function one(f) {
+    if (SHAPES[f.shape].img) return oneResim(f);
     const sh = SHAPES[f.shape], col = tone(f.color), size = f.size || 1, L = light(f.rot, f.mirror);
     const lip = ' class="bz-lip" transform="translate(' + r1(L.dx * STIL.LIP) + ' ' + r1(L.dy * STIL.LIP) + ')"';
     let body;
@@ -152,11 +222,7 @@
       body = '<g' + lip + ' fill="none" stroke="' + col.edge + '" stroke-width="9" stroke-dasharray="11 8">' + sh.d + '</g>' +
         '<g fill="' + col.tint + '" stroke="' + col.edge + '" stroke-width="9" stroke-dasharray="11 8">' + sh.d + '</g>';
     }
-    let inner = '';
-    if (f.inner) {
-      const ic = tone(f.inner.color);
-      inner = '<g transform="' + (f.inner.rot ? 'rotate(' + f.inner.rot + ') ' : '') + 'scale(0.36)" fill="' + ic.fill + '" stroke="' + ic.edge + '" stroke-width="9">' + SHAPES[f.inner.shape].d + '</g>';
-    }
+    const inner = f.inner ? icSekil(f.inner, sh) : '';
     return '<g' + (t.length ? ' transform="' + t.join(' ') + '"' : '') + ' stroke-linejoin="round" stroke-linecap="round">' + body + inner + '</g>';
   }
 
@@ -517,10 +583,11 @@
     return { m: m, filled: filled };
   }
 
-  /* spec: { kind: 'glyph' | 'shape' | 'grid', n, cells, accent } */
+  /* spec: { kind: 'glyph' | 'shape' | 'grid', n, cells, accent, pool }. pool: 'shape' türünde seçilecek şekiller (varsayılan
+     bayrak ve L); aynası hiçbir dönüşüne benzemeyen, dönme simetrisi olmayan şekiller olmalı. */
   function randObj(rng, spec) {
     if (spec.kind === 'glyph') return { kind: 'glyph', ch: rng.pick(GLYPHS), color: rng.pick(COLOR_IDS) };
-    if (spec.kind === 'shape') return { kind: 'shape', shape: rng.pick(['flag', 'ell']), color: rng.pick(COLOR_IDS) };
+    if (spec.kind === 'shape') return { kind: 'shape', shape: rng.pick(spec.pool || ['flag', 'ell']), color: rng.pick(COLOR_IDS) };
     for (let t = 0; t < 300; t++) {
       const b = blob(rng, spec.n, spec.cells);
       if (b.filled.length < spec.cells) continue;
@@ -631,7 +698,7 @@
       '<pattern id="bz-dt-' + id + '" width="16" height="16" patternUnits="userSpaceOnUse">' +
       '<rect width="16" height="16" fill="' + COLORS[id].tint + '"/><circle cx="4" cy="4" r="3.6" fill="' + COLORS[id].fill + '"/><circle cx="12" cy="12" r="3.6" fill="' + COLORS[id].fill + '"/></pattern>').join('') +
       '<clipPath id="bz-half" clipPathUnits="userSpaceOnUse"><rect x="-60" y="-60" width="60" height="120"/></clipPath>' +
-      Object.keys(SHAPES).map((k) => '<clipPath id="bz-in-' + k + '" clipPathUnits="userSpaceOnUse">' + SHAPES[k].d + '</clipPath>').join('') + gloss + '</defs></svg>';
+      Object.keys(SHAPES).filter((k) => SHAPES[k].d).map((k) => '<clipPath id="bz-in-' + k + '" clipPathUnits="userSpaceOnUse">' + SHAPES[k].d + '</clipPath>').join('') + gloss + '</defs></svg>';
   }
 
   /* Kareye dokun (S-05): n×n ızgaranın her karesinin üstünde görünmez dokunma alanı; numarası satır × n + sütun.
@@ -645,7 +712,7 @@
   }
 
   Bilsem.Shapes = {
-    STIL, INK, COLORS, COLOR_IDS, MAT, UP, SHAPES, AILE, YOL_KENAR, YON_ADI, CERCEVE_ADI, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
+    STIL, INK, COLORS, COLOR_IDS, MAT, UP, SHAPES, RESIM, dolguVar, resimListesi, resimAdresleri, AILE, YOL_KENAR, YON_ADI, CERCEVE_ADI, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
     fig, figAt, figSvg, key, name, svg, text, label, mark, emoji, badge, tile, qtile, ghost, board, block, polyBlock, pathBlock, swatch, swatchOpt, markOpt, MARKS, MARK_NAMES, colorMark,
     arrow, dash, rope, turn, mirrorLine, dokunKareler, waterLine, eye, Grid, randObj, objKey, objDraw, objSvg, objTile, gridSvg, cubes, isoCube, defs, r1,
   };

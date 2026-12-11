@@ -200,7 +200,7 @@ test('sayı makinesi: bütün satırlar kurala uyar; iki girişli örnekler tek 
 
 test('şekil makinesi: her satırda kural doğru uygulanır, cevap doğru şık', () => {
   // kurallar üreticiden bağımsız yazıldı
-  const CORNER = ['triangle', 'square', 'pentagon', 'hexagon'];
+  const CORNER = ['tirmik2', 'tirmik3', 'tirmik4', 'tirmik5'];   // şekil makinesinin kendi takımı: diş sayısı bir artan tırmıklar
   const R = {
     rot: (f) => Object.assign({}, f, { rot: ((f.rot || 0) + 90) % 360 }),
     fill: (f) => Object.assign({}, f, { fill: 'empty' }),
@@ -220,7 +220,7 @@ test('şekil makinesi: her satırda kural doğru uygulanır, cevap doğru şık'
     const want = m.holeIn ? m.rows[3].ins[0] : m.rows[3].out;
     assert.strictEqual(q.options[q.answer].key, B.Shapes.key(want));
     assert.strictEqual(new Set(m.rows.map((r) => B.Shapes.key(r.ins[0]))).size, 4);
-    if (ids.includes('corner')) assert.ok(new Set(m.rows.slice(0, 3).map((r) => r.ins[0].shape)).size >= 2, 'köşe kuralında örnekler farklı şekillerden');
+    if (ids.includes('corner')) assert.ok(new Set(m.rows.slice(0, 3).map((r) => r.ins[0].shape)).size >= 2, 'diş kuralında örnekler farklı tırmıklardan');
   });
   assert.ok(n > 40, 'şekil makinesi az: ' + n);
 });
@@ -922,7 +922,7 @@ test('şekil benzetmesi: nokta düzeni kuralı örnekten aranınca tek şık; ke
   const parse = (k) => { const p = k.split('|'); return { c: p[1], on: Array.from(p[2]).map(Number) }; };
   const uyar = (kr, X, Y) => { let on = X.on.slice(); if (kr.t) on = on.map((v) => 1 - v); if (kr.d) { on = kay(on, kr.d); if (!on) return false; } return on.every((v, i) => !v || Y.on[i]) && Y.on.filter((v, i) => v && !on[i]).length === kr.e; };
   const KR = []; [null, [0, 1], [0, -1], [1, 0], [-1, 0]].forEach((d) => [0, 1].forEach((t) => [0, 1].forEach((e) => KR.push({ d: d, t: t, e: e }))));
-  const NEXT = { triangle: 'square', square: 'pentagon', pentagon: 'hexagon' };
+  const NEXT = { basamak3: 'basamak4', basamak4: 'basamak5', basamak5: 'basamak6' };   // Şekil Benzetmesi'nin basamak zinciri
   const say = {};
   for (const lv of [2, 3]) for (let i = 0; i < 600; i++) {
     const q = B.generate('analogy', lv, new B.RNG(ustaSeed(i))), m = q.meta;

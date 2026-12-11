@@ -87,7 +87,7 @@
     // fırlatıyordu (doğrudan çağrıların ~%40'ı). B.generate yeniden denediği için hata görünmüyor, 4. kademe hep 7×7 ızgara oluyordu.
     // Usta artık parçalı ailede (sameParca); döndürme zorluğu da istenmiyor.
     const len = [0, 4, 6, 8][level];
-    const shapes = S.pickShapes(rng, ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'diamond', 'moon', 'drop', 'arrow'], level < 3 ? 3 : 4);
+    const shapes = S.pickShapes(rng, S.SET.spor, level < 3 ? 3 : 4);   // bölümün kendi takımı (spor, 7 şekil)
     const cols = S.pickColors(rng, 3);
     let seq;
     do {
@@ -112,7 +112,8 @@
   };
 
   /* ---------- Şekil Sayma ---------- */
-  const CNT = ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'diamond', 'moon', 'drop'];
+  /* Bölümün kendi takımı (uzay, 9 şekil); gezegen-uçan daire, robot-astronot birlikte gelmez (en çok 5 şekil gerekir). */
+  const CNT = S.SET.uzay;
 
   /* İç içe şekiller: tepeden yelpaze gibi açılan üçgenler, kareli alan, köşegenli kare */
   function nested(rng, tier) {

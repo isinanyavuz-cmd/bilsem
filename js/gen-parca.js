@@ -604,8 +604,11 @@
   };
 
   /* ---------- Farkı Bul ---------- */
-  const DIFF_SHAPES = ['circle', 'square', 'triangle', 'star', 'heart', 'hexagon', 'diamond', 'pentagon', 'moon', 'drop', 'arrow', 'flag'];
-  const TURNABLE = ['triangle', 'heart', 'moon', 'drop', 'arrow', 'flag', 'pentagon'];
+  /* Bölümün kendi takımı (giysi, 10 şekil); çorap-bot karışan çift: şekil farkı bu çiftten seçilmez. */
+  const DIFF_SHAPES = S.SET.giysi;
+  /* Dönünce farkı açıkça görünenler: dönme simetrisi olmayan (sym 360) giysiler; kol saati yarım dönüşte neredeyse aynı göründüğü için yok.
+     Dolgu hâlleri yalnız resmi olan giysilerde (S.dolguVar): askı ince, hep içi dolu kalır. */
+  const TURNABLE = DIFF_SHAPES.filter((s) => S.SHAPES[s].sym === 360 && s !== 'kolsaati');
   const ROWS = ['üst', 'orta', 'alt'], ORD = ['birinci', 'ikinci', 'üçüncü', 'dördüncü'];
   const where = (r, c, R) => (R === 2 ? ['üst', 'alt'][r] : ROWS[r]) + ' sırada soldan ' + ORD[c];
   const sameF = (a, b) => S.key(a) === S.key(b);
@@ -617,12 +620,19 @@
       const kind = rng.pick(kinds), g = Object.assign({}, f);
       // renk farkı renk körlüğünde karışan çiftten (kırmızı-yeşil, mavi-mor...) seçilmez; şekil farkı karışan çiftten seçilmez
       if (kind === 'color') g.color = rng.pick(S.COLOR_IDS.filter((c) => c !== f.color && !S.cbClashes([c, f.color])));
-      else if (kind === 'shape') g.shape = rng.pick(DIFF_SHAPES.filter((s) => s !== f.shape && !S.clashes([s, f.shape])));
-      else if (kind === 'fill') g.fill = rng.pick(FILLS.filter((s) => s !== (f.fill || 'solid')));
+      else if (kind === 'shape') {
+        const yeni = DIFF_SHAPES.filter((s) => s !== f.shape && !S.clashes([s, f.shape]) && S.dolguVar(s, f.fill));
+        if (!yeni.length) continue;
+        g.shape = rng.pick(yeni);
+      }
+      else if (kind === 'fill') {
+        const yeni = FILLS.filter((s) => s !== (f.fill || 'solid') && S.dolguVar(f.shape, s));
+        if (!yeni.length) continue;
+        g.fill = rng.pick(yeni);
+      }
       else if (kind === 'count') { if ((f.count || 1) !== 1) continue; g.count = 2; }
       else if (kind === 'size') g.size = (f.size || 1) === 1 ? 0.72 : 1;
       else if (kind === 'rot') { if (!TURNABLE.includes(f.shape) && f.fill !== 'half') continue; g.rot = ((f.rot || 0) + rng.pick([90, 180, 270])) % 360; }
-      if (g.fill === 'half' && g.shape === 'moon') continue;   // ayda boyalı yarı seçilmiyor
       if (sameF(g, f) || taken.some((h) => h.shape === g.shape && h.color === g.color)) continue;
       return { f: g, kind: kind };
     }
@@ -652,7 +662,8 @@
     const left = pick.map((x) => {
       const f = { shape: x[0], color: x[1] };
       const v = P.vary || [];
-      if (v.includes('fill') && rng.chance(0.35)) f.fill = rng.pick(FILLS.filter((x) => x !== 'solid' && (x !== 'half' || f.shape !== 'moon')));
+      const dolgular = FILLS.filter((x) => x !== 'solid' && S.dolguVar(f.shape, x));
+      if (v.includes('fill') && dolgular.length && rng.chance(0.35)) f.fill = rng.pick(dolgular);
       if (v.includes('size') && rng.chance(0.3)) f.size = 0.72;
       if (v.includes('rot') && (TURNABLE.includes(f.shape) || f.fill === 'half') && rng.chance(0.4)) f.rot = rng.pick([90, 180, 270]);
       return f;

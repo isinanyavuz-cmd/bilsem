@@ -9,9 +9,10 @@
      Okuma gerektirmez: örnekte her şeklin yerine hangi şeklin yazıldığına bakılır, aynı şifre yeni diziye uygulanır.
      Düzey 3'te şifre aynı şekiller arasında karışır; gizli ters yazma yalnızca (uygulamada kullanılmayan) düzey 4'te vardır, çünkü çocuğa tutarsız görünüyordu. Örnekte tekrar eden bir şekil bulunur; böylece "tersten mi
      yazılıyor" sorusunun tek cevabı olur (kural çıkarımı denetlenir). */
-  /* 14 şekil; karışan çiftler (daire-dilimli daire, ay-yarım daire, damla-kalp) aynı soruya girmez (S.pickShapes).
-     Beşgen yok: altıgenle karışıyor. */
-  const SHAPE_POOL = ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'hexagon', 'diamond', 'moon', 'drop', 'arrow', 'semi', 'pac', 'flag'];
+  /* Bölümün kendi takımı (alfabe, 12 şekil); karışan çiftler (halka-hedef, dalga-zikzak, çarpı-üç kol) aynı soruya
+     girmez (S.pickShapes). Bir soruda en çok 8 şekil gerekir (Orta: 4 giriş + 4 çıkış); çiftlerden biri seçilince
+     en çok 9 şekil karışmadan seçilebilir, rastgele 8'li seçimlerin yaklaşık %12'si uygun (300 denemede kesin bulunur). */
+  const SHAPE_POOL = S.SET.alfabe;
   /* Doğa resimleri (js/nesne.js). Yıldız ve ay yok: aynı adlı şekillerle karışır. */
   const NATURE = ['gunes', 'bulut', 'simsek', 'yaprak', 'cicek', 'agac', 'cam', 'kar', 'mantar'];
   /* örnek (ex) ile şifreli satır (coded) için hangi yönün (ters ya da düz) bir eşleme olarak tutarlı olduğu */
@@ -190,8 +191,8 @@
 
   B.GEN.equiv = function (rng, level) {
     const planned = level === 2 || level === 3, nT = planned ? 3 : level <= 1 ? 2 : 3;
-    // artı yok (toplama işaretiyle karışır), yarım daire yok ("iki yarım bir daire" sezgisi); beşgen-altıgen, damla-kalp birlikte gelmez
-    const shapes = S.pickShapes(rng, ['circle', 'square', 'triangle', 'star', 'heart', 'hexagon', 'diamond', 'pentagon', 'moon', 'drop'], nT), colors = rng.sample(PAL, nT);
+    // bölümün kendi takımı (hazine): artı, yarım daire gibi işlemle karışan şekil yok
+    const shapes = S.pickShapes(rng, S.SET.hazine, nT), colors = rng.sample(PAL, nT);
     const figs = shapes.map((s, i) => ({ shape: s, color: colors[i] }));
     let P, consistent;
     for (let t = 0; ; t++) {

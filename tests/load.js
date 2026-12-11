@@ -2,6 +2,7 @@
 require('../js/core.js');
 require('../js/shapes.js');
 require('../js/nesne.js');
+require('../js/sekil-ek.js');
 require('../js/gen-visual.js');
 require('../js/gen-spatial.js');
 require('../js/gen-number.js');
