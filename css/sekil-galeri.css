@@ -11,21 +11,29 @@
 .sg-bolum textarea { font: 600 15px/1.4 var(--font-body); padding: 8px 10px; border-radius: 12px; border: 2px solid var(--line-strong); background: var(--surface); color: var(--ink); resize: vertical; width: 100%; box-sizing: border-box; }
 .sg-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
 .sg-kart { position: relative; display: flex; flex-direction: column; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line); }
-.sg-kart.sec { box-shadow: inset 0 0 0 4px var(--a-gorsel); grid-column: span 2; }
+.sg-kart.sec { box-shadow: inset 0 0 0 4px var(--a-gorsel); }
+.sg-kart.aktif { box-shadow: inset 0 0 0 4px var(--a-gorsel), 0 0 0 3px var(--sun); }
+.sg-tik { position: absolute; top: 4px; left: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--a-gorsel); color: #fff; font: 800 14px/22px var(--font-body); text-align: center; display: none; }
+.sg-kart.sec .sg-tik { display: block; }
+.sg-not-var { display: none; }
+.sg-kart.not .sg-not-var { display: block; }
+.sg-kart.kal::after { content: 'Kaldırılacak'; position: absolute; top: 58px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: var(--bad); color: #fff; white-space: nowrap; pointer-events: none; }
 .sg-kart.kal { background: var(--bad-soft); }
 .sg-kart.kal .opt-svg { opacity: .45; }
-.sg-sec { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 8px; border-radius: 16px; position: relative; }
+.sg-sec { all: unset; touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 8px; border-radius: 16px; position: relative; }
 .sg-sec:focus-visible { outline: 3px solid var(--a-gorsel); outline-offset: 2px; }
 .sg-sec .opt-svg { width: 76px; height: 76px; }
 .sg-ad { font-size: 13px; font-weight: 700; text-align: center; color: var(--ink-soft); line-height: 1.2; }
-.sg-rozet { font-size: 11px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: var(--bad); color: #fff; }
 .sg-not-var { position: absolute; top: 4px; right: 6px; font-size: 14px; }
-.sg-duzen { display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; }
-.sg-duzen textarea { font-size: 14px; }
-.sg-kal { display: inline-flex; gap: 6px; align-items: center; font-weight: 800; color: var(--bad-ink); cursor: pointer; }
+.sg-kal { display: flex; gap: 6px; align-items: center; justify-content: center; min-height: 40px; font-weight: 800; font-size: 14px; color: var(--bad-ink); cursor: pointer; border-top: 2px solid var(--line); touch-action: manipulation; }
 .sg-kal input, .sg-suz input { width: 20px; height: 20px; }
-.sg-alt-bosluk { height: 110px; }
-.sg-cubuk { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: center;
+.sg-alt-bosluk { height: 170px; }
+.sg-dugmeler { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: center; }
+.sg-yorum { display: flex; gap: 8px; align-items: center; width: 100%; max-width: 900px; font-weight: 800; font-size: 14px; }
+.sg-yorum[hidden] { display: none; }
+.sg-yorum-ad { white-space: nowrap; }
+.sg-yorum textarea { flex: 1; font: 600 15px/1.4 var(--font-body); padding: 6px 10px; border-radius: 12px; border: 2px solid var(--a-gorsel); background: var(--bg); color: var(--ink); resize: vertical; min-width: 0; }
+.sg-cubuk { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; flex-direction: column; flex-wrap: nowrap; gap: 8px 10px; align-items: center; justify-content: center;
   padding: 10px max(14px, env(safe-area-inset-left, 0px)) max(10px, env(safe-area-inset-bottom, 0px)); background: var(--surface); box-shadow: 0 -2px 0 var(--line-strong), 0 -8px 20px rgba(0,0,0,.08); }
 .sg-sayi { font-weight: 700; }
 .sg-btn { font: 800 16px/1 var(--font-display); min-height: 44px; padding: 8px 14px; border-radius: 14px; border: 2px solid var(--line-strong); background: var(--bg); color: var(--ink); cursor: pointer; }
@@ -34,4 +42,4 @@
 .sg-durum { font-size: 13px; font-weight: 700; color: var(--sun-ink); flex-basis: 100%; text-align: center; }
 .sg-durum.ok { color: var(--good-ink); }
 .sg-durum:empty { display: none; }
-@media (max-width: 520px) { .sg-btn { font-size: 14px; min-height: 40px; padding: 6px 10px; } .sg-cubuk { gap: 6px; } .sg-alt-bosluk { height: 150px; } }
+@media (max-width: 520px) { .sg-btn { font-size: 14px; min-height: 40px; padding: 6px 10px; } .sg-cubuk { gap: 6px; } .sg-alt-bosluk { height: 210px; } }
