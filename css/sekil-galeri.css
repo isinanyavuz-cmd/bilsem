@@ -1,0 +1,37 @@
+/* Şekil galerisi (sekiller.html). */
+.sg-ust, .sg-bolum { max-width: 1100px; margin: 0 auto; padding: 0 max(14px, env(safe-area-inset-left, 0px)); }
+#sg { padding: 16px 0 0; font-family: var(--font-body); color: var(--ink); }
+.sg-ust h1 { font: 800 28px/1.2 var(--font-display); margin: 0 0 6px; }
+.sg-alt { color: var(--ink-soft); font-weight: 600; margin: 0 0 8px; }
+.sg-suz { display: inline-flex; gap: 6px; align-items: center; margin-left: 8px; cursor: pointer; }
+.sg-bolum { margin-top: 28px; }
+.sg-bolum h2 { font: 800 22px/1.2 var(--font-display); margin: 0 0 4px; padding-bottom: 4px; border-bottom: 3px solid var(--sun); }
+.sg-bolum h3 { font: 800 16px/1.2 var(--font-display); color: var(--ink-soft); margin: 14px 0 6px; }
+.sg-aciklama { display: flex; flex-direction: column; gap: 4px; font-weight: 800; font-size: 14px; color: var(--ink-soft); margin: 8px 0 4px; }
+.sg-bolum textarea { font: 600 15px/1.4 var(--font-body); padding: 8px 10px; border-radius: 12px; border: 2px solid var(--line-strong); background: var(--surface); color: var(--ink); resize: vertical; width: 100%; box-sizing: border-box; }
+.sg-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+.sg-kart { position: relative; display: flex; flex-direction: column; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line); }
+.sg-kart.sec { box-shadow: inset 0 0 0 4px var(--a-gorsel); grid-column: span 2; }
+.sg-kart.kal { background: var(--bad-soft); }
+.sg-kart.kal .opt-svg { opacity: .45; }
+.sg-sec { all: unset; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 8px; border-radius: 16px; position: relative; }
+.sg-sec:focus-visible { outline: 3px solid var(--a-gorsel); outline-offset: 2px; }
+.sg-sec .opt-svg { width: 76px; height: 76px; }
+.sg-ad { font-size: 13px; font-weight: 700; text-align: center; color: var(--ink-soft); line-height: 1.2; }
+.sg-rozet { font-size: 11px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: var(--bad); color: #fff; }
+.sg-not-var { position: absolute; top: 4px; right: 6px; font-size: 14px; }
+.sg-duzen { display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; }
+.sg-duzen textarea { font-size: 14px; }
+.sg-kal { display: inline-flex; gap: 6px; align-items: center; font-weight: 800; color: var(--bad-ink); cursor: pointer; }
+.sg-kal input, .sg-suz input { width: 20px; height: 20px; }
+.sg-alt-bosluk { height: 110px; }
+.sg-cubuk { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: center;
+  padding: 10px max(14px, env(safe-area-inset-left, 0px)) max(10px, env(safe-area-inset-bottom, 0px)); background: var(--surface); box-shadow: 0 -2px 0 var(--line-strong), 0 -8px 20px rgba(0,0,0,.08); }
+.sg-sayi { font-weight: 700; }
+.sg-btn { font: 800 16px/1 var(--font-display); min-height: 44px; padding: 8px 14px; border-radius: 14px; border: 2px solid var(--line-strong); background: var(--bg); color: var(--ink); cursor: pointer; }
+.sg-btn[disabled] { opacity: .45; cursor: default; }
+.sg-kirmizi { background: var(--bad); border-color: var(--bad-dark); color: #fff; }
+.sg-durum { font-size: 13px; font-weight: 700; color: var(--sun-ink); flex-basis: 100%; text-align: center; }
+.sg-durum.ok { color: var(--good-ink); }
+.sg-durum:empty { display: none; }
+@media (max-width: 520px) { .sg-btn { font-size: 14px; min-height: 40px; padding: 6px 10px; } .sg-cubuk { gap: 6px; } .sg-alt-bosluk { height: 150px; } }

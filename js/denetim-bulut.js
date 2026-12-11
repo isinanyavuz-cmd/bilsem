@@ -40,7 +40,7 @@ async function pull() {
   let page = '';
   for (let i = 0; i < 20; i++) {
     const j = await (await call(base + '?pageSize=300' + (page ? '&pageToken=' + encodeURIComponent(page) : ''))).json();
-    (j.documents || []).forEach((d) => recs.push(fromDoc(d)));
+    (j.documents || []).forEach((d) => { const r = fromDoc(d); if (r.id.indexOf('galeri-') !== 0) recs.push(r); });   // galeri- kayıtları şekil galerisinin (sekiller.html)
     if (!j.nextPageToken) break;
     page = j.nextPageToken;
   }
