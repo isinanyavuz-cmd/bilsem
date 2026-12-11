@@ -117,3 +117,17 @@ test('deneme günü: tek iş deneme, Günün Görevi\'nin yerine geçer; yol tek
   // ertesi gün olağan üç duraklı yol
   assert.deepStrictEqual(S.yol(U.addDays(T, 1)).duraklar.map((d) => d.id), ['isinma', 'is', 'sec']);
 });
+
+test('yolun her durağının ve seçeneğinin anahtarı var (Başla düğmesi data-key ile çalışır)', () => {
+  const S = B.Store, U = B.StoreUtil;
+  S.data = U.blank();
+  S.data.days = { '2026-12-07': { n: 50 } };
+  const bak = (gun) => S.yol(gun).duraklar.forEach((x) => {
+    (x.secenek || [x.is]).forEach((o) => assert.ok(o && typeof o.key === 'string' && o.key.split(':').length === 3, 'anahtarsız durak: ' + JSON.stringify(o)));
+  });
+  bak('2026-12-10');
+  B.SEQ.forEach((id) => S.setStar(id, 3));
+  S.data.exams = [{ date: '2026-12-09', n: 20, ok: 15 }];
+  bak('2026-12-10');
+  bak('2026-12-12');
+});
