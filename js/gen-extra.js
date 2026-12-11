@@ -66,8 +66,11 @@
      Şekiller bölümün kendi takımlarından (2026-12-10): aletler (S.SET.alet), diş sayısı artan tırmıklar (S.SET.tirmik),
      içine küçük şekil sığan kaplar (S.SET.kap). */
   const GEN_SH = S.SET.alet;
-  // dönünce yönü açıkça değişenler: dönme simetrisi olmayan aletler (somun anahtarı yarım turda aynı kalır)
+  // dönünce yönü açıkça değişenler: dönme simetrisi olmayan aletler (2026-12-11: Canva çiziminde somun anahtarının iki ucu
+  // farklı, o da artık dönen aletlerden; hepsi dönüyor)
   const TURN_SH = GEN_SH.filter((s) => S.SHAPES[s].sym === 360);
+  // içi boş ve çizgili resmi olan aletler (çekiç, tornavida, somun anahtarı, makas ince: dolgu hâlleri okunmuyor, resmi yok)
+  const FILL_SH = GEN_SH.filter((s) => S.dolguVar(s, 'empty') && S.dolguVar(s, 'stripe'));
   const CORNER = S.SET.tirmik;   // 2, 3, 4, 5 dişli tırmık: "bir köşe ekler" kuralı burada "bir diş ekler"
   const OUTER = S.SET.kap, INNER = S.SET.kap;   // iç ve dış şekil aynı takımdan, birbirinden farklı
   const cpF = (f) => Object.assign({}, f, f.inner ? { inner: Object.assign({}, f.inner) } : {});
@@ -76,7 +79,7 @@
   const SRULES = {
     rot: { ok: (f) => TURN_SH.includes(f.shape), fwd: (f) => setF(f, { rot: ((f.rot || 0) + 90) % 360 }), back: (f) => setF(f, { rot: ((f.rot || 0) + 270) % 360 }),
       why: 'şekli saat yönünde çeyrek tur döndürüyor' },
-    fill: { ok: (f) => (f.fill || 'solid') === 'solid' && !f.inner, fwd: (f) => setF(f, { fill: 'empty' }), back: (f) => setF(f, { fill: 'solid' }), okBack: (f) => f.fill === 'empty',
+    fill: { ok: (f) => (f.fill || 'solid') === 'solid' && !f.inner && S.dolguVar(f.shape, 'empty'), fwd: (f) => setF(f, { fill: 'empty' }), back: (f) => setF(f, { fill: 'solid' }), okBack: (f) => f.fill === 'empty',
       why: 'şeklin içini boşaltıyor' },
     count: { ok: (f) => (f.count || 1) <= 3 && !f.inner, fwd: (f) => setF(f, { count: (f.count || 1) + 1 }), back: (f) => setF(f, { count: (f.count || 1) - 1 }), okBack: (f) => (f.count || 1) >= 2,
       why: 'aynı şekilden bir tane daha ekliyor' },
@@ -91,7 +94,7 @@
   const NEAR = {
     rotL: { ok: (f) => TURN_SH.includes(f.shape), fwd: (f) => setF(f, { rot: ((f.rot || 0) + 270) % 360 }) },
     rot2: { ok: (f) => TURN_SH.includes(f.shape), fwd: (f) => setF(f, { rot: ((f.rot || 0) + 180) % 360 }) },
-    stripe: { ok: (f) => (f.fill || 'solid') === 'solid' && !f.inner, fwd: (f) => setF(f, { fill: 'stripe' }) },
+    stripe: { ok: (f) => (f.fill || 'solid') === 'solid' && !f.inner && S.dolguVar(f.shape, 'stripe'), fwd: (f) => setF(f, { fill: 'stripe' }) },
     count2: { ok: (f) => (f.count || 1) <= 2 && !f.inner, fwd: (f) => setF(f, { count: (f.count || 1) + 2 }) },
     cornerM: { ok: (f) => CORNER.indexOf(f.shape) >= 1, fwd: (f) => setF(f, { shape: CORNER[CORNER.indexOf(f.shape) - 1] }) },
     mirror: { ok: (f) => S.SHAPES[f.shape].chiral, fwd: (f) => setF(f, { mirror: !f.mirror }) },
@@ -110,7 +113,8 @@
     for (let t = 0; ; t++) {
       if (t > 400) throw new Error('şekil makinesi kuralı ayırt edilemedi');
       const colors = S.pickColors(rng, 4);
-      const pool = has('rot') ? TURN_SH : has('corner') ? CORNER.slice(0, 3) : GEN_SH;
+      // dolgu kuralında şekiller dolgusu olan aletlerden (yoksa kural uygulanamaz, deneme boşa gider)
+      const pool = has('rot') ? (has('fill') ? TURN_SH.filter((s) => FILL_SH.includes(s)) : TURN_SH) : has('corner') ? CORNER.slice(0, 3) : has('fill') ? FILL_SH : GEN_SH;
       // diş kuralında üç başlangıç tırmığının hepsi örneklerde görünür (yalnız "4 dişli 5 dişli olur" sanılmasın)
       const shapes = pool.length >= 4 ? S.pickShapes(rng, pool, 4) : rng.shuffle(pool).concat([rng.pick(pool)]);
       rows = shapes.map((sh, i) => {

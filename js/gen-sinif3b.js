@@ -5,7 +5,8 @@
   const B = root.Bilsem, S = B.Shapes, Q = B.Q, G = S.Grid;
   const T = S.STIL, INK = S.INK, r1 = S.r1, PAL = S.COLOR_IDS;
   /* mini sudokuda her rengin sabit şekli (oyun taşı) var: renkleri ayırt edemeyen çocuk da şekilden çözer (renk körlüğü).
-     Bölümün kendi takımı: S.SET.oyun (kırmızı maça, mavi sinek, sarı piyon, yeşil kale, mor yapboz, turuncu rüzgârgülü). */
+     Bölümün kendi takımı: S.SET.oyun, satranç taşları (kırmızı at, mavi fil, sarı piyon, yeşil kale, mor vezir, turuncu şah);
+     her taşın yalnız kendi renginde resmi var. */
   const SUDOKU_SHAPE = S.SET.oyun;
   const sudokuFig = (id) => ({ shape: SUDOKU_SHAPE[id], color: id });
   const symName = (id) => S.name(sudokuFig(id));

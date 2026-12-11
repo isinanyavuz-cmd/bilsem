@@ -9,24 +9,29 @@
   // BASE, ROTS, HOLDERS yalnız Şekil Örüntüsü ve Şekil Tablosu içindir. Benzetme ve Farklı Olan kendi takımlarını kullanır
   // (2026-12-10, js/sekil-ek.js S.SET): AN Şekil Benzetmesi, OD Farklı Olan.
   const AN = {
-    BASE: S.SET.geoA,                                              // dikdörtgen, yamuk, sekizgen, kemer, ok ucu, çeyrek daire, pırıltı
-    ROTS: ['yamuk', 'kapi', 'okucu', 'ceyrek'],                    // dönünce yönü açıkça değişenler
-    HOLDERS: ['dikdortgen', 'yamuk', 'sekizgen', 'kapi', 'ceyrek'],   // ortasına 0.36 boyda küçük şekil sığanlar
-    TURNHOLD: ['yamuk', 'kapi', 'ceyrek'],                         // hem dönen hem içine şekil alan
+    // Benzetme tamamen vektör şekillerle çizilir (dolgu, kenar çizgisi, iç şekil her şekilde çizilebilsin)
+    BASE: S.SET.geoA.concat(S.SET.duz, S.SET.yuvarlak),            // 20 şekil: geometrik, düz kenarlı, yuvarlak
+    // dönünce yönü açıkça değişenler (dönme simetrisi olmayanlar)
+    ROTS: ['yamuk', 'kapi', 'okucu', 'ceyrek', 'dikucgen', 'tsekli', 'kesikkare', 'flama', 'fasulye', 'virgul'],
+    HOLDERS: ['dikdortgen', 'yamuk', 'sekizgen', 'kapi', 'ceyrek', 'kesikkare', 'paralelkenar', 'yumurta', 'leke'],   // ortasına 0.36 boyda küçük şekil sığanlar
+    TURNHOLD: ['yamuk', 'kapi', 'ceyrek', 'kesikkare'],            // hem dönen hem içine şekil alan
     CER: ['dikdortgen', 'yamuk', 'sekizgen', 'kapi', 'ceyrek'],    // kesik ve çift kenarı küçükken de okunanlar
     CERROT: ['yamuk', 'kapi', 'ceyrek'],                           // kenar çizgisi + dönme: iki listenin kesişimi
     INNER: ['pirilti', 'sekizgen', 'yamuk', 'ceyrek'],             // içe eklenen küçük şekil
     CHAIN: S.SET.basamak,                                          // 3, 4, 5, 6 basamaklı merdiven: basamak sayısı bir artar
   };
+  // Farklı Olan (2026-12-11): çalgılar ve deniz canlıları, Canva resimleri. Resim şekiller her dolguyu çizemez (S.dolguVar).
   const OD = {
-    BASE: S.SET.duz.concat(S.SET.yuvarlak),
-    // dönünce yönü açıkça değişenler. Yumurta yok: yarım turda neredeyse aynı görünüyor (uçları çok az farklı)
-    ROTS: ['dikucgen', 'tsekli', 'kesikkare', 'flama', 'fasulye', 'virgul'],
-    HOLDERS: ['kesikkare', 'paralelkenar', 'yumurta', 'leke'],     // içine küçük şekil sığanlar
+    BASE: S.SET.calgi.concat(S.SET.deniz),
+    // dolgu farkı sorulan şekiller: içi boş ve çizgili resmi olanlar (gitar, arp, marakas, yengeç, ahtapot, balina, denizanası)
+    FILL: S.SET.calgi.concat(S.SET.deniz).filter((s) => S.dolguVar(s, 'empty') && S.dolguVar(s, 'stripe')),
+    // dönünce yönü açıkça değişenler. Davul, ksilofon ve yengeç yok: yan yatınca da aynı şey gibi okunuyor
+    ROTS: ['gitar', 'trompet', 'saksafon', 'arp', 'marakas', 'karides', 'denizati', 'balina', 'ahtapot', 'denizanasi'],
+    HOLDERS: ['yengec', 'ahtapot', 'balina', 'denizanasi', 'arp', 'marakas'],   // içine küçük şekil sığanlar (düz siluet resmi var)
     // içteki aynı şekil yarım tur dönük (innerdir): hem içine sığan hem yarım turu açıkça görünen şekiller
-    INNERDIR: ['kesikkare', 'flama'],
-    RELINNER: ['tsekli', 'hsekli'],                                // renk farkı sorusunda içteki küçük şekil
-    MIRROR: ['virgul'],                                            // aynası hiçbir dönüşüne benzemeyen tek şekil
+    INNERDIR: ['ahtapot', 'balina', 'denizanasi', 'arp'],
+    RELINNER: ['yengec', 'davul', 'gitar'],                        // renk farkı sorusunda içteki küçük şekil
+    MIRROR: ['saksafon', 'karides', 'balina', 'denizati', 'arp', 'trompet'],   // aynası hiçbir dönüşüne benzemeyenler
   };
   const COL = S.COLOR_IDS;
   const SIZES3 = [1, 0.72, 0.46];
@@ -696,7 +701,7 @@
     const cer = ids.indexOf('cerceve') >= 0;
     const pool = turns && holds ? AN.TURNHOLD : turns ? (cer ? AN.CERROT : AN.ROTS) : holds ? AN.HOLDERS : cer ? AN.CER : AN.BASE;
     const corner = ids.indexOf('corner') >= 0;
-    const two = corner ? rng.sample(AN.CHAIN.slice(0, 3), 2) : rng.sample(pool, 2), cols = rng.shuffle(COL);
+    const two = corner ? rng.sample(AN.CHAIN.slice(0, 3), 2) : S.pickShapes(rng, pool, 2), cols = rng.shuffle(COL);   // karışan çift (fasulye-virgül) birlikte gelmez
     const A = mk(two[0], cols[0]), C = mk(two[1], ids.indexOf('color') >= 0 ? cols[0] : cols[1]);
     const T = [];
     ids.forEach((id) => {
@@ -778,7 +783,7 @@
     // yeni şekil aileleri (2026-12-10): Orta'da boyalı dilim sayısı (ceyrekSay) ve çizgi sayısı (demetSay), Zor'da dilimlerin
     // yan yana mı karşılıklı mı olduğu (ceyrekKomsu). Dördü aynı kurala uyar, biri uymaz; öbür özellikler (renk, yön, şeklin
     // kendisi) ya hepsinde aynı ya hepsinde farklı ya da ikiye iki bölünür: başka bir "üçü bir yanda" kuralı çıkmaz.
-    const kind = rng.pick([null, ['size', 'fill', 'count', 'rot'], ['mirror', 'mirror', 'relation', 'noise2', 'ceyrekSay', 'demetSay'], ['mirror4', 'curved', 'relcolor', 'near', 'innerdir', 'ceyrekKomsu'], ['near', 'near', 'mirror5']][level]);
+    const kind = rng.pick([null, ['size', 'fill', 'count', 'rot', 'aile'], ['mirror', 'mirror', 'relation', 'noise2', 'ceyrekSay', 'demetSay'], ['mirror4', 'relcolor', 'near', 'innerdir', 'ceyrekKomsu'], ['near', 'near', 'mirror5']][level]);
     const tf = (rot, mirror) => ({ rot: rot, mirror: !!mirror });
     const don = (d) => [d[3], d[0], d[1], d[2]];
 
@@ -856,16 +861,17 @@
         rest = [1, 2, 3].map((i) => mk(sh[i], colors[i], { inner: { shape: inner, color: colors[i] } }));
         q.explain = 'Diğerlerinde içteki şekil dıştakiyle aynı renkte. Farklı olanda içteki şeklin rengi başka.';
       }
-    } else if (kind === 'curved') {
-      const straight = S.pickShapes(rng, S.SET.duz, 3);
-      const round = S.pickShapes(rng, S.SET.yuvarlak, 3), inv = rng.chance(0.5);
-      odd = mk(inv ? straight[0] : round[0], colors[0]);
-      rest = [1, 2, 3].map((i) => mk((inv ? round : straight)[i - 1], colors[i]));
-      q.explain = inv ? 'Diğer üçünün kenarları eğri. Farklı olan düz kenarlı ve köşeli.' : 'Diğer üçünün kenarları düz ve köşeli. Farklı olanın kenarı eğri.';
+    } else if (kind === 'aile') {
+      // üçü çalgı biri deniz canlısı ya da tersi; dört renk farklı (2026-12-11, 'curved' yerine)
+      const deniz = rng.chance(0.5), cok = S.pickShapes(rng, deniz ? S.SET.calgi : S.SET.deniz, 3);
+      odd = mk(rng.pick(deniz ? S.SET.deniz : S.SET.calgi), colors[0]);
+      rest = [1, 2, 3].map((i) => mk(cok[i - 1], colors[i]));
+      q.meta = { kind: kind };
+      q.explain = deniz ? 'Diğer üçü çalgı. Farklı olan denizde yaşayan bir canlı.' : 'Diğer üçü denizde yaşayan canlı. Farklı olan bir çalgı.';
     } else {
       // tek özellik farkı. size/fill/count/rot: şekil ya da renkten yalnız biri değişir; noise2: ikisi de dördünde farklıdır
       const single = kind !== 'noise2', target = single ? kind : rng.pick(['size', 'fill', 'count']);
-      const shapes = S.pickShapes(rng, target === 'rot' ? OD.ROTS : OD.BASE, 4);
+      const shapes = S.pickShapes(rng, target === 'rot' ? OD.ROTS : target === 'fill' ? OD.FILL : OD.BASE, 4);
       const varyShape = !single || (target !== 'rot' && rng.chance(0.5)), varyColor = !single || !varyShape;
       const vals = target === 'size' ? rng.shuffle([1, 0.46]) : target === 'fill' ? rng.sample(FILLS3, 2)
         : target === 'count' ? rng.sample([1, 2, 3, 4], 2) : rng.sample([0, 90, 180, 270], 2);
