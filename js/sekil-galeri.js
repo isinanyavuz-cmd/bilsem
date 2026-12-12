@@ -195,16 +195,17 @@
     } else y.hidden = true;
   }
   function kartYenile(id) {
-    const el = kutu.querySelector('.sg-kart[data-id="' + id + '"]');
-    if (!el) return;
     const r = kayit(sekilId(id)) || {};
-    el.classList.toggle('sec', secili.has(id));
-    el.classList.toggle('kal', r.karar === 'kaldir');
-    el.classList.toggle('not', !!r.not);
-    el.classList.toggle('aktif', !!aktif && aktif.s.id === id);
-    el.querySelector('.sg-sec').setAttribute('aria-pressed', secili.has(id));
-    el.querySelector('[data-kal]').checked = r.karar === 'kaldir';
-    el.querySelector('.sg-not-var').title = r.not || '';
+    // Ortak şekil birden çok bölümde kart olur; hepsi birlikte yenilenir.
+    kutu.querySelectorAll('.sg-kart[data-id="' + id + '"]').forEach((el) => {
+      el.classList.toggle('sec', secili.has(id));
+      el.classList.toggle('kal', r.karar === 'kaldir');
+      el.classList.toggle('not', !!r.not);
+      el.classList.toggle('aktif', !!aktif && aktif.s.id === id);
+      el.querySelector('.sg-sec').setAttribute('aria-pressed', secili.has(id));
+      el.querySelector('[data-kal]').checked = r.karar === 'kaldir';
+      el.querySelector('.sg-not-var').title = r.not || '';
+    });
   }
 
   function render() {
