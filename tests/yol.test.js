@@ -186,3 +186,22 @@ test('zorunlu süre: bölümler bitmediyse ek görev sıradaki bölüm', () => {
   const nx = B.nextToPlay(S.data.cats, S.data.eskiAcik);
   assert.strictEqual(e.is.key, 'cat:' + nx.id + ':sira');
 });
+
+test('zorunlu süre: deneme gününde ek görev durak 2 sayılmaz; birleştirmede son ek görev korunur', () => {
+  fresh();
+  hepsiGecti(1);
+  S.data.days = { '2026-11-20': { n: 5 }, '2026-12-08': { n: 5, daily: true } };
+  S.data.exams = [{ date: '2026-12-05', n: 20, ok: 15 }, { date: T, n: 20, ok: 15 }];
+  S.day(T).sure = 10 * 60;
+  const y = S.yol(T), e = y.duraklar[1];
+  assert.strictEqual(e.id, 'ek');
+  // uygulama tur başında durak 2 anahtarı olarak duraklar[1]'i alır
+  assert.strictEqual(S.yolTur(e.is.kind, e.is.id, { key: e.is.key, y2: false, ek: true }, T), 4);
+  assert.deepStrictEqual([S.data.days[T].ek, S.data.days[T].y2], [1, undefined]);
+  assert.strictEqual(S.yol(T).duraklar[1].no, 2);
+  const o = { n: 5, ek: 3, ekSon: 'cat:pattern' }, n = { n: 10 };
+  const a = U.blank(), b = U.blank();
+  a.days[T] = o; b.days[T] = n; b.ts = (a.ts || 0) + 5;
+  const m = U.merge(U.parse(JSON.stringify(a)), U.parse(JSON.stringify(b)));
+  assert.deepStrictEqual([m.days[T].ek, m.days[T].ekSon], [3, 'cat:pattern']);
+});
