@@ -108,6 +108,7 @@
   const PROVA_ARA = 6;
   const PROVA_GUN = 21;
   const SON_GUN = 3;
+  const GUN_DK = 30;            // zorunlu günlük çalışma süresi, dakika (Sinan 2026-12-12: yol erken biterse süre dolana kadar ek görev)
   const KARISIK_TAC = 3, KARISIK_USTA = 4;   // Karışık Usta: açılması için en az 3 taçlı tür; turda 4 Usta + 1 Zor soru
   function normTekrar(t) {
     const out = {};
@@ -369,6 +370,8 @@
       if (o.y2 || n.y2) base.y2 = n.y2 || o.y2;   // bugünün yolu: biten durak iki cihazda da bitmiş sayılır
       if (o.y3 || n.y3) base.y3 = n.y3 || o.y3;
       if (o.ku || n.ku) base.ku = 1;   // Karışık Usta o gün oynandı: hafta işareti iki cihazda da korunur
+      const ek = Math.max(o.ek || 0, n.ek || 0);
+      if (ek) { base.ek = ek; base.ekSon = (n.ek || 0) >= (o.ek || 0) ? n.ekSon : o.ekSon; }   // süre dolana kadar biten ek görevler
       out.days[k] = base;
     });
     // denemeler
@@ -491,7 +494,8 @@
     },
     /* Gün kaydı (days[gün]) alanları: n cevap, ok doğru, daily Günün Görevi bitti, stars Günün Görevi'nin en iyi yıldızı,
        sure çalışma süresi (sn), tur bölüm/Usta turu sayısı, y2/y3 bugünün yolunda biten durak 2/3 (yolTur),
-       ku Karışık Usta oynandı (1; haftada bir öneri, karisikHafta). Birleştirme merge'de alan alan. */
+       ku Karışık Usta oynandı (1; haftada bir öneri, karisikHafta), ek/ekSon zorunlu süre dolana kadar biten ek görev sayısı
+       ve sonuncusu ('tür:kimlik', yolTur). Birleştirme merge'de alan alan. */
     day(key) {
       const d = this.data.days;
       key = key || dayKey();
@@ -653,8 +657,35 @@
         out.push({ id: 'is', is: is, tamam: !!d.y2 });
         out.push({ id: 'sec', secenek: this.yolSecenek(is, today), tamam: !!d.y3 });
       }
+      /* Zorunlu süre (Sinan 2026-12-12): duraklar bitti ama bugünkü etkin süre (days.sure: yalnız tur içinde geçen,
+         arka planda geçen süre sayılmaz) GUN_DK dakikadan azsa gün kapanmaz; sona bir "ek görev" durağı eklenir. */
+      const sure = d.sure || 0, hedef = GUN_DK * 60;
+      if (out.every((x) => x.tamam) && sure < hedef) out.push({ id: 'ek', is: this.ekIs(today), tamam: false, no: (d.ek || 0) + 1 });
       const sira = out.findIndex((x) => !x.tamam);
-      return { duraklar: out, sira: sira, bitti: sira < 0 };
+      return { duraklar: out, sira: sira, bitti: sira < 0, sure: sure, hedef: hedef, kalan: Math.max(0, hedef - sure) };
+    },
+    /* Ek görev: süre dolana kadar sıradaki iş. Adaylar sırayla: bölümler bitmediyse sıradaki bölüm, bittiyse durak 2 kuralı
+       (taçsız Usta / 3 yıldız / güçlendirme); en zayıf tür; en yavaş tür; en az yıldızlı açık bölüm. Az önce biten iş (son ek görev; ilk ek görevde durak 2 ve 3) tekrar önerilmez;
+       aday sırası biten ek görev sayısıyla döner (aynı durumda aynı sonuç). */
+    ekIs(today) {
+      const d = this.data.days[today || dayKey()] || {}, cats = this.data.cats, son = d.ekSon || '', ad = [];
+      const acik = (id) => Bilsem.catOpen(cats, id, this.data.eskiAcik);
+      const ekle = (x) => { if (x && !ad.some((a) => a.kind === x.kind && a.id === x.id)) ad.push(x); };
+      const yok = (id) => acik(id) && !ad.some((a) => a.id === id);
+      ekle(this.yolIkinci());
+      const z = this.zayif(yok);
+      if (z) ekle(yolYap('cat', z, 'guclendir'));
+      const y = this.yavas(yok);
+      if (y) ekle(yolYap('cat', y, 'yavas'));
+      /* yedek: en az yıldızlı açık bölüm (3 yıldız yoksa yıldız turu, varsa güçlendirme) */
+      const yz = (id) => (cats[id] && cats[id].yz) || 0;
+      const az = Bilsem.SEQ.filter(yok).sort((a, b) => yz(a) - yz(b))[0];
+      if (az) ekle(yolYap('cat', az, yz(az) >= 3 ? 'guclendir' : 'yildiz'));
+      /* az önce biten iş tekrar önerilmez: son ek görev; ilk ek görevde durak 2 ve 3'te oynananlar */
+      const yeni = d.ek ? [son] : [d.y3 || ''].concat(d.y2 ? [d.y2.split(':').slice(0, 2).join(':')] : []);
+      const farkli = ad.filter((x) => yeni.indexOf(x.kind + ':' + x.id) < 0);
+      const liste = farkli.length ? farkli : ad;
+      return liste.length ? liste[(d.ek || 0) % liste.length] : yolYap('bolumler', '', 'serbest');
     },
     /* Durak 2 kuralı, ilk uyan: bölümler bitmediyse sıradaki bölüm; taçsız Usta türü varsa Usta turu (en az taçlı
        alandan, çocuğun en hızlı olduğu tür önce; Usta'sı açılmamışsa o bölümde 3 yıldız turu); hepsi taçlıysa en
@@ -758,6 +789,7 @@
       const d = this.day(today), key = bas && bas.key;
       if (!d.y2 && key && key.indexOf(kind + ':' + id + ':') === 0) { d.y2 = key; return 2; }
       if (bas && bas.y2 && d.y2 && !d.y3) { d.y3 = kind + ':' + id; return 3; }
+      if (bas && bas.ek) { d.ek = (d.ek || 0) + 1; d.ekSon = kind + ':' + id; return 4; }   // zorunlu süre dolana kadar ek görev
       return 0;
     },
     dailyDone() { const d = this.data.days[dayKey()]; return !!(d && d.daily); },
@@ -933,7 +965,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge, OLAY_MAX: OLAY_MAX, OLAY_GUN: OLAY_GUN, olayDuzen: olayDuzen };
+  Bilsem.StoreUtil = { GUN_DK: GUN_DK, TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge, OLAY_MAX: OLAY_MAX, OLAY_GUN: OLAY_GUN, olayDuzen: olayDuzen };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -220,7 +220,7 @@
     stopTimers();
     ses = Object.assign({ idx: 0, startedAt: Date.now(), result: null }, s);
     const y = Store.yol(), d2 = y.duraklar[1];   // bugünün yolu: tur başlarken durak 2 neydi, bitmiş miydi
-    ses.yolBas = { key: d2 && d2.is.kind !== 'exam' ? d2.is.key : '', y2: !!(d2 && d2.tamam), bitti: y.bitti };
+    ses.yolBas = { key: d2 && d2.is.kind !== 'exam' ? d2.is.key : '', y2: !!(d2 && d2.tamam), bitti: y.bitti, ek: y.sira >= 0 && y.duraklar[y.sira].id === 'ek' };
     /* İlk kez görülen tür (önerisi 1): sorusundan önce tek ekranlık çözümlü örnek. Denemede gösterilmez (gerçek sınav gibi). */
     if (ses.mode !== 'exam') {
       const shown = {};
@@ -290,6 +290,7 @@
       if (it && it.t0) it.t0 += dp;
     }
     if (span && span.t0) span.t0 += dp;
+    if (span && span.bas) span.bas += dd;
     if (memoFn) { const fn = memoFn; memoKur(fn, memoKalan); if (view === 'span' || view === 'quiz') render(); }
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) gizlen(); else gorun(); });
@@ -550,10 +551,18 @@
     const y = Store.yol(U.addDays(U.dayKey(), 1)), d2 = y.duraklar[1];
     return d2 ? 'Yarınki yolun: ısınma, sonra ' + yolKisa(d2.is) + '.' : 'Yarın deneme günü: tek iş kısa deneme.';
   }
+  /* Zorunlu günlük süre (Sinan 2026-12-12, U.GUN_DK): bugünkü etkin süre çubuğu. Süre yalnız turlarda işler. */
+  const kalanDk = (y) => Math.max(1, Math.ceil(y.kalan / 60));
+  function sureCubuk(y) {
+    const dk = Math.floor(y.sure / 60), hd = Math.round(y.hedef / 60), yuzde = Math.min(100, Math.round(100 * y.sure / y.hedef));
+    return '<div class="gun-sure' + (y.kalan ? '' : ' dolu') + '" role="img" aria-label="Bugün ' + dk + ' / ' + hd + ' dakika"><span class="gun-sure-yazi"><b>' + dk + ' / ' + hd + ' dk</b>' +
+      (y.kalan ? ' · ' + kalanDk(y) + ' dakika kaldı' : ' · bugünkü süre tamam') + '</span><span class="gun-sure-cubuk"><i style="width:' + yuzde + '%"></i></span></div>';
+  }
   function yolStrip() {
     const y = Store.yol(), d = Store.data.days[U.dayKey()] || {}, dk = Math.floor((d.sure || 0) / 60);
     const bv = Store.allPassed() ? 0 : Store.biletVar();
-    const durak = y.duraklar.map((x, i) => {
+    const ek = y.duraklar.find((x) => x.id === 'ek');
+    const durak = y.duraklar.filter((x) => x.id !== 'ek').map((x, i) => {
       const cur = i === y.sira, cls = 'durak' + (x.tamam ? ' on' : cur ? ' sira' : '');
       let alt;
       if (x.secenek) alt = cur ? '<span class="durak-sec">' + x.secenek.map((o) => '<button type="button" class="btn btn-ghost btn-sm" data-act="yol" data-key="' + o.key + '">' + yolAd(o) + '</button>').join('') + '</span>'
@@ -562,8 +571,11 @@
         (cur ? '<button type="button" class="btn btn-sun durak-git" data-act="yol" data-key="' + x.is.key + '">Başla' + I.back + '</button>' : '');
       return '<li class="' + cls + '"' + (cur ? ' aria-current="step"' : '') + '><span class="durak-no" aria-hidden="true">' + (x.tamam ? '✓' : i + 1) + '</span><span class="durak-txt"><b>' + DURAK[x.id] + '</b>' + alt + '</span></li>';
     }).join('');
-    const not = y.bitti ? 'Bugünlük tamam. ' + yarinMetni() : dk >= MOLA_DK ? 'Bugün ' + dk + ' dakika çalıştın. Mola iyi gelir!' : Store.gunIsi() === 'deneme' ? 'Bugün deneme günü: tek iş kısa deneme. Bitince bugünlük tamam.' : Store.gunIsi() ? 'Isınmadan sonra bölümler açılır.' : 'Günde 15-20 dakika yeter.';
-    return '<section class="yol' + (y.bitti ? ' yol-bitti' : '') + '" aria-label="Bugünün yolu"><h2 class="yol-baslik">Bugünün yolu</h2><ol class="duraklar duraklar-' + y.duraklar.length + '">' + durak + '</ol>' +
+    const ekHtml = ek ? '<div class="yol-ek durak sira" aria-current="step"><span class="durak-no" aria-hidden="true">+</span><span class="durak-txt"><b>Ek görev ' + ek.no + ' · süre dolana kadar</b>' +
+      '<span class="durak-alt">Duraklar bitti ama bugünkü ' + Math.round(y.hedef / 60) + ' dakika dolmadı. Şimdi bunu çöz: ' + yolAd(ek.is) + '</span>' +
+      '<button type="button" class="btn btn-sun durak-git" data-act="yol" data-key="' + ek.is.key + '">Başla' + I.back + '</button></span></div>' : '';
+    const not = y.bitti ? 'Bugünlük tamam. ' + yarinMetni() : ek ? 'Süre dolunca bugünlük tamam.' : Store.gunIsi() === 'deneme' ? 'Bugün deneme günü: önce kısa deneme, sonra süre dolana kadar ek görevler.' : Store.gunIsi() ? 'Isınmadan sonra bölümler açılır.' : dk >= MOLA_DK ? 'Bugün ' + dk + ' dakika çalıştın. Kısa bir mola iyi gelir!' : 'Günde ' + Math.round(y.hedef / 60) + ' dakika çalışıyoruz.';
+    return '<section class="yol' + (y.bitti ? ' yol-bitti' : '') + '" aria-label="Bugünün yolu"><h2 class="yol-baslik">Bugünün yolu</h2>' + sureCubuk(y) + '<ol class="duraklar duraklar-' + (y.duraklar.length - (ek ? 1 : 0)) + '">' + durak + '</ol>' + ekHtml +
       '<p class="yol-not">' + (bv ? '<span class="hedef-bilet">' + BILET + bv + ' keşif bileti</span>' : '') + '<span>' + not + '</span></p></section>';
   }
   function homeView() {
@@ -738,8 +750,14 @@
     ses = null; sheet = null;
     view = 'span';
     const set = Store.data.settings;
-    span = { g: Span.newGame(mode, set.spanStart, level || set.spanLevel), phase: 'show', number: '', askIdx: 0, typed: '', entries: [], late: [], ok: false, record: false, total: 0, t0: 0, typeTimed: set.spanTypeTimed !== false };
+    span = { g: Span.newGame(mode, set.spanStart, level || set.spanLevel), phase: 'show', number: '', askIdx: 0, typed: '', entries: [], late: [], ok: false, record: false, total: 0, t0: 0, bas: Date.now(), typeTimed: set.spanTypeTimed !== false };
     spanShow();
+  }
+  /* Sayı Hafızası oyununun süresi de günlük süreye eklenir (oyun bitince ya da çıkınca, bir kez; arka plan sayılmaz). */
+  function spanSure() {
+    if (!span || span.timed || !span.bas) return;
+    span.timed = true;
+    Store.addTime((Date.now() - span.bas) / 1000);
   }
   /* süre sayacı: gösterme ve her yazım için aynı süre (düzeye göre) */
   function spanTimer(fn) {
@@ -794,7 +812,7 @@
     Span.advance(span.g, span.ok);
     Store.spanTrial(span.ok);
     if (span.ok && Store.spanBest(span.g.level, span.g.mode, span.g.best)) span.record = true;
-    if (span.g.over) Store.spanPlayed();
+    if (span.g.over) { Store.spanPlayed(); spanSure(); }
     Store.save();
     span.phase = 'result';
     beep(span.ok ? SND.ok : SND.no);
@@ -941,6 +959,7 @@
       html += '<button type="button" class="btn btn-sun" data-act="tamam">Bugünü bitir</button>' + tekrarBtn;
     } else if (yd && !sira && !(ses.mode === 'practice' && r.unlocked && !(yd.is && yd.is.id === r.unlocked))) {
       html += (yd.secenek ? '<button type="button" class="btn btn-sun" data-act="home">Sıradaki durak: Sen seç</button>'
+        : yd.id === 'ek' ? '<button type="button" class="btn btn-sun" data-act="yol" data-key="' + yd.is.key + '">Sıradaki görev: ' + yolKisa(yd.is) + '</button>'
         : '<button type="button" class="btn btn-sun" data-act="yol" data-key="' + yd.is.key + '">Sıradaki durak: ' + yolKisa(yd.is) + '</button>') +
         tekrarBtn;
     } else if (sira) {
@@ -974,9 +993,10 @@
   function tamamView() {
     const y = Store.yol(), d = Store.data.days[U.dayKey()] || {};
     const isler = y.duraklar.map((x) => (x.secenek ? secilen(d.y3) : yolKisa(x.is)));
+    if (d.ek) isler.push(d.ek + ' ek görev');
     const liste = isler.length > 1 ? isler.slice(0, -1).join(', ') + ' ve ' + isler[isler.length - 1] : isler[0];
     return '<div class="page tamam"><div class="card tamam-kart">' + enes('selam') +
-      '<h1>Bugünlük tamam.</h1><p class="tamam-ozet">' + (isler.length === 1 ? 'Bugünün işini bitirdin: ' : (isler.length === 3 ? 'Üç' : 'İki') + ' durağı da geçtin: ') + liste + '.</p>' +
+      '<h1>Bugünlük tamam.</h1><p class="tamam-ozet">' + (y.duraklar.length === 1 && !d.ek ? 'Bugünün işini bitirdin: ' : y.duraklar.length === 1 ? 'Bugün bitirdiklerin: ' : (y.duraklar.length === 3 ? 'Üç' : 'İki') + ' durağı da geçtin: ') + liste + '.</p>' +
       '<p class="tamam-yarin">' + yarinMetni() + '</p>' +
       ((d.sure || 0) >= 60 ? '<p class="note">Bugün ' + Math.round(d.sure / 60) + ' dakika çalıştın.</p>' : '') +
       '<div class="result-actions"><button type="button" class="btn btn-sun" data-act="home">Kapat</button>' +
@@ -1023,7 +1043,7 @@
     const dk = Math.floor(Store.todayTime() / 60), pend = Store.pendingReviews().sort((a, b) => a.due.localeCompare(b.due));
     const fmtD = (k) => k.split('-').reverse().slice(0, 2).join('.');
     return '<div class="card kullanim"><h2>Doğru kullanım</h2><ul class="kullanim-list">' +
-      '<li><b>Günde 15-20 dakika, haftada 4-5 gün</b> yeterli. Uzun ve yoğun çalışma ek kazanç getirmez, isteksizlik yapabilir. Uygulama 20 dakikada mola önerir.</li>' +
+      '<li><b>Günde ' + U.GUN_DK + ' dakika, haftada 4-5 gün.</b> Bugünün yolu erken biterse uygulama günü kapatmaz; süre dolana kadar sıradaki işi ek görev olarak verir. Süre yalnız soru çözerken işler (uygulama arka plandayken saymaz). Daha uzun ve yoğun çalışma ek kazanç getirmez, isteksizlik yapabilir. Uygulama ' + MOLA_DK + ' dakikada kısa mola önerir.</li>' +
       '<li><b>Amaç soru biçimlerini tanımak ve sınavda rahat olmak.</b> MEB\'e göre hazırlıkla zekâ artmaz ve BİLSEM seçmesi bir sınav değil, bir değerlendirmedir.</li>' +
       '<li><b>Sonuca değil çabaya övgü:</b> "Ne kadar dikkatli baktın" deyin. Yıldızları ekran süresi ya da oyuncak gibi ödüllere bağlamayın.</li>' +
       '<li><b>Deneme sınavını seyrek kullanın:</b> ilk iki hafta gerekmez, sonra haftada en çok bir kısa deneme yeterli. İncelemeyi birlikte yapın.</li>' +
@@ -1353,7 +1373,7 @@
 
   /* ---------- olaylar ---------- */
   const actions = {
-    home() { abandonExam(); if (ses && !ses.result && view === 'quiz') { logTime(); Store.save(); } stopTimers(); ses = null; span = null; sheet = null; view = 'home'; homeBadges(); render(); window.scrollTo(0, 0); },
+    home() { abandonExam(); if (ses && !ses.result && view === 'quiz') { logTime(); Store.save(); } if (span && view === 'span') { spanSure(); Store.save(); } stopTimers(); ses = null; span = null; sheet = null; view = 'home'; homeBadges(); render(); window.scrollTo(0, 0); },
     badges() { sheet = { kind: 'badges' }; render(); },
     'span-pick'() { sheet = { kind: 'span' }; render(); },
     'span-go'(el) { spanStart(el.dataset.mode); },
