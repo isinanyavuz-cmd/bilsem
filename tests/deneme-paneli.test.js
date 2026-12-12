@@ -113,22 +113,22 @@ test('deneme modu kaplamayı açar, açılan bölümün stilini sonraki bölüml
   assert.match(src, /S\.kaplamaDefs\(\)/, 'doku desenleri sayfaya konmalı');
 });
 
-/* Enes'in ekranı (Sinan 2026-12-12, Enes deneme panelinde Kâğıt kesmeyi seçti): stil tek sabitten, vektörler de kaplanır. */
-test('Enes\'in ekranı kâğıt kesme stilinde, kaplama açık, desenler yalnız kendi stilinden', () => {
+/* Enes'in ekranı (Sinan 2026-12-13: ahşap oyuncak; önce kâğıt kesmeydi): stil tek sabitten, vektörler de kaplanır. */
+test('Enes\'in ekranı ahşap oyuncak stilinde, kaplama açık, desenler yalnız kendi stilinden', () => {
   const src = oku('js/app.js');
-  assert.match(src, /const VARSAYILAN_STIL = 'kagit';/, 'varsayılan stil tek sabitte');
+  assert.match(src, /const VARSAYILAN_STIL = 'ahsap';/, 'varsayılan stil tek sabitte');
   assert.match(src, /S\.RESIM\.stil = S\.RESIM\.stil \|\| VARSAYILAN_STIL;/);
   assert.match(src, /if \(!window\.BILSEM_DENEME\) \{\s*S\.RESIM\.kaplama = true;/, 'deneme modu dışında kaplama açık');
   assert.match(src, /S\.kaplamaDefs\(S\.RESIM\.stil\)/, 'yalnız etkin stilin desenleri');
-  const tek = S.kaplamaDefs('kagit');
-  assert.ok(tek.indexOf('bz-sk-kagit-red') >= 0 && tek.indexOf('bz-sk-kil-red') < 0, 'tek stil süzgeci');
+  const tek = S.kaplamaDefs('ahsap');
+  assert.ok(tek.indexOf('bz-sk-ahsap-red') >= 0 && tek.indexOf('bz-sk-kil-red') < 0, 'tek stil süzgeci');
   assert.match(tek, /<rect [^>]*fill="#[0-9a-fA-F]{6}"\/><image/, 'resim yüklenmezse düz renk');
   const once = [S.RESIM.stil, S.RESIM.kaplama, S.RESIM.gomulu];
   try {
-    S.RESIM.stil = 'kagit'; S.RESIM.kaplama = true;
+    S.RESIM.stil = 'ahsap'; S.RESIM.kaplama = true;
     const y = S.resimYollari();
-    S.COLOR_IDS.forEach((c) => assert.ok(y.some((a) => a.indexOf('assets/stil/kagit/doku-' + c + '.webp') === 0), 'önbellekte doku ' + c));
-    assert.ok(y.some((a) => a.indexOf('assets/stil/kagit/') === 0 && !/doku-/.test(a)), 'önbellekte kâğıt şekil resimleri');
+    S.COLOR_IDS.forEach((c) => assert.ok(y.some((a) => a.indexOf('assets/stil/ahsap/doku-' + c + '.webp') === 0), 'önbellekte doku ' + c));
+    assert.ok(y.some((a) => a.indexOf('assets/stil/ahsap/') === 0 && !/doku-/.test(a)), 'önbellekte ahşap şekil resimleri');
     S.RESIM.gomulu = {};
     assert.ok(!/bz-sk-/.test(S.figSvg({ shape: 'star', color: 'red' })), 'tek dosya önizlemede doku yok');
   } finally { S.RESIM.stil = once[0]; S.RESIM.kaplama = once[1]; S.RESIM.gomulu = once[2]; }
