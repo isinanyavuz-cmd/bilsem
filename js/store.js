@@ -99,16 +99,17 @@
      silinmez ki iki cihaz birleşirken eski kayıt geri gelmesin (merge en yeni `at`'ı alır). */
   const TEKRAR_GUN = [1, 3, 7];
   const BILET_HER = 3;          // keşif bileti: her 3 geçilen bölümde 1
-  const DENEME_ILK_GUN = 14;    // deneme sınavı ilk çalışma gününden bu kadar gün sonra açılır (bütün bölümler geçildiyse beklenmez)
+  const DENEME_ILK_GUN = 0;     // deneme sınavı ilk çalışma gününden bu kadar gün sonra açılır (Sinan 2026-12-13: "sınav yaklaşıyor", bekleme yok; önce 14)
   const UZUN_GUN = 7;           // Günün Görevi'nde "Uzun zaman oldu" etiketi: tür en az bu kadar gündür görülmediyse
-  const DENEME_ARA = 2;         // sonra bu kadar günde bir kısa deneme (Sinan 2026-12-12: "Denemeyi her iki günde bir yapsın"; önce 3)
+  const DENEME_ARA = 1;         // sonra bu kadar günde bir kısa deneme (Sinan 2026-12-13: "deneme sınavı her gün olsun"; önce 2, ondan önce 3)
   /* Sınav tarihi (settings.sinav, veli panelinden; Sinan 2026-12-09 onayı, B seçeneği): sınava PROVA_GUN günden fazla
      varken kısa deneme haftada bir (DENEME_UZAK), son PROVA_GUN günde PROVA_ARA günde bir; son SON_GUN günde (sınav günü
      dahil) deneme yok. Tarih girilmemişse ya da geçmişse DENEME_ARA.
      2026-12-10 (Sinan onayı): son 21 günde aralık 3 günden 6 güne çıktı; 3 günde bir, sınava kadar 6 deneme demekti.
-     2026-12-12 (Sinan: "Denemeyi her iki günde bir yapsın"): bütün dönemlerde iki günde bir; yalnız son 3 gün deneme yok. */
-  const DENEME_UZAK = 2;
-  const PROVA_ARA = 2;
+     2026-12-12 (Sinan: "Denemeyi her iki günde bir yapsın"): bütün dönemlerde iki günde bir; yalnız son 3 gün deneme yok.
+     2026-12-13 (Sinan: "deneme sınavı her gün olsun, sınav yaklaşıyor"): her gün, açılış beklemesi yok; son 3 gün yine yok. */
+  const DENEME_UZAK = 1;   // 2026-12-13: her gün (son SON_GUN gün yine deneme yok)
+  const PROVA_ARA = 1;
   const PROVA_GUN = 21;
   const SON_GUN = 3;
   const GUN_DK = 30;            // zorunlu günlük çalışma süresi, dakika (Sinan 2026-12-12: yol erken biterse süre dolana kadar ek görev)
