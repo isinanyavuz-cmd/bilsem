@@ -33,13 +33,14 @@ test('bölümlerin soruları hatasız üretiliyor ve her şekil resmi diskte var
   }
 });
 
-test('resimli bölümler gerçekten resim çiziyor; Şekil Benzetmesi vektör kalıyor', () => {
+test('resimli bölümler gerçekten resim çiziyor; Benzetme, Farklı Olan, Mini Sudoku ve Ayna vektör', () => {
   const resimli = (id) => { for (let s = 1; s <= 60; s++) { const q = B.generate(id, 2, new B.RNG(s)); if (S.resimAdresleri(q.stem + q.options.map((o) => o.html).join('')).length) return true; } return false; };
-  ['equiv', 'balance', 'sudoku', 'code', 'cipher', 'count', 'diff', 'same', 'mirror', 'odd'].forEach((id) => assert.ok(resimli(id), id));
-  for (let lv = 1; lv <= 4; lv++) for (let s = 1; s <= 100; s++) {
-    const q = B.generate('analogy', lv, new B.RNG(s));
-    assert.deepStrictEqual(S.resimAdresleri(q.stem + q.options.map((o) => o.html).join('')), [], 'benzetme s' + lv + ' #' + s);
-  }
+  ['equiv', 'balance', 'code', 'cipher', 'count', 'diff', 'same', 'rotate'].forEach((id) => assert.ok(resimli(id), id));
+  // 2026-12-12: Farklı Olan sade geometri, Mini Sudoku renkli daire, Ayna kadranlı nesneler; hepsi vektör
+  ['analogy', 'odd', 'sudoku', 'mirror'].forEach((id) => { for (let lv = 1; lv <= 4; lv++) for (let s = 1; s <= 60; s++) {
+    const q = B.generate(id, lv, new B.RNG(s));
+    assert.deepStrictEqual(S.resimAdresleri(q.stem + q.options.map((o) => o.html).join('')), [], id + ' s' + lv + ' #' + s);
+  } });
 });
 
 test('bölüm takımları ayrık: bir şekil iki bölümde yok', () => {
@@ -53,8 +54,8 @@ test('bölüm takımları ayrık: bir şekil iki bölümde yok', () => {
     sahip[k] = b;
   }));
   // resim şekillerin hepsi bir bölüme ait (yedekte duranlar dışında); Şekil Benzetmesi'ninkiler vektör
-  const YEDEK = ['yastik', 'etiket', 'bilet', 'konusma', 'klasor'];   // 2026-12-12'de Sayı Makinesi'nden çıktı, oyunda yok
-  Object.keys(S.SHAPES).filter((k) => S.SHAPES[k].img && YEDEK.indexOf(k) < 0).forEach((k) => assert.ok(sahip[k] && sahip[k] !== 'analogy', k));
+  // S.YEDEK: hiçbir oyunda olmayan resimler (2026-12-12 tek grup düzeninde Sayı Makinesi, Farklı Olan, Mini Sudoku ve Ayna'dan çıkanlar)
+  Object.keys(S.SHAPES).filter((k) => S.SHAPES[k].img && S.YEDEK.indexOf(k) < 0).forEach((k) => assert.ok(sahip[k] && sahip[k] !== 'analogy', k));
   bolum.analogy.forEach((k) => assert.ok(S.SHAPES[k].d && !S.SHAPES[k].img, k));
   ['maca', 'sinek', 'yapboz', 'ruzgargulu'].forEach((k) => assert.ok(!S.SHAPES[k], k + ' silinmeli'));
 });

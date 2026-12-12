@@ -227,9 +227,9 @@
   /* Kil nesne seti (js/nesne.js): renkli resim soruda, gölgesi şıklarda aynı çizimin tek renkli hâli. Gölgesi neredeyse aynı olan nesneler
      (ayı-panda, kedi-baykuş, top-portakal) havuzda yok. Sağı solu farklı nesnelerin (OBJ.flip) ters dönmüşü çeldirici olur;
      delikli nesnelerin (OBJ.hole) deliği kapanmış gölgesi de çeldiricidir: iç boşluk gölgede açık kalır. */
-  // oyunun tek şekil grubu S.GRUP.shadow (2026-12-12): bu kil resimler başka oyunda çıkmaz
+  // oyunun tek şekil grubu S.GRUP.shadow (Sinan 2026-12-12: doğa ve hava): iki aile, bitkiler ve gökteki/havadaki şeyler
   const GR = S.GRUP.shadow.nesne;
-  const SH_FAMS = { yan: GR.slice(0, 6), yuz: GR.slice(6, 12), doga: GR.slice(12, 28), esya: GR.slice(28) };
+  const SH_FAMS = { bitki: GR.slice(0, 5), gok: GR.slice(5) };
   const FAMS = Object.keys(SH_FAMS), famOf = (e) => FAMS.find((f) => SH_FAMS[f].indexOf(e) >= 0), OB = S.Obj.OBJ;
   // yerleşimler: 100x100 kutuda nesne merkezleri ve boyları
   const LAYOUTS = {
@@ -291,7 +291,8 @@
   };
   // kademeye göre parametrik türler: Kolay'da farkı büyük olanlar
   // her parametrik tür tek kademede: komşu kademeler aynı gölgeyi sormaz
-  const PARAM_LV = { 1: ['dugme'], 2: ['tac', 'disli'], 3: ['kaktus', 'evler'] };
+  // 2026-12-12: gölgenin şekil grubu doğa ve hava, parametrik siluetlerden yalnız kaktüs kaldı
+  const PARAM_LV = { 1: ['kaktus'], 2: ['kaktus'], 3: ['kaktus'] };   // yalnız Zor ve Usta çağırır
 
   function shadowParam(rng, level) {
     const id = rng.pick(PARAM_LV[Math.min(level, 3)]), T = PARAMS[id], p = T.make(rng);
@@ -317,17 +318,26 @@
 
   B.GEN.shadow = function (rng, level) {
     // Kolay: tek nesne, öbür şıklar başka nesnelerin gölgesi. Orta: iki nesne; biri benzeriyle değişmiş, ters dönmüş, deliği kapanmış ya da yerler değişmiş.
-    // Zor: üç nesne; ayrıca boyu küçülmüş gölgeler. Her kademede bir kısmı parametrik siluet (taç, dişli, düğme, kaktüs, evler).
-    if (rng.chance([0, 0.12, 0.35, 0.4, 0.4][level])) return shadowParam(rng, level);
-    // Kolay havuzu tek nesneyle 74 soruda bitiyordu: yarısında iki nesne var ama öbür şıklar yine bambaşka nesneler (kolay ayırt edilir).
-    // Bu çiftlerde yandan hayvan yok; Orta'daki çiftlerde hep var, yani iki kademe aynı resmi sormaz.
+    // Zor: üç nesne; ayrıca boyu küçülmüş gölgeler. Zor'da bir kısmı parametrik siluet (kaktüs).
+    // Şekil grubu doğa ve hava (2026-12-12): 11 kil resim, bitki ve gök iki aile.
+    if (rng.chance([0, 0, 0, 0.35, 0.4][level])) return shadowParam(rng, level);   // kaktüs yalnız Zor'da: kademeler aynı gölgeyi sormaz
+    // Kolay: yarısında iki nesne var ama öbür şıklarda bir nesne başka aileden (kolay ayırt edilir).
     const duo = level === 1 && rng.chance(0.5);
     const n = duo ? 2 : Math.min(level, 3), lay = rng.pick(LAYOUTS[n]);
     // döndürülmüş gölge: En Zor kalkınca Zor'a taşındı (yalnız çeyrek ya da yarım tur)
     const turn = level === 4 ? rng.pick([90, 180, 270]) : level === 3 && rng.chance(0.3) ? rng.pick([90, 180]) : 0;
     const q = { prompt: turn ? 'Bu resmin gölgesi döndürülmüş. Hangisi bu resmin gölgesi?' : 'Bu resmin gölgesi hangisi?' };
-    const fams = (n === 1 ? [] : duo ? rng.shuffle(FAMS.filter((f) => f !== 'yan')) : ['yan']).concat(rng.shuffle(FAMS)).filter((f, i, a) => a.indexOf(f) === i).slice(0, n);
-    const parts = rng.shuffle(fams).map((f) => { const e = rng.pick(SH_FAMS[f]); return { e: e, flip: !!OB[e].flip && rng.chance(0.3), k: 1 }; });
+    // Orta ve Zor'da nesnelerden biri sağı solu farklı (şimşek, yaprak, ay) ve ters dönmüş çizilir; Kolay'ın çiftlerinde hiçbir nesne
+    // ters dönmüş değil: kademeler aynı resmi sormaz. Çok nesneli soruda iki aile (bitki, gök) de bulunur.
+    let ids;
+    for (let t = 0; ; t++) {
+      ids = rng.sample(GR, n);
+      if (n === 1 || duo || t > 200) break;
+      if (new Set(ids.map(famOf)).size < 2 || !ids.some((e) => OB[e].flip)) continue;
+      break;
+    }
+    const parts = ids.map((e) => ({ e: e, flip: !duo && !!OB[e].flip && rng.chance(0.3), k: 1 }));
+    if (n > 1 && !duo && !parts.some((p) => p.flip)) rng.pick(parts.filter((p) => OB[p.e].flip)).flip = true;
     const used = () => parts.map((p) => p.e);
     const kinds = duo ? ['far'] : level === 1 ? ['near', 'near', 'far'] : level === 2 ? ['near', 'flip', 'swap', 'near', 'hole'] : ['flip', 'size', 'near', 'swap', 'size', 'hole'];
     const mk = (ps) => ({

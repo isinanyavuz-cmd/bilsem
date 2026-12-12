@@ -21,10 +21,10 @@ test('oyundaki her şekil ve kil resim galeride bir kez var ve çizilebiliyor', 
 test('her bölüm takımı kendi bölümünde görünür', () => {
   const b = (k) => G.bolumler().find((x) => x.key === k);
   const ids = (k) => b(k).gruplar.flatMap((g) => g.sekiller.map((s) => s.id));
-  assert.deepStrictEqual(ids('sudoku').sort(), Object.values(S.SET.oyun).sort());
+  assert.deepStrictEqual(ids('sudoku').sort(), S.SET.daire.slice().sort());
   assert.ok(S.SET.dedektif.every((k) => ids('code').includes(k)));
   assert.ok(S.SET.alfabe.every((k) => ids('cipher').includes(k)));
-  assert.ok(S.SET.deniz.every((k) => ids('odd').includes(k)));
+  assert.ok(S.SET.sade.every((k) => ids('odd').includes(k)));
   assert.ok(S.SET.klasik.every((k) => ids('pattern').includes(k)));
   G.bolumler().forEach((x) => assert.ok(x.ad && x.ad !== x.key, x.key + ' adı yok'));
 });

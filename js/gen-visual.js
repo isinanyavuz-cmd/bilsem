@@ -5,34 +5,34 @@
   // beşgen-altıgen, damla-kalp gibi karışan çiftler aynı soruya girmez: örnekleme S.pickShapes ile
   // Her oyunun tek şekil grubu (2026-12-12, js/sekil-ek.js S.GRUP): Şekil Örüntüsü klasik şekiller (S.SET.klasik), Şekil Tablosu
   // köşeli şekiller (S.SET.matris), Benzetme AN, Farklı Olan OD. Bir şekil yalnız bir oyunda çıkar (tests/grup.test.js).
-  const BASE = ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'moon', 'drop'];   // Şekil Örüntüsü
+  const BASE = ['square', 'triangle', 'star', 'heart', 'plus', 'moon', 'drop'];   // Şekil Örüntüsü
   const ROTS = ['arrow', 'triangle', 'heart', 'drop', 'moon', 'pac', 'semi'];
   const MBASE = ['pentagon', 'hexagon', 'diamond', 'yildiz6', 'yonca', 'kalkan', 'kule'];   // Şekil Tablosu
   const MROTS = ['kalkan', 'cati', 'kule', 'yelken'];
   const AN = {
-    // Benzetme tamamen vektör şekillerle çizilir (dolgu, kenar çizgisi, iç şekil her şekilde çizilebilsin)
-    BASE: S.SET.geoA.concat(S.SET.duz, S.SET.yuvarlak),            // 20 şekil: geometrik, düz kenarlı, yuvarlak
+    // Benzetme tamamen vektör şekillerle çizilir (dolgu, kenar çizgisi, iç şekil her şekilde çizilebilsin).
+    // 2026-12-12: sade (dışbükey) geometri Farklı Olan'a geçti; Benzetme girintili şekillerle kaldı
+    BASE: S.SET.geoA.concat(S.SET.duz, S.SET.yuvarlak),            // 15 şekil: kemer, ok ucu, çeyrek, pırıltı, düz kenarlı, yuvarlak
     // dönünce yönü açıkça değişenler (dönme simetrisi olmayanlar)
-    ROTS: ['yamuk', 'kapi', 'okucu', 'ceyrek', 'dikucgen', 'tsekli', 'kesikkare', 'flama', 'fasulye', 'virgul'],
-    HOLDERS: ['dikdortgen', 'yamuk', 'sekizgen', 'kapi', 'ceyrek', 'kesikkare', 'paralelkenar', 'yumurta', 'leke'],   // ortasına 0.36 boyda küçük şekil sığanlar
-    TURNHOLD: ['yamuk', 'kapi', 'ceyrek', 'kesikkare'],            // hem dönen hem içine şekil alan
-    CER: ['dikdortgen', 'yamuk', 'sekizgen', 'kapi', 'ceyrek'],    // kesik ve çift kenarı küçükken de okunanlar
-    CERROT: ['yamuk', 'kapi', 'ceyrek'],                           // kenar çizgisi + dönme: iki listenin kesişimi
-    INNER: ['pirilti', 'sekizgen', 'yamuk', 'ceyrek'],             // içe eklenen küçük şekil
+    ROTS: ['kapi', 'okucu', 'ceyrek', 'tsekli', 'kesikkare', 'flama', 'fasulye', 'virgul'],
+    HOLDERS: ['kapi', 'ceyrek', 'kesikkare', 'leke'],              // ortasına 0.36 boyda küçük şekil sığanlar
+    TURNHOLD: ['kapi', 'ceyrek', 'kesikkare'],                     // hem dönen hem içine şekil alan
+    CER: ['kapi', 'ceyrek', 'kesikkare'],                          // kesik ve çift kenarı küçükken de okunanlar
+    CERROT: ['kapi', 'ceyrek', 'kesikkare'],                       // kenar çizgisi + dönme: iki listenin kesişimi
+    INNER: ['pirilti', 'ceyrek', 'kapi'],                          // içe eklenen küçük şekil
     CHAIN: S.SET.basamak,                                          // 3, 4, 5, 6 basamaklı merdiven: basamak sayısı bir artar
   };
-  // Farklı Olan (2026-12-11): çalgılar ve deniz canlıları, Canva resimleri. Resim şekiller her dolguyu çizemez (S.dolguVar).
+  // Farklı Olan (Sinan 2026-12-12): sade geometri; iç içe konunca rahat okunan dışbükey şekiller, vektör (her dolgu çizilir)
   const OD = {
-    BASE: S.SET.deniz,
-    // dolgu farkı sorulan şekiller: içi boş ve çizgili resmi olanlar
-    FILL: S.SET.deniz.filter((s) => S.dolguVar(s, 'empty') && S.dolguVar(s, 'stripe')),
-    // dönünce yönü açıkça değişenler. Davul, ksilofon ve yengeç yok: yan yatınca da aynı şey gibi okunuyor
-    ROTS: ['karides', 'denizati', 'balina', 'ahtapot', 'denizanasi'].concat(S.SET.deniz.filter((s) => S.SHAPES[s].yonlu)),
-    HOLDERS: S.SET.deniz.filter((s) => S.dolguVar(s, 'duz')),    // içine küçük şekil sığanlar (düz siluet resmi var)
+    BASE: S.SET.sade,
+    FILL: S.SET.sade,
+    // dönünce yönü açıkça değişenler (dönme simetrisi olmayanlar; dikdörtgen, sekizgen, paralelkenar ve kapsül yarım turda aynı)
+    ROTS: ['yamuk', 'dikucgen', 'yumurta'],
+    HOLDERS: ['dikdortgen', 'yamuk', 'sekizgen', 'paralelkenar', 'yumurta'],   // içine küçük şekil sığanlar
     // içteki aynı şekil yarım tur dönük (innerdir): hem içine sığan hem yarım turu açıkça görünen şekiller
-    INNERDIR: ['ahtapot', 'balina', 'denizanasi'].concat(S.SET.deniz.filter((s) => S.SHAPES[s].yonlu && S.dolguVar(s, 'duz'))),
-    RELINNER: ['yengec'],                                          // renk farkı sorusunda içteki küçük şekil
-    MIRROR: ['karides', 'balina', 'denizati'].concat(S.SET.deniz.filter((s) => S.SHAPES[s].yonlu && S.SHAPES[s].chiral)),   // aynası hiçbir dönüşüne benzemeyenler
+    INNERDIR: ['yamuk', 'yumurta'],
+    RELINNER: ['dikucgen'],                                        // renk farkı sorusunda içteki küçük şekil
+    MIRROR: ['paralelkenar'],                                      // aynası hiçbir dönüşüne benzemeyenler
   };
   // dört şekil: havuz yetiyorsa dördü farklı, yetmiyorsa iki şekil ikişer kez (şekil de ikiye iki bölünür, "üçü bir yanda" kuralı çıkmaz)
   const odPick = (rng, pool) => {
@@ -725,10 +725,10 @@
       } else if (id === 'corner') {
         const NEXT = {}, PREV = {};
         AN.CHAIN.forEach((s, i) => { if (i) { NEXT[AN.CHAIN[i - 1]] = s; PREV[s] = AN.CHAIN[i - 1]; } });
-        // çeldirici: bir basamak eksik, iki basamak fazla ya da merdiven olmayan bir şekil (dikdörtgen)
+        // çeldirici: bir basamak eksik, iki basamak fazla ya da merdiven olmayan bir şekil (kesik kare)
         T.push({
           ap: (f) => clone(f, { shape: NEXT[f.shape] }),
-          alt: (f) => [PREV[f.shape] ? clone(f, { shape: PREV[f.shape] }) : null, NEXT[NEXT[f.shape]] ? clone(f, { shape: NEXT[NEXT[f.shape]] }) : null, clone(f, { shape: 'dikdortgen' })].filter(Boolean),
+          alt: (f) => [PREV[f.shape] ? clone(f, { shape: PREV[f.shape] }) : null, NEXT[NEXT[f.shape]] ? clone(f, { shape: NEXT[NEXT[f.shape]] }) : null, clone(f, { shape: 'kesikkare' })].filter(Boolean),
           txt: 'merdivenin basamak sayısı bir artıyor',
         });
       } else if (id === 'size') {
@@ -789,7 +789,7 @@
     const q = { prompt: 'Hangisi diğerlerinden farklı?', stem: '' };
     // yeni şekil aileleri (2026-12-10): Orta'da boyalı dilim sayısı (ceyrekSay) ve çizgi sayısı (demetSay), Zor'da dilimlerin
     // yan yana mı karşılıklı mı olduğu (ceyrekKomsu). Dördü aynı kurala uyar, biri uymaz; öbür özellikler (renk, yön, şeklin
-    // kendisi, çalgı / deniz canlısı ailesi: odPick) ya hepsinde aynı ya hepsinde farklı ya da ikiye iki bölünür: başka bir "üçü bir yanda" kuralı çıkmaz.
+    // kendisi: odPick) ya hepsinde aynı ya hepsinde farklı ya da ikiye iki bölünür: başka bir "üçü bir yanda" kuralı çıkmaz.
     const kind = rng.pick([null, ['size', 'fill', 'count', 'rot'], ['mirror', 'mirror', 'relation', 'noise2', 'ceyrekSay', 'demetSay'], ['mirror4', 'relcolor', 'near', 'innerdir', 'ceyrekKomsu'], ['near', 'near', 'mirror5']][level]);
     const tf = (rot, mirror) => ({ rot: rot, mirror: !!mirror });
     const don = (d) => [d[3], d[0], d[1], d[2]];

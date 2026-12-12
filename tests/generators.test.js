@@ -616,7 +616,8 @@ test('şekil sayma: doğru şık dört konuma da dengeli gelir', () => {
 test('gölge Kolay: havuz geniş (eskiden 74 soruda bitiyordu)', () => {
   const s = new Set();
   for (let seed = 1; seed <= 2000; seed++) s.add(B.qKey(gen('shadow', 1, seed)));
-  assert.ok(s.size > 600, 'farklı soru: ' + s.size);
+  // 2026-12-12: şekil grubu 40 kil resimden doğa ve havanın 11 resmine indi (Sinan'ın kararı); havuz buna göre
+  assert.ok(s.size > 250, 'farklı soru: ' + s.size);
 });
 
 /* ---------- Usta turu (2026-12-09) ---------- */

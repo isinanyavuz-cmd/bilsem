@@ -623,7 +623,11 @@
           } else if (o.halves && m[r][k]) s += block(cx, cy, w, w, pal[0], { rx: rx, flat: true });
           else if (m[r][k]) s += block(cx, cy, w, w, pal[m[r][k] - 1], { rx: rx, flat: true });
           else if (o.zone && o.zone(r, k)) s += rect(cx, cy, w, w, rx, 'class="bz-q" fill="' + STIL.hi + '" stroke="' + STIL.hiLine + '" stroke-width="' + r1(Math.max(1, c * 0.035)) + '" stroke-dasharray="' + r1(c * 0.12) + ' ' + r1(c * 0.1) + '"');
-          else s += rect(cx, cy, w, w, rx, 'class="bz-cell" fill="' + (o.glass ? STIL.white : STIL.tile) + '"' + (o.glass ? ' fill-opacity=".7"' : ''));
+          else {
+            s += rect(cx, cy, w, w, rx, 'class="bz-cell" fill="' + (o.glass ? STIL.white : STIL.tile) + '"' + (o.glass ? ' fill-opacity=".7"' : ''));
+            // üçgenli kâğıt (2026-12-12): boş hücrede iki köşegen silik çizgi
+            if (o.halves) s += '<path d="M' + r1(cx + rx * 0.3) + ' ' + r1(cy + rx * 0.3) + 'L' + r1(cx + w - rx * 0.3) + ' ' + r1(cy + w - rx * 0.3) + 'M' + r1(cx + w - rx * 0.3) + ' ' + r1(cy + rx * 0.3) + 'L' + r1(cx + rx * 0.3) + ' ' + r1(cy + w - rx * 0.3) + '" stroke="' + STIL.soft + '" stroke-width="' + r1(Math.max(0.8, c * 0.02)) + '" stroke-opacity=".55" fill="none"/>';
+          }
         }
       }
       if (o.hole) {
