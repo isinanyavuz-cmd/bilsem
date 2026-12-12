@@ -9,7 +9,7 @@
  *
  * Kurulurken index.html okunur ve içindeki damgalı dosyalar önceden indirilir; ilk ziyaretten sonra uygulama
  * internetsiz de açılır.
- * - Şekil resimleri (assets/sekil/*.webp?v=…, kil çizimi olanlar assets/stil/kil/): sayfa açıldıktan birkaç saniye sonra sayfa bütün adreslerin
+ * - Şekil resimleri (assets/sekil/*.webp?v=…, stil çizimi olanlar assets/stil/<stil>/, Enes'in stili js/app.js VARSAYILAN_STIL): sayfa açıldıktan birkaç saniye sonra sayfa bütün adreslerin
  *   listesini mesajla yollar (index.html, S.resimListesi); çalışan önbellekte olmayanları küçük öbeklerle indirir.
  *   Hata olursa sessiz geçer; eksik kalan resim kullanıldığında önbelleğe girer.
  */

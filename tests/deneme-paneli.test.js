@@ -85,7 +85,7 @@ test('her stilin altı renkte doku karosu ve kenar rengi var', () => {
 test('kaplama açıkken vektör şekil stil dokusuyla, kapalıyken düz boyayla çizilir', () => {
   const f = { shape: 'star', color: 'red' }, duz = S.figSvg(f);
   assert.ok(!/bz-sk-/.test(duz), 'varsayılan çizimde doku olmamalı');
-  assert.strictEqual(S.RESIM.kaplama, false, 'kaplama varsayılan olarak kapalı (Enes\'in ekranı)');
+  assert.strictEqual(S.RESIM.kaplama, false, 'shapes.js varsayılanında kaplama kapalı (Enes\'in ekranında app.js açar)');
   const once = S.RESIM.stil;
   S.RESIM.stil = 'ahsap';
   try {
@@ -106,10 +106,30 @@ test('kaplama açıkken vektör şekil stil dokusuyla, kapalıyken düz boyayla 
   assert.strictEqual(S.figSvg(f), duz);
 });
 
-test('deneme modu kaplamayı açar, açılan bölümün stilini sonraki bölümlere taşır; uygulama kaplamayı açmaz', () => {
+test('deneme modu kaplamayı açar, açılan bölümün stilini sonraki bölümlere taşır', () => {
   const src = oku('js/deneme-modu.js');
   assert.match(src, /S\.RESIM\.kaplama = !!S\.RESIM\.stil/, 'üretim sırasında kaplama açılmalı');
   assert.match(src, /ayar\.oyun\[id\] \|\| \(acilan && ayar\.oyun\[acilan\]\) \|\| ayar\.stil/, 'stil sırası: oyuna özel, açılan bölüm, genel');
   assert.match(src, /S\.kaplamaDefs\(\)/, 'doku desenleri sayfaya konmalı');
-  assert.ok(!/kaplama\s*=/.test(oku('js/app.js')), 'app.js kaplamayı açmamalı (Enes\'in ekranı değişmesin)');
+});
+
+/* Enes'in ekranı (Sinan 2026-12-12, Enes deneme panelinde Kâğıt kesmeyi seçti): stil tek sabitten, vektörler de kaplanır. */
+test('Enes\'in ekranı kâğıt kesme stilinde, kaplama açık, desenler yalnız kendi stilinden', () => {
+  const src = oku('js/app.js');
+  assert.match(src, /const VARSAYILAN_STIL = 'kagit';/, 'varsayılan stil tek sabitte');
+  assert.match(src, /S\.RESIM\.stil = S\.RESIM\.stil \|\| VARSAYILAN_STIL;/);
+  assert.match(src, /if \(!window\.BILSEM_DENEME\) \{\s*S\.RESIM\.kaplama = true;/, 'deneme modu dışında kaplama açık');
+  assert.match(src, /S\.kaplamaDefs\(S\.RESIM\.stil\)/, 'yalnız etkin stilin desenleri');
+  const tek = S.kaplamaDefs('kagit');
+  assert.ok(tek.indexOf('bz-sk-kagit-red') >= 0 && tek.indexOf('bz-sk-kil-red') < 0, 'tek stil süzgeci');
+  assert.match(tek, /<rect [^>]*fill="#[0-9a-fA-F]{6}"\/><image/, 'resim yüklenmezse düz renk');
+  const once = [S.RESIM.stil, S.RESIM.kaplama, S.RESIM.gomulu];
+  try {
+    S.RESIM.stil = 'kagit'; S.RESIM.kaplama = true;
+    const y = S.resimYollari();
+    S.COLOR_IDS.forEach((c) => assert.ok(y.some((a) => a.indexOf('assets/stil/kagit/doku-' + c + '.webp') === 0), 'önbellekte doku ' + c));
+    assert.ok(y.some((a) => a.indexOf('assets/stil/kagit/') === 0 && !/doku-/.test(a)), 'önbellekte kâğıt şekil resimleri');
+    S.RESIM.gomulu = {};
+    assert.ok(!/bz-sk-/.test(S.figSvg({ shape: 'star', color: 'red' })), 'tek dosya önizlemede doku yok');
+  } finally { S.RESIM.stil = once[0]; S.RESIM.kaplama = once[1]; S.RESIM.gomulu = once[2]; }
 });

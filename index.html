@@ -22,10 +22,10 @@
   <link rel="stylesheet" href="css/style.css?v=c0c2ca83">
 </head>
 <body>
-  <div id="app" data-surum="4e9b274"></div>
+  <div id="app" data-surum="941a222"></div>
   <script src="js/deneme-modu.js?v=6472658a"></script>
   <script src="js/core.js?v=a4d209cd"></script>
-  <script src="js/shapes.js?v=33c8eef1"></script>
+  <script src="js/shapes.js?v=e6651df8"></script>
   <script src="js/nesne.js?v=64d90342"></script>
   <script src="js/sekil-ek.js?v=ca427251"></script>
   <script src="js/stil-resim.js?v=0adeb6f8"></script>
@@ -46,11 +46,11 @@
   <script src="js/store.js?v=dbaaca86"></script>
   <script src="js/odul.js?v=d65c5d15"></script>
   <script src="js/kullanici.js?v=7bcae2fd"></script>
-  <script src="js/app.js?v=ea013953"></script>
+  <script src="js/app.js?v=0311ee24"></script>
   <script type="module" src="js/auth.js?v=159982f1"></script>
   <script>
     /* internetsiz açılış için (sw.js); yalnızca yayındaki adreste, dosyadan açılınca değil. Sayfa açıldıktan birkaç saniye sonra
-       şekil resimlerinin (assets/sekil/, kil çizimi olanlar assets/stil/kil/) listesi çalışana yollanır; çalışan eksikleri arka planda önbelleğe alır. */
+       şekil resimlerinin (assets/sekil/, stil çizimi olanlar assets/stil/<stil>/, Enes'in stili js/app.js VARSAYILAN_STIL) listesi çalışana yollanır; çalışan eksikleri arka planda önbelleğe alır. */
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
         setTimeout(function () {
