@@ -387,8 +387,9 @@
   const HALF4 = [3, 6, 12, 9], OPP = { 3: 12, 12: 3, 6: 9, 9: 6 }, HMIR = { 3: 9, 9: 3, 6: 12, 12: 6, 15: 15, 0: 0 };
   const hkey = (m) => 'q' + m.map((row) => row.map((v) => v.toString(16)).join('')).join('/');
   const halfOpt = (m) => ({ html: S.svg(100, 100, G.draw(m, ['black'], 8, 6, 84, { glass: true, halves: true }), { cls: 'opt-svg' }), key: hkey(m), tri: m.reduce((a, row) => a + row.filter((v) => v && v !== 15).length, 0) });
-  function halfOverlay(rng, level) {
-    const n = 3, ns = level >= 3 ? 3 : 2;
+  function halfOverlay(rng, level, usta) {
+    // Kolay 3x3 iki kâğıt, tek birleşme; Orta 3x3 iki kâğıt, iki-dört birleşme; Zor 3x3 üç kâğıt; Usta turu 5x5 üç kâğıt (4. kademe 4x4)
+    const n = usta ? 5 : level === 4 ? 4 : 3, ns = level >= 3 || usta ? 3 : 2, J = usta ? [4, 8] : level === 4 ? [3, 6] : level === 1 ? [1, 1] : [2, 4], empty = level === 1 ? 0.42 : 0.32;
     let sheets, result, joins;
     for (let t = 0; ; t++) {
       if (t > 500) throw new Error('yarım kareli kâğıtlar üretilemedi');
@@ -397,8 +398,8 @@
       joins = [];
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
         const x = rng.next(), who = rng.shuffle(Array.from({ length: ns }, (_, i) => i));
-        if (x < 0.32) continue;
-        if (x < 0.66) {                                   // yarım: bir kâğıtta, bazen iki kâğıtta aynı yarım
+        if (x < empty) continue;
+        if (x < empty + 0.34) {                                   // yarım: bir kâğıtta, bazen iki kâğıtta aynı yarım
           const h = rng.pick(HALF4);
           sheets[who[0]][r][c] = h;
           if (rng.chance(0.2)) sheets[who[1]][r][c] = h;
@@ -412,7 +413,7 @@
         }
       }
       const nz = (m) => m.reduce((a, row) => a + row.filter(Boolean).length, 0);
-      if (joins.length < 2 || joins.length > 4 || sheets.some((m) => nz(m) < 2 || !m.some((row) => row.some((v) => v && v !== 15)))) continue;
+      if (joins.length < J[0] || joins.length > J[1] || sheets.some((m) => nz(m) < 2 || !m.some((row) => row.some((v) => v && v !== 15)))) continue;
       if (n * n - nz(result) < 2 || !result.some((row) => row.some((v) => v && v !== 15))) continue;
       break;
     }
@@ -459,56 +460,9 @@
   }
 
   B.GEN.overlay = function (rng, level, opt) {
-    const usta = !!(opt && opt.usta);   // Usta turu: 5x5 üç kâğıt (çevirme yok, zorluk kalabalıktan)
-    // dördüncü dalga: Orta ve Zor'da %35 yarım kareli kâğıtlar
-    if ((level === 2 || level === 3) && rng.chance(0.35)) return halfOverlay(rng, level);
-    // Zorluk çevirmeden değil kalabalıktan gelir (Sinan 2026-12-05): Kolay 3x3 iki kâğıt, Orta 4x4 iki kâğıt, Zor 4x4 üç kâğıt.
-    const n = usta ? 5 : level === 1 ? 3 : 4, ns = level === 3 ? 3 : level === 4 ? rng.int(2, 3) : 2, p = usta ? 0.17 : n === 3 ? 0.3 : ns === 3 ? 0.2 : 0.24;
-    let sheets, rots, result, plain;
-    for (let t = 0; ; t++) {
-      if (t > 400) throw new Error('kâğıtlar üretilemedi');
-      sheets = Array.from({ length: ns }, () => Array.from({ length: n }, () => Array.from({ length: n }, () => (rng.chance(p) ? 1 : 0))));
-      if (sheets.some((m) => countOf(m) < 2)) continue;
-      rots = sheets.map(() => 0);
-      if (level === 4) {
-        rots = sheets.map(() => rng.pick([0, 0, 1, 2, 3]));
-        if (rots.every((v) => !v)) rots[rng.int(0, ns - 1)] = rng.pick([1, 3]);
-      }
-      result = unionOf(sheets.map((m, i) => turn(m, rots[i])));
-      plain = unionOf(sheets);
-      if (n * n - countOf(result) < 2) continue;
-      if (rots.some(Boolean) && G.key(result) === G.key(plain)) continue;
-      break;
-    }
-    const sz = ns === 3 ? 92 : 112, gap = 34, W = ns * sz + (ns - 1) * gap + 16, H = sz + 64;
-    let inner = '';
-    sheets.forEach((m, i) => {
-      const x = 8 + i * (sz + gap);
-      inner += S.label(x + sz / 2, 14, 'Kâğıt ' + (i + 1), 15) + blackGrid(m, x, 28, sz, true);
-      if (rots[i]) inner += S.mark(x + sz / 2, 28 + sz + 20, ROT_MARK[rots[i]], 15);
-      if (i) inner += S.label(x - gap / 2, 28 + sz / 2, '+', 28);
-    });
-    const q = { stem: S.svg(W, H, inner, { maxW: Math.min(W * 1.15, 400) }) };
-    const turned = rots.map((v, i) => (v ? ORD3[i] + ' kâğıt ' + ROT_NAME[v] : '')).filter(Boolean);
-    q.prompt = turned.length
-      ? 'Şeffaf kâğıtlar altlarındaki işaretlere göre çevrilip üst üste konuyor. Siyah kareler nasıl görünür?'
-      : 'Şeffaf kâğıtlar üst üste konuyor. Siyah kareler nasıl görünür?';
-    q.meta = { sheets: sheets, rots: rots, result: result, n: n };
-    q.explain = 'Üst üste koyunca bir karede en az bir kâğıtta siyah varsa o kare siyah görünür. ' +
-      (turned.length ? 'Önce ' + turned.join(', ') + '; sonra kâğıtları üst üste koyduk. ' : '') + 'Sonuçta ' + countOf(result) + ' siyah kare olur.';
-    const wrongDir = unionOf(sheets.map((m, i) => turn(m, (4 - rots[i]) % 4)));
-    const inter = combine(sheets.map((m, i) => turn(m, rots[i])), (v) => v.every(Boolean));
-    const xor = combine(sheets.map((m, i) => turn(m, rots[i])), (v) => v.filter(Boolean).length === 1);
-    const toggles = [];
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-      const m = result.map((row) => row.slice());
-      m[r][c] = 1 - m[r][c];
-      toggles.push(m);
-    }
-    const first = (rots.some(Boolean) ? [plain, wrongDir, xor, inter] : [xor, inter]).filter((m) => countOf(m) >= 2);   // boş ya da tek kareli şık kendini ele verir
-    const flip = (m) => { const x = m.map((row) => row.slice()), r = rng.int(0, n - 1), c = rng.int(0, n - 1); x[r][c] = 1 - x[r][c]; return x; };
-    const spread = Q.spread(rng, result, flip, G.key, { pool: first });
-    return Q.finish(rng, q, blackOpt(result), spread.concat(rng.shuffle(first), rng.shuffle(toggles)).map(blackOpt));
+    // Sinan 2026-12-12: Şeffaf Kâğıt'ın kendi şekli üçgenli kâğıt (kare ızgara Simetri'nin, tangram Parça Birleştirme'nin).
+    // Her soru üçgenli: hücreler köşegenden yarım kare, iki karşılıklı üçgen tam kare olur. Eski kareli kâğıt soruları kalktı.
+    return halfOverlay(rng, level, !!(opt && opt.usta));
   };
 
   /* ---------- Küpün Yüzünü Bul ---------- */

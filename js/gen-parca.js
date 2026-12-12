@@ -454,11 +454,13 @@
     return null;
   }
   const TAN_SETS = {
+    1: [['kucuk', 'kare'], ['orta', 'kucuk'], ['kucuk', 'kucuk'], ['para', 'kucuk'], ['buyuk', 'kucuk'], ['kare', 'kare']],
     2: [['kucuk', 'kucuk', 'kare'], ['kucuk', 'kucuk', 'orta'], ['kare', 'kucuk', 'kucuk'], ['para', 'kucuk', 'kucuk'], ['orta', 'kare'], ['buyuk', 'kucuk', 'kucuk'], ['orta', 'para'], ['buyuk', 'kare'], ['kare', 'para', 'kucuk']],
     3: [['buyuk', 'orta', 'kucuk', 'kucuk'], ['buyuk', 'kare', 'kucuk', 'kucuk'], ['buyuk', 'para', 'kucuk', 'kucuk'], ['orta', 'kare', 'para'], ['buyuk', 'orta', 'kare'], ['orta', 'kare', 'kucuk', 'kucuk'], ['para', 'kare', 'kucuk', 'kucuk'], ['buyuk', 'orta', 'para']],
   };
+  TAN_SETS[4] = [['buyuk', 'buyuk', 'kucuk', 'kucuk'], ['buyuk', 'orta', 'kare', 'para'], ['buyuk', 'buyuk', 'orta', 'kucuk'], ['buyuk', 'buyuk', 'kare', 'para'], ['buyuk', 'orta', 'para', 'kucuk']];   // Usta: dört parça, iki büyük üçgenle
   function tanParts(rng, level) {
-    const M = 5, maxD = level === 2 ? 3 : 4;
+    const M = 5, maxD = level <= 2 ? 3 : 4;
     let ids, Z, cands;
     for (let t = 0; ; t++) {
       if (t > 60) throw new Error('tangram bulmacası üretilemedi');
@@ -519,88 +521,9 @@
   }
 
   B.GEN.parts = function (rng, level) {
-    if (level === 1 && rng.chance(0.3)) return arcParts(rng);
-    // dördüncü dalga: Orta ve Zor'da %30 tangram; üçüncü dalga: kalanın bir kısmında yarım kareli parçalar
-    if ((level === 2 || level === 3) && rng.chance(0.3)) return tanParts(rng, level);
-    if (level >= 2 && level <= 3 && rng.chance(0.35)) return halfParts(rng, level);
-    // Sinan 2026-12-05: her kademede iki parça; Orta'da kare sayısı artar, Zor'da parçalar döndürülmüş verilir
-    let P = [null, { N: 3, area: [5, 6], k: 2, turn: false }, { N: 4, area: [7, 8], k: 2, turn: false },
-      { N: 4, area: [8, 10], k: 2, turn: true }, { N: 5, area: [10, 12], k: 4, turn: true }][level];
-    const M = P.N + 1;   // şıkların tuvali: oynatılan kare bir sıra taşabilir
-    // doğru şıktan büyük olmayan kutuya sığan ("derli toplu") çeldirici sayısı her soruda rastgele (0-3)
-    const small = rng.int(0, 3);
-    let whole, pieces, cands;
-    for (let t = 0; ; t++) {
-      if (t > 300) throw new Error('parça bulmacası üretilemedi');
-      whole = growShape(rng, P.N, rng.int(P.area[0], P.area[1]));
-      pieces = split(rng, whole, P.k, 2);
-      if (!pieces) continue;
-      // aynı biçimde iki parça olmasın (hangisinin nereye gittiği karışmasın)
-      const forms = pieces.map((p) => variants(p).map(sig).sort()[0]);
-      if (new Set(forms).size < pieces.length) continue;
-      // çeldiriciler: bir ya da iki kare oynatılmış, parçalarla döşenemeyen şekiller
-      const seen = new Set(variants(whole).map(sig)), pv = pieces.map(variants);
-      cands = [];
-      const tryAdd = (x) => {
-        if (!x) return;
-        const vs = variants(x).map(sig);
-        if (vs.some((s) => seen.has(s))) return;
-        vs.forEach((s) => seen.add(s));
-        if (!connected(x) || tiles(x, pv)) return;
-        cands.push(x);
-      };
-      // derli toplu çeldiriciler de olsun: yoksa "en derli toplu şekil" doğru cevabı ele verir
-      const box = (x) => (Math.max.apply(null, dims(x)) > P.N ? Infinity : dims(x)[0] * dims(x)[1]), wb = box(whole);
-      for (let i = 0; i < 40 && cands.filter((x) => box(x) <= wb).length < small; i++) tryAdd(nudge(rng, whole, M, wb));
-      for (let i = 0; i < 20 && cands.filter((x) => box(x) <= wb).length < small; i++) tryAdd(growShape(rng, P.N, whole.length));
-      for (let i = 0; i < 40 && cands.length < 7; i++) tryAdd(nudge(rng, whole, M));
-      for (let i = 0; i < 60 && cands.length < 9; i++) tryAdd(nudge(rng, rng.pick(cands.length ? cands : [whole]), M));
-      if (cands.filter((x) => box(x) > wb).length < 3 - small + 2 || cands.filter((x) => box(x) <= wb).length < small) continue;
-      break;
-    }
-    // zor kademelerde bütün de döndürülmüş görünebilir
-    const showTurn = P.turn ? rng.int(0, 3) : 0;
-    const opt = (cells, rotate) => {
-      const x = rotate ? rotN(cells, rotate) : norm(cells), D = dims(x), c = 84 / M;
-      const ox = 50 - (D[1] * c) / 2, oy = 48 - (D[0] * c) / 2;
-      return { html: S.svg(100, 100, drawCells(x, WHOLE, ox, oy, c), { cls: 'opt-svg' }), key: 'p' + Array.from({ length: M }, (_, r) => Array.from({ length: M }, (__, k) => (x.some((p) => p[0] === r && p[1] === k) ? 1 : 0)).join('')).join('/') };
-    };
-    // soru: parçalar yan yana, aralarında artı
-    const cs = 28, shown = pieces.map((p) => {
-      if (!P.turn) return norm(p);
-      const k = rng.int(1, 3), x = rotN(p, k);
-      return rng.chance(0.25) ? norm(p) : x;
-    });
-    if (P.turn && shown.every((x, i) => sig(x) === sig(pieces[i]))) shown[0] = rotN(pieces[0], 1);
-    const colors = rng.sample(PIECE_COLORS, pieces.length);
-    let x = 8, inner = '';
-    const H = Math.max.apply(null, shown.map((p) => dims(p)[0])) * cs, y0 = 10;
-    shown.forEach((p, i) => {
-      const D = dims(p);
-      if (i) { inner += S.label(x + 10, y0 + H / 2, '+', 26); x += 22; }
-      inner += drawCells(p, colors[i], x, y0 + (H - D[0] * cs) / 2, cs);
-      x += D[1] * cs + 4;
-    });
-    inner += S.label(x + 12, y0 + H / 2, '=', 26) + S.qtile(x + 26, y0 + H / 2 - 24, 48);
-    const W = x + 26 + 48 + 8;
-    const q = { stem: S.svg(W, H + 24, inner, { maxW: Math.min(W * 1.6, 460) }) };
-    q.prompt = 'Bu parçalar' + (P.turn ? ' (döndürülebilir)' : '') + ' boşluk kalmadan birleşince hangi şekil olur?';
-    // çözüm resmi: bütünde her parça kendi renginde
-    const c2 = 14, Dw = dims(whole);
-    let sol = '';
-    pieces.forEach((p, i) => { sol += drawCells(p, colors[i], 4, 4, c2); });
-    const solSvg = S.svg(Dw[1] * c2 + 8, Dw[0] * c2 + 8, sol, { cls: 'ex-svg' });
-    const nm = (i) => S.COLORS[colors[i]].name;
-    q.explain = 'Parçalar şöyle yerleşir: ' + solSvg + pieces.map((_, i) => nm(i)).join(', ').replace(/, ([^,]*)$/, ' ve $1').replace(/^./, (ch) => ch.toLocaleUpperCase('tr')) + ' parçalar birlikte bu şekli tam doldurur. ' +
-      'Öbür şekillerde de ' + whole.length + ' kare var ama parçalar' + (P.turn ? ', döndürülse bile,' : '') + ' onları tam dolduramaz.';
-    q.meta = { whole: whole, pieces: pieces, turn: P.turn };
-    q.sim = variants(whole).map(sig).sort()[0] + '|' + pieces.map((p) => variants(p).map(sig).sort()[0]).sort().join('|');
-    const correct = opt(whole, showTurn), wb = dims(whole)[0] * dims(whole)[1];
-    const dist = rng.shuffle(cands).map((cl) => Object.assign(opt(cl, P.turn ? rng.int(0, 3) : 0), { box: Math.max.apply(null, dims(cl)) > P.N ? Infinity : dims(cl)[0] * dims(cl)[1] }));
-    const compact = (d) => d.box <= wb;
-    // tam istenen sayıda derli toplu çeldirici, kalanlar geniş olanlardan
-    const ordered = dist.filter(compact).slice(0, small).concat(dist.filter((d) => !compact(d)));
-    return Q.finish(rng, q, correct, ordered, 4, { need: { ok: compact, count: small } });
+    // Sinan 2026-12-12: Parça Birleştirme'nin kendi şekli tangram parçaları (kare ızgara Simetri'nin, üçgenli kâğıt Şeffaf Kâğıt'ın).
+    // Her soru tangram: Kolay iki parça, Orta iki-üç, Zor üç-dört (döndürülmüş), Usta dört. Eski kare parçalı sorular kalktı.
+    return tanParts(rng, level);
   };
 
   /* ---------- Farkı Bul ---------- */

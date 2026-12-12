@@ -255,15 +255,17 @@
     kap: ['aletcantasi', 'tabela', 'pil', 'mezura'],   // Sayı Makinesi: içine küçük şekil sığan atölye eşyaları (2026-12-12; eskiden yastık, etiket, bilet, konuşma balonu, klasör)
     aynaTam: ['papatya', 'tekerlek', 'pul'],   // Ayna Görüntüsü: aynada aynı kalanlar
     aynaDik: ['mum', 'capa', 'lale', 'dondurma', 'lamba', 'kardanadam', 'ucak', 'kelebek'],   // Ayna Görüntüsü: başı ve ayağı belli, sağı solu eş olanlar
-    geoA: ['dikdortgen', 'yamuk', 'sekizgen', 'kapi', 'okucu', 'ceyrek', 'pirilti'],   // Şekil Benzetmesi
+    geoA: ['kapi', 'okucu', 'ceyrek', 'pirilti'],   // Şekil Benzetmesi
+    sade: ['dikdortgen', 'yamuk', 'sekizgen', 'paralelkenar', 'dikucgen', 'yumurta', 'kapsul'],   // Farklı Olan (Sinan 2026-12-12: iç içe konunca rahat okunan sade geometri)
     basamak: ['basamak3', 'basamak4', 'basamak5', 'basamak6'],   // Şekil Benzetmesi: basamak sayısı bir bir artan zincir
-    duz: ['paralelkenar', 'dikucgen', 'tsekli', 'zsekli', 'kesikkare', 'hsekli', 'flama'],   // Şekil Benzetmesi: düz kenarlılar
-    yuvarlak: ['fistik', 'yumurta', 'kapsul', 'fasulye', 'virgul', 'leke'],   // Şekil Benzetmesi: yuvarlaklar
+    duz: ['tsekli', 'zsekli', 'kesikkare', 'hsekli', 'flama'],   // Şekil Benzetmesi: düz kenarlılar
+    yuvarlak: ['fistik', 'fasulye', 'virgul', 'leke'],   // Şekil Benzetmesi: yuvarlaklar
     calgi: ['gitar', 'davul', 'trompet', 'saksafon', 'arp', 'marakas', 'ksilofon', 'keman', 'flut', 'akordeon', 'zil', 'tef'],   // Görsel Hafıza: çalgılar (2026-12-12'ye dek Farklı Olan'daydı)
     deniz: ['yengec', 'ahtapot', 'karides', 'denizati', 'balina', 'denizanasi', 'yunus', 'kopekbaligi', 'kaplumbagadeniz', 'fok', 'palyacobaligi'],   // Farklı Olan: deniz canlıları
-    oyun: { red: 'at', blue: 'filtasi', yellow: 'piyon', green: 'kale', purple: 'vezir', orange: 'sah' },   // Mini Sudoku: her rengin kendi satranç taşı
+    oyun: { red: 'at', blue: 'filtasi', yellow: 'piyon', green: 'kale', purple: 'vezir', orange: 'sah' },   // 2026-12-12'ye dek Mini Sudoku; oyunda yok
+    daire: ['circle'],   // Mini Sudoku: yalnız daireler, her biri ayrı renkte (Sinan 2026-12-12)
 
-    klasik: ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'moon', 'drop', 'arrow', 'pac', 'semi'],   // Şekil Örüntüsü
+    klasik: ['square', 'triangle', 'star', 'heart', 'plus', 'moon', 'drop', 'arrow', 'pac', 'semi'],   // Şekil Örüntüsü
     matris: ['pentagon', 'hexagon', 'diamond', 'kalkan', 'yildiz6', 'yonca', 'cati', 'kule', 'yelken'],   // Şekil Tablosu
     yon: ['flag', 'ell'],
     meyve: ['elma', 'muz', 'uzum', 'cilek', 'portakal', 'karpuz', 'kiraz', 'armut'],   // Meyveli İşlem
@@ -281,27 +283,28 @@
     pattern: { ad: 'Klasik şekiller', takim: ['klasik'] },
     matrix: { ad: 'Köşeli şekiller', takim: ['matris'] },
     fillgap: { ad: 'Desen motifleri', takim: ['motif'] },
-    analogy: { ad: 'Geometri', takim: ['geoA', 'duz', 'yuvarlak', 'basamak'] },
-    odd: { ad: 'Deniz canlıları', takim: ['deniz'] },
-    rotate: { ad: 'Taşıtlar', takim: ['tasit', 'yon'] },
-    mirror: { ad: 'Simetrik nesneler ve çiftlik', takim: ['aynaTam', 'aynaDik', 'ciftlik'] },
+    analogy: { ad: 'Girintili geometri', takim: ['geoA', 'duz', 'yuvarlak', 'basamak'] },
+    odd: { ad: 'Sade geometri', takim: ['sade'] },
+    rotate: { ad: 'Taşıtlar', takim: ['tasit'] },
+    // Ayna Görüntüsü: kadranlı nesneler (saat, pusula, gösterge...) vektör çizim, şekil kütüphanesinde değil (js/gen-spatial.js KADRAN)
+    mirror: { ad: 'Kadranlı nesneler', takim: [] },
     code: { ad: 'Dedektif', takim: ['dedektif'] },
     machine: { ad: 'Atölye', takim: ['alet', 'tirmik', 'kap'] },
     same: { ad: 'Spor', takim: ['spor'] },
     diff: { ad: 'Giysiler', takim: ['giysi'] },
     count: { ad: 'Uzay', takim: ['uzay'] },
-    sudoku: { ad: 'Satranç taşları', takim: ['oyun'] },
+    sudoku: { ad: 'Renkli daireler', takim: ['daire'] },
     cipher: { ad: 'Gizli işaretler', takim: ['alfabe'] },
     equiv: { ad: 'Hazine', takim: ['hazine'] },
     balance: { ad: 'Kaplar', takim: ['kaplar'] },
     memory: { ad: 'Çalgılar', takim: ['calgi'] },
     path: { ad: 'Hayvanlar ve yemleri', takim: ['yem'] },
     fruit: { ad: 'Meyveler', takim: ['meyve'] },
-    // Gölge Bulma kil resimlerin hepsini kullanır (gölge çizimi vektör ister); param: üreteçle çizilen siluetler (S.Obj.PARAM)
-    shadow: { ad: 'Kil resimler', nesne: ['balik', 'kus', 'salyangoz', 'kaplumbaga', 'ordek', 'fil', 'tavsan', 'fare', 'ayi', 'kedi', 'kurbaga', 'aslan',
-      'elma', 'uzum', 'cilek', 'armut', 'havuc', 'mantar', 'agac', 'cam', 'cicek', 'gunes', 'bulut', 'simsek', 'yaprak', 'kar', 'yildiz', 'ay',
-      'ev', 'anahtar', 'fincan', 'balon', 'roket', 'can', 'yelkenli', 'araba', 'sapka', 'hediye', 'semsiye', 'peynir'], param: ['kaktus', 'tac', 'disli', 'dugme', 'evler'] },
+    // Gölge Bulma: doğa ve hava kil resimleri (Sinan 2026-12-12); bitki ve gök iki aile. param: kaktüs siluetleri (S.Obj.PARAM)
+    shadow: { ad: 'Doğa ve hava', nesne: ['mantar', 'agac', 'cam', 'cicek', 'yaprak', 'gunes', 'bulut', 'simsek', 'kar', 'yildiz', 'ay'], param: ['kaktus'] },
   };
+  /* Hiçbir oyunun grubunda olmayan resim şekiller (2026-12-12 tek grup düzeninde çıkanlar ve yedekler). */
+  S.YEDEK = ['yastik', 'etiket', 'bilet', 'konusma', 'klasor'].concat(S.SET.deniz, Object.values(S.SET.oyun), S.SET.aynaTam, S.SET.aynaDik, S.SET.ciftlik);
   /* Resim şekilleri kil resim gibi kullanmak (Görsel Hafıza, Meyveli İşlem, Ok Yolu; 2026-12-12): her şekil kendi renginde
      (img.yerli, yoksa resmi olan ilk renk, yoksa takımdaki sırasına göre). S.Obj ile aynı çağrılar: at, atC, icon, opt, pick. */
   const yerli = (k) => { const im = S.SHAPES[k].img; return (im && (im.yerli || (im.renk && im.renk[0]))) || S.COLOR_IDS[Object.keys(S.SHAPES).indexOf(k) % 6]; };
