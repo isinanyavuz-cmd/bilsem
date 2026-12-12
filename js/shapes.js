@@ -128,7 +128,13 @@
      Işık parlaması resme gömülü olduğu için resim yalnız gerekiyorsa aynalanır (sağı solu farklı şekil ya da yarısı boyalı)
      ve dönme simetrisi kadar döndürülmez: yoksa yalnız parlamanın yeri değişir, istenmeyen bir ipucu olur.
      RESIM.gomulu: tek dosya önizlemede { 'ad.webp': 'data:...' } (tools/tek-dosya.js). */
-  const RESIM = { kok: 'assets/sekil/', v: 1, gomulu: null };
+  const RESIM = { kok: 'assets/sekil/', v: 1, gomulu: null, stil: null, stiller: {} };
+  /* Stil denemesi (2026-12-12, şekil deneme paneli): RESIM.stil seçili stilin anahtarıysa ve o şeklin o stilde çizimi varsa
+     (RESIM.stiller[stil].sekil, js/stil-resim.js) resim assets/stil/<stil>/ altından gelir; yoksa düz görünüm. */
+  const stilKok = (id) => {
+    const st = RESIM.stil && RESIM.stiller[RESIM.stil];
+    return st && st.sekil && st.sekil.indexOf(id) >= 0 ? 'assets/stil/' + RESIM.stil + '/' : null;
+  };
   const DOLGU_AD = { solid: '', empty: 'bos', stripe: 'cizgi', half: 'yari', dots: 'nokta' };
   const resimAdi = (id, renk, dolgu) => id + '-' + renk + (dolgu ? '-' + dolgu : '') + '.webp';
   const resimAdres = (ad) => (RESIM.gomulu && RESIM.gomulu[ad]) || RESIM.kok + ad + '?v=' + RESIM.v;
@@ -160,7 +166,8 @@
       throw new Error(SHAPES[shape].name + ' şeklinin ' + (COLORS[color] ? COLORS[color].name : String(color)) + ' renkte resmi yok');
     }
     if (dolgu && im.dolgu.indexOf(dolgu) < 0) throw new Error(SHAPES[shape].name + ' şeklinin "' + dolgu + '" dolgulu resmi yok');
-    return '<image href="' + resimAdres(resimAdi(shape, color, dolgu)) + '" x="-43" y="-43" width="86" height="86"/>';
+    const ad = resimAdi(shape, color, dolgu), sk = stilKok(shape);
+    return '<image href="' + (sk ? sk + ad + '?v=' + RESIM.v : resimAdres(ad)) + '" x="-43" y="-43" width="86" height="86"/>';
   }
   /* İçe konan küçük şekil (dış şeklin kendi ekseninde, ic noktasında, 0.36 boyda). Dönüşü iç şeklin simetrisine göre indirgenir. */
   function icSekil(inner, dis) {

@@ -1,0 +1,23 @@
+/* Şekil deneme paneli (sekil-deneme.html). Deneme modu şeridinin biçimi js/deneme-modu.js içinde. */
+#sd { max-width: 1100px; margin: 0 auto; padding: 16px max(14px, env(safe-area-inset-left, 0px)) 40px; font-family: var(--font-body); color: var(--ink); }
+.sd-nav { display: flex; flex-wrap: wrap; gap: 8px 16px; font-weight: 800; margin-bottom: 10px; }
+.sd-nav a { color: var(--a-gorsel); }
+#sd h1 { font: 800 28px/1.2 var(--font-display); margin: 0 0 6px; }
+#sd h2 { font: 800 22px/1.2 var(--font-display); margin: 26px 0 8px; padding-bottom: 4px; border-bottom: 3px solid var(--sun); }
+#sd h3 { font: 800 18px/1.2 var(--font-display); margin: 0; }
+.sd-alt { color: var(--ink-soft); font-weight: 600; margin: 0 0 12px; }
+.sd-genel, .sd-oyunstil { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 800; }
+.sd-genel { font-size: 18px; }
+#sd select { font: 700 16px/1.2 var(--font-body); padding: 8px 10px; border-radius: 12px; border: 2px solid var(--line-strong); background: var(--surface); color: var(--ink); min-height: 44px; }
+.sd-ozet { margin: 10px 0; font-weight: 600; color: var(--ink-soft); }
+.sd-ozet summary { cursor: pointer; font-weight: 800; }
+.sd-araclar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0; }
+.sd-araclar button { font: 800 15px/1 var(--font-body); padding: 12px 14px; border-radius: 12px; border: 0; background: var(--bad-soft); color: var(--bad-ink); cursor: pointer; min-height: 44px; }
+.sd-durum { font-weight: 700; color: var(--ink-soft); }
+.sd-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.sd-kart { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line); }
+.sd-grup { margin: 0; font-weight: 600; color: var(--ink-soft); }
+.sd-sekiller { display: flex; flex-wrap: wrap; gap: 4px; }
+.sd-sekil .opt-svg { width: 48px; height: 48px; display: block; }
+.sd-dugmeler { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+.sd-oyna { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border-radius: 12px; background: var(--a-gorsel); color: #fff; font-weight: 800; text-decoration: none; }

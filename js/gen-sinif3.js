@@ -104,14 +104,15 @@
     return inside;
   }
   /* duvar kâğıdı şekillerinin geometrisi (S.SHAPES ile aynı ölçüler, 100'lük kutuda merkez 0) */
-  const hexPts = Array.from({ length: 6 }, (_, i) => { const a = (i * 60 - 90) * Math.PI / 180; return [38 * Math.cos(a), 38 * Math.sin(a)]; });
+  /* Oyunun kendi motifleri (S.SET.motif, 2026-12-12; eskiden Şekil Örüntüsü'nün klasik şekilleri). Geometri js/sekil-ek.js çizimleriyle aynı. */
+  const polyOf = (k) => S.SHAPES[k].d.match(/points="([^"]+)"/)[1].split(' ').map((p) => p.split(',').map(Number));
+  const Y4 = polyOf('yildiz4'), C5 = polyOf('cicek5'), MC = Math.sqrt(48 * 48 - 40 * 40);
   const GEO = {
-    circle: (x, y) => x * x + y * y <= 36 * 36,
-    square: (x, y) => Math.abs(x) <= 32 && Math.abs(y) <= 32,
-    triangle: (x, y) => inPoly(x, y, [[0, -38], [35, 24], [-35, 24]]),
-    diamond: (x, y) => Math.abs(x) / 27 + Math.abs(y) / 40 <= 1,
-    hexagon: (x, y) => inPoly(x, y, hexPts),
-    heart: (x, y) => { const u = x / 36, v = -(y - 2) / 34; return Math.pow(u * u + v * v - 0.6, 3) - u * u * v * v * v * 0.9 <= 0.02; },
+    oval: (x, y) => (x / 38) * (x / 38) + (y / 26) * (y / 26) <= 1,
+    yildiz4: (x, y) => inPoly(x, y, Y4),
+    cicek5: (x, y) => inPoly(x, y, C5),
+    simit: (x, y) => { const r = x * x + y * y; return r <= 36 * 36 && r >= 16 * 16; },
+    mercek: (x, y) => (x + MC) * (x + MC) + y * y <= 48 * 48 && (x - MC) * (x - MC) + y * y <= 48 * 48,
   };
   const WALL_SHAPES = Object.keys(GEO);
 

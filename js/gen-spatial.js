@@ -11,7 +11,10 @@
     : n === 4 ? { kind: 'grid', n: 4, cells: rng.int(6, 8), accent: 2 } : { kind: 'grid', n: 3, cells: rng.int(4, 5), accent: 1 });
 
   /* sağı solu farklı, yöne bakan kil resimler (yandan hayvanlar, eşyalar): döndürme ve ayna sorularında */
-  const FACING = ['balik', 'kus', 'salyangoz', 'kaplumbaga', 'ordek', 'fil', 'muz', 'havuc', 'anahtar', 'fincan', 'yelkenli', 'araba'];   // şimşek yok: yarım turda kendisine benziyor, ucu kesik resim gibi algılanıyordu (Sinan 2026-12-09)
+  /* Oyunların tek şekil grupları (2026-12-12; eskiden ikisi de aynı kil resimleri kullanırdı). Resimler kendi renginde (S.Img.renk). */
+  const FACING = S.SET.tasit;      // Döndürme: yandan taşıtlar
+  const AYNA_YON = S.SET.ciftlik;  // Ayna Görüntüsü: yandan çiftlik hayvanları
+  const yonlu = (id) => ({ kind: 'shape', shape: id, color: S.Img.renk(id) });
 
   /* Doğru şekle çok benzeyen, tek karesi kaymış çeldiriciler */
   function nearMisses(rng, o, m, count) {
@@ -43,7 +46,7 @@
     // Kademeler ayrışsın (2026-12-09): resimli soruda Kolay yalnız kil resim, Orta harf/rakam ya da bayrak/L, Zor hepsi ama iki çeyrek tur.
     // Eskiden üç kademe de aynı resim havuzundan tek çeyrek tur soruyordu: Orta soruların beşte biri Kolay'da da çıkıyordu.
     const pic = level < 4 && rng.chance(0.35) ? (level === 1 ? 'obj' : level === 2 ? rng.pick(['glyph', 'shape']) : rng.pick(['obj', 'obj', 'glyph', 'shape'])) : null;
-    const s = 150, o = pic === 'obj' ? { kind: 'obj', id: rng.pick(FACING) } : pic ? S.randObj(rng, { kind: pic }) : gridObj(rng, level === 1 ? 3 : level === 3 ? 5 : 4);
+    const s = 150, o = pic === 'obj' ? yonlu(rng.pick(FACING)) : pic ? S.randObj(rng, { kind: pic }) : gridObj(rng, level === 1 ? 3 : level === 3 ? 5 : 4);
     const figure = S.objTile(o, tf(0), 6, 6, s);
     const q = {};
 
@@ -146,8 +149,8 @@
       } else if (kind === 'animal') {
         // yöne bakan hayvan ve nesne resimleri (yandan balık, kuş, salyangoz...): yüzü hangi yana bakıyor
         const pos = n === 1 ? [[50, 50]] : n === 2 ? [[26, 50], [74, 50]] : rng.pick([[[27, 28], [73, 28], [50, 72]], [[50, 28], [27, 72], [73, 72]]]);
-        const sz = n === 1 ? 84 : n === 2 ? 50 : 44, ids = S.Obj.pick(rng, FACING, n);
-        pic = scenePic(ids.map((id, i) => ({ o: { kind: 'obj', id: id }, x: pos[i][0], y: pos[i][1], s: sz })));
+        const sz = n === 1 ? 84 : n === 2 ? 50 : 44, ids = S.pickShapes(rng, AYNA_YON, n);
+        pic = scenePic(ids.map((id, i) => ({ o: yonlu(id), x: pos[i][0], y: pos[i][1], s: sz })));
       } else if (kind === 'word') {
         const xs = n === 1 ? [50] : n === 2 ? [27, 73] : [18, 50, 82], sz = n === 1 ? 84 : n === 2 ? 52 : 39, cols = rng.shuffle(COL);
         pic = scenePic(rng.sample(S.GLYPHS, n).map((ch, i) => ({ o: { kind: 'glyph', ch: ch, color: cols[i] }, x: xs[i], y: 50, s: sz })));

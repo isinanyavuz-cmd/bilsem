@@ -24,8 +24,9 @@ test('her bölüm takımı kendi bölümünde görünür', () => {
   assert.deepStrictEqual(ids('sudoku').sort(), Object.values(S.SET.oyun).sort());
   assert.ok(S.SET.dedektif.every((k) => ids('code').includes(k)));
   assert.ok(S.SET.alfabe.every((k) => ids('cipher').includes(k)));
-  assert.ok(S.SET.calgi.concat(S.SET.deniz).every((k) => ids('odd').includes(k)));
-  G.bolumler().forEach((x) => assert.ok(x.ad && x.ad !== x.key || x.key === 'klasik', x.key + ' adı yok'));
+  assert.ok(S.SET.deniz.every((k) => ids('odd').includes(k)));
+  assert.ok(S.SET.klasik.every((k) => ids('pattern').includes(k)));
+  G.bolumler().forEach((x) => assert.ok(x.ad && x.ad !== x.key, x.key + ' adı yok'));
 });
 
 test('kararlar denetim koleksiyonunun kurallarına uyar (alanlar, karar değerleri, kimlik öneki)', () => {
