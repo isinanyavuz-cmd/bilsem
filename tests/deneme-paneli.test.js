@@ -65,6 +65,51 @@ test('her şekil grubunun panel kapsamı tutarlı', () => {
 
 test('deneme modunda stil seçiliyken şekil grubunu kullanmayan soru biçimleri atlanır', () => {
   const src = oku('js/deneme-modu.js');
-  assert.match(src, /assets\/stil\//, 'soru stil resmi içeriyor mu diye bakılmalı');
+  assert.match(src, /const stilli = /, 'soru stil resmi ya da dokusu içeriyor mu diye bakılmalı');
   assert.match(src, /for \(let t = 0; t < 30; t\+\+\)/, 'yeniden üretme sınırlı olmalı');
+});
+
+/* Stil kaplaması (2026-12-12): vektör şekiller seçili stilin dokusuyla boyanır; yalnız deneme modu ve paneli açar. */
+test('her stilin altı renkte doku karosu ve kenar rengi var', () => {
+  const st = S.RESIM.stiller;
+  Object.keys(st).forEach((s) => {
+    assert.ok(st[s].doku, s + ' stilinde doku yok');
+    assert.ok(S.KAPLAMA[s], s + ' stilinin kaplama tarifi yok');
+    S.COLOR_IDS.forEach((c) => {
+      assert.ok(fs.existsSync(path.join(root, 'assets', 'stil', s, 'doku-' + c + '.webp')), s + ' doku-' + c);
+      assert.match(st[s].kenar[c], /^#[0-9a-f]{6}$/, s + ' kenar ' + c);
+    });
+  });
+});
+
+test('kaplama açıkken vektör şekil stil dokusuyla, kapalıyken düz boyayla çizilir', () => {
+  const f = { shape: 'star', color: 'red' }, duz = S.figSvg(f);
+  assert.ok(!/bz-sk-/.test(duz), 'varsayılan çizimde doku olmamalı');
+  assert.strictEqual(S.RESIM.kaplama, false, 'kaplama varsayılan olarak kapalı (Enes\'in ekranı)');
+  const once = S.RESIM.stil;
+  S.RESIM.stil = 'ahsap';
+  try {
+    assert.strictEqual(S.figSvg(f), duz, 'stil seçili ama kaplama kapalı: vektör şekil değişmez');
+    S.RESIM.kaplama = true;
+    ['solid', 'stripe', 'dots', 'half', 'empty'].forEach((fill) => assert.match(S.figSvg({ shape: 'star', color: 'red', fill: fill }), /url\(#bz-sk-ahsap-red\)/, fill));
+    assert.match(S.figSvg({ shape: 'circle', color: 'blue', fill: 'stripe' }), /url\(#bz-ost-blue\)/, 'çizgili dolgu açık ton örtüyle');
+    assert.match(S.figSvg({ aile: 'nokta', color: 'green', on: [1, 0, 1, 0, 1, 0, 1, 0, 1] }), /url\(#bz-sk-ahsap-green\)/, 'şekil aileleri de');
+    assert.match(S.block(0, 0, 10, 10, 'yellow'), /url\(#bz-sk-ahsap-yellow\)/, 'ızgara kareleri de');
+    assert.ok(!/bz-sk-/.test(S.Obj.opt(Object.keys(S.OBJ)[0]).html), 'kil resimler dokuyla kaplanmaz');
+    assert.strictEqual(S.tone('ink').fill, S.STIL.ink, 'renk olmayan tonlar değişmez');
+    const defs = S.kaplamaDefs();
+    Object.keys(S.RESIM.stiller).forEach((s) => S.COLOR_IDS.forEach((c) => assert.ok(defs.indexOf('id="bz-sk-' + s + '-' + c + '"') >= 0, s + '-' + c + ' deseni')));
+    S.COLOR_IDS.forEach((c) => assert.ok(defs.indexOf('id="bz-ost-' + c + '"') >= 0 && defs.indexOf('id="bz-odt-' + c + '"') >= 0));
+    S.RESIM.stil = 'yok';
+    assert.strictEqual(S.figSvg(f), duz, 'bilinmeyen stilde düz çizim');
+  } finally { S.RESIM.stil = once; S.RESIM.kaplama = false; }
+  assert.strictEqual(S.figSvg(f), duz);
+});
+
+test('deneme modu kaplamayı açar, açılan bölümün stilini sonraki bölümlere taşır; uygulama kaplamayı açmaz', () => {
+  const src = oku('js/deneme-modu.js');
+  assert.match(src, /S\.RESIM\.kaplama = !!S\.RESIM\.stil/, 'üretim sırasında kaplama açılmalı');
+  assert.match(src, /ayar\.oyun\[id\] \|\| \(acilan && ayar\.oyun\[acilan\]\) \|\| ayar\.stil/, 'stil sırası: oyuna özel, açılan bölüm, genel');
+  assert.match(src, /S\.kaplamaDefs\(\)/, 'doku desenleri sayfaya konmalı');
+  assert.ok(!/kaplama\s*=/.test(oku('js/app.js')), 'app.js kaplamayı açmamalı (Enes\'in ekranı değişmesin)');
 });

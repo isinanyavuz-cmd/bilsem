@@ -240,7 +240,7 @@
     const body = parts.filter((p) => !p[2]).map((p) => p[1]).join('');
     let out = '<g class="bz-lip" transform="translate(0 3.5)" fill="' + S.STIL.inkDeep + '" fill-opacity=".22">' + body + '</g>';
     parts.forEach((p) => {
-      const t = S.tone(p[0]);
+      const t = S.toneDuz(p[0]);   // kil resimler stil dokusuyla kaplanmaz (kendi stil resimleri var)
       if (p[2] === 'x') {
         // ayrıntı: koyu ton çizgi ya da düz dolgu
         out += p[1].charAt(0) === '<' ? '<g fill="' + t.fill + '" stroke="none">' + p[1] + '</g>' : lines(p, t.edge, 3);
