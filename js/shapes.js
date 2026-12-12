@@ -24,7 +24,7 @@
     accent: '#f08c00',                                                  // yön oku, katlama ve simetri çizgisi
     paper: '#ffe08a', paperLine: '#c9982a', paperGrid: '#e3bc52',       // katlanan kâğıt, küp açılımı
     glass: '#dcebff', glassLine: '#4d8fdd', water: '#2f9be1',           // ayna, şeffaf kâğıt, su
-    W: { hair: 1.5, thin: 2.5, line: 3.5, bold: 5 },                    // çizgi kalınlıkları (100 birimlik kutuya göre)
+    W: { hair: 1.5, thin: 2.5, line: 3.5, bold: 5, sekil: 2.6 },   // sekil: şekil kenarı (Sinan 2026-12-12: bir tık ince, eskiden line)                    // çizgi kalınlıkları (100 birimlik kutuya göre)
     R: 0.2,                                                             // kutu köşe yuvarlaklığı (kenarın oranı)
     LIP: 4,                                                             // şeklin altındaki dudak (100 birimlik kutuda)
   };
@@ -145,12 +145,12 @@
      KAPLAMA: stilin vektör şekle kattığı ayrıntılar. kenar: kenar çizgisi kalınlığı; mat: parlaklık yok; dudak: false ise alt dudak yok;
      ic: şeklin içinde, kenarı izleyen şeritler [renk ('kenar' | 'doku' | renk kodu), kalınlık, opaklık, kesik çizgi]. */
   const KAPLAMA = {
-    ahsap: { kenar: 3.5, ic: [['#000000', 9, 0.14], ['#ffffff', 3.5, 0.2]] },                                     // oyma kenar
-    kagit: { kenar: 6, mat: true, ic: [['#ffffff', 3, 0.28]] },                                                    // altta koyu ikinci kat kâğıt
-    kece: { kenar: 3, ic: [['#fff6dc', 13.5, 0.9, '5.5 4.5'], ['doku', 10.5, 1], ['#000000', 5, 0.12]] },          // dikiş izi (kesik şerit, üstü dokuyla örtülür)
-    kil: { kenar: 3, ic: [['#000000', 11, 0.1]] },                                                                 // yumuşak, tombul
-    bilimsel: { kenar: 4, ic: [['#000000', 9, 0.22], ['#ffffff', 2.5, 0.35]] },                                    // koyu mürekkep kenar
-    editoryal: { kenar: 2.5, mat: true, dudak: false, ic: [['kenar', 10, 0.28], ['kenar', 4, 0.32]] },             // suluboya: kenarda biriken boya
+    ahsap: { kenar: 2.6, ic: [['#000000', 9, 0.14], ['#ffffff', 3.5, 0.2]] },                                     // oyma kenar
+    kagit: { kenar: 4.4, mat: true, ic: [['#ffffff', 3, 0.28]] },                                                    // altta koyu ikinci kat kâğıt
+    kece: { kenar: 2.3, ic: [['#fff6dc', 13.5, 0.9, '5.5 4.5'], ['doku', 10.5, 1], ['#000000', 5, 0.12]] },          // dikiş izi (kesik şerit, üstü dokuyla örtülür)
+    kil: { kenar: 2.3, ic: [['#000000', 11, 0.1]] },                                                                 // yumuşak, tombul
+    bilimsel: { kenar: 3, ic: [['#000000', 9, 0.22], ['#ffffff', 2.5, 0.35]] },                                    // koyu mürekkep kenar
+    editoryal: { kenar: 2, mat: true, dudak: false, ic: [['kenar', 10, 0.28], ['kenar', 4, 0.32]] },             // suluboya: kenarda biriken boya
   };
   const kaplamaStil = () => { const st = !RESIM.gomulu && RESIM.kaplama && RESIM.stil && RESIM.stiller[RESIM.stil]; return st && st.doku && KAPLAMA[RESIM.stil] ? RESIM.stil : null; };
   /* Doku desenleri ve çizgili/benekli örtüler: sayfaya bir kez konur (deneme modu ve panel bütün stiller, Enes'in ekranı yalnız kendi stili: kaplamaDefs('kagit')).
@@ -269,19 +269,19 @@
         (K.mat ? '' : '<g class="bz-gloss" fill="' + L.gl + '">' + sh.d + '</g>');
     } else if (f.fill === 'empty') {
       // içi boş: koyu kenarlı renkli halka; sarı gibi açık renkler de seçilir
-      body = '<g' + lip + ' fill="none" stroke="' + col.edge + '" stroke-width="12.5">' + sh.d + '</g>' +
-        '<g fill="' + STIL.tile + '" stroke="' + col.edge + '" stroke-width="12.5">' + sh.d + '</g><g fill="none" stroke="' + col.fill + '" stroke-width="6.5">' + sh.d + '</g>';
+      body = '<g' + lip + ' fill="none" stroke="' + col.edge + '" stroke-width="11">' + sh.d + '</g>' +
+        '<g fill="' + STIL.tile + '" stroke="' + col.edge + '" stroke-width="11">' + sh.d + '</g><g fill="none" stroke="' + col.fill + '" stroke-width="6.5">' + sh.d + '</g>';
     } else if (f.fill === 'half') {
       // yarısı boyalı: açık ton gövde, sol yarısı renkli (şekille birlikte döner; yönü de bir özelliktir)
-      body = '<g' + lip + ' fill="' + col.edge + '" stroke="' + col.edge + '" stroke-width="' + STIL.W.line + '">' + sh.d + '</g>' +
+      body = '<g' + lip + ' fill="' + col.edge + '" stroke="' + col.edge + '" stroke-width="' + STIL.W.sekil + '">' + sh.d + '</g>' +
         '<g fill="' + col.tint + '">' + sh.d + '</g><g clip-path="url(#bz-half)" fill="' + col.fill + '">' + sh.d + '</g>' +
-        '<g fill="none" stroke="' + col.edge + '" stroke-width="' + STIL.W.line + '">' + sh.d + '</g>' +
+        '<g fill="none" stroke="' + col.edge + '" stroke-width="' + STIL.W.sekil + '">' + sh.d + '</g>' +
         '<path d="M0 -46V46" stroke="' + col.edge + '" stroke-width="' + STIL.W.thin + '" clip-path="url(#bz-in-' + f.shape + ')"/>' +
         '<g class="bz-gloss" fill="' + L.gl + '">' + sh.d + '</g>';
     } else {
       const fill = f.fill === 'stripe' ? 'url(#bz-st-' + f.color + ')' : f.fill === 'dots' ? 'url(#bz-dt-' + f.color + ')' : col.fill;
-      body = '<g' + lip + ' fill="' + col.edge + '" stroke="' + col.edge + '" stroke-width="' + STIL.W.line + '">' + sh.d + '</g>' +
-        '<g fill="' + fill + '" stroke="' + col.edge + '" stroke-width="' + STIL.W.line + '">' + sh.d + '</g>' +
+      body = '<g' + lip + ' fill="' + col.edge + '" stroke="' + col.edge + '" stroke-width="' + STIL.W.sekil + '">' + sh.d + '</g>' +
+        '<g fill="' + fill + '" stroke="' + col.edge + '" stroke-width="' + STIL.W.sekil + '">' + sh.d + '</g>' +
         (col.flat ? '' : '<g class="bz-gloss" fill="' + L.gl + '">' + sh.d + '</g>');
     }
     const t = [];

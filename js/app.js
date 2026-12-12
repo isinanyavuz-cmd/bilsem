@@ -6,7 +6,7 @@
      Sinan 2026-12-12: önce "ana sayfa şekil gruplarını kil olarak değiştir" (PR 98), sonra deneme panelinde Enes Kâğıt kesmeyi seçti.
      Çizimi olan şekil assets/stil/<stil>/ altından gelir, olmayan (kâğıtta sarmal, tırmıklar) düz görünümde kalır (js/shapes.js RESIM.stil).
      Deneme modu üreteçleri kendi seçimiyle sarar (js/deneme-modu.js), tek dosya önizlemede gömülü düz resimler kullanılır. */
-  const VARSAYILAN_STIL = 'kagit';
+  const VARSAYILAN_STIL = 'ahsap';   // Sinan 2026-12-13: "stilimiz ahşap oyuncak olacak" (önceki kagit)
   S.RESIM.stil = S.RESIM.stil || VARSAYILAN_STIL;
   /* Vektör şekiller (Örüntü, Tablo, Benzetme, Desen, ızgara kareleri) de stilin dokusuyla boyanır: Enes stili deneme panelinde böyle gördü,
      Sinan stilin her bölümde görünmesini istiyor. Deneme modu (js/deneme-modu.js) kendi seçimini ve desenlerini yönetir. */
@@ -140,9 +140,9 @@
     matrix: () => S.tile(8, 8, 40) + S.figAt(F('triangle', 'green'), 8, 8, 40) + S.tile(52, 8, 40) + S.figAt(F('triangle', 'orange'), 52, 8, 40) +
       S.tile(8, 52, 40) + S.figAt(F('circle', 'green'), 8, 52, 40) + S.qtile(52, 52, 40),
     analogy: () => S.figAt(F('star', 'yellow'), 0, 22, 56) + S.arrow(56, 50, 69, 50, { w: 4 }) + S.figAt(F('star', 'yellow'), 68, 36, 28),
-    odd: () => S.figAt(F('sekizgen', 'blue'), 6, 6, 42) + S.figAt(F('sekizgen', 'blue'), 52, 6, 42) + S.figAt(F('sekizgen', 'blue'), 6, 52, 42) + S.figAt(F('yamuk', 'orange'), 52, 52, 42),
+    odd: () => S.figAt(F('hexagon', 'blue'), 6, 6, 42) + S.figAt(F('hexagon', 'blue'), 52, 6, 42) + S.figAt(F('hexagon', 'blue'), 6, 52, 42) + S.figAt(F('pentagon', 'orange'), 52, 52, 42),
     rotate: () => S.Img.at('araba', 4, 22, 60) + S.turn(62, 48, 27, -88, 8, { w: 7 }),
-    mirror: () => B.kadranPic('pusula', [50]).draw({ rot: 0, mirror: false }, null, 2, 28, 44) + S.mirrorLine(50, 10, 90) + B.kadranPic('pusula', [50]).draw({ rot: 0, mirror: true }, null, 54, 28, 44),
+    mirror: () => B.clockPic(305, 120).draw({ rot: 0, mirror: false }, null, 2, 28, 44) + S.mirrorLine(50, 10, 90) + B.clockPic(305, 120).draw({ rot: 0, mirror: true }, null, 54, 28, 44),
     cubes: () => { const c = S.cubes([[2, 1], [1, 0]], 26, S.CUBE_TONES[0]); return at((100 - c.w) / 2, (100 - c.h) / 2, c.inner); },
     fillgap: () => S.Grid.draw([[1, 2, 1], [2, 1, 2], [1, 2, 0]], ['blue', 'yellow'], 10, 9, 80, { hole: { r: 2, c: 2, h: 1 } }),
     overlay: () => S.Grid.draw([[3, 0], [0, 12]], ['black'], 6, 10, 52, { glass: true, halves: true }) + '<g opacity=".86">' + S.Grid.draw([[0, 12], [3, 0]], ['black'], 42, 38, 52, { glass: true, halves: true }) + '</g>',

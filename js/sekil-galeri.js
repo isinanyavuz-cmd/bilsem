@@ -67,8 +67,9 @@
     return _bolumler;
   }
   function tumSekiller() {
-    const out = [];
-    bolumler().forEach((b) => b.gruplar.forEach((g) => g.sekiller.forEach((s) => out.push({ bolum: b, s: s }))));
+    // Farklı Olan'ın temel geometrisi (S.ORTAK) iki bölümde görünür; listede ve sayaçta bir kez (ilk bölümüyle) sayılır
+    const out = [], gorulen = new Set();
+    bolumler().forEach((b) => b.gruplar.forEach((g) => g.sekiller.forEach((s) => { if (!gorulen.has(s.id)) { gorulen.add(s.id); out.push({ bolum: b, s: s }); } })));
     return out;
   }
 

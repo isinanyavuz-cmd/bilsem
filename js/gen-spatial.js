@@ -132,77 +132,11 @@
       key: (P) => 'k' + [0, hAng, mAng].map((a) => ang(a, P)).join(','),
     };
   }
-  /* Kadranlı nesneler (Sinan 2026-12-12: Ayna Görüntüsü'nün şekil grubu, duvar saati gibi): pusula, hız göstergesi, baskül,
-     kronometre, çalar saat. Gövdenin sağı solu eş, ibreler değil: aynada ibrenin yana bakışı ters döner. Çizim 100 birimlik
-     yerel düzlemde, merkez (0, 0); dönüş ve ayna tek bir <g transform> ile uygulanır. Açılar tepeden saat yönünde derece. */
-  const KADRAN = {
-    pusula: { ad: 'Pusulanın', n: 1 },
-    hiz: { ad: 'Hız göstergesinin', n: 1 },
-    baskul: { ad: 'Baskülün', n: 1 },
-    krono: { ad: 'Kronometrenin', n: 2 },
-    calar: { ad: 'Çalar saatin', n: 2 },
-  };
-  function kadranPic(tur, acilar) {
-    const T_ = S.STIL, INK = S.INK, RED = S.COLORS.red.fill;
-    const nk = (a, r) => r1(r * Math.sin(a * Math.PI / 180)) + ' ' + r1(-r * Math.cos(a * Math.PI / 180));
-    const govde = (r, cy) => '<circle cx="0" cy="' + (cy || 0) + '" r="' + r + '" fill="' + T_.tile + '" stroke="' + INK + '" stroke-width="3.2"/>';
-    const cizgi = (a, r0, r1_, w, renk) => '<path d="M' + nk(a, r0) + 'L' + nk(a, r1_) + '" stroke="' + (renk || T_.soft) + '" stroke-width="' + w + '" stroke-linecap="round"/>';
-    const ibre = (a, r, w) => '<path d="M0 0L' + nk(a, r) + '" stroke="' + INK + '" stroke-width="' + w + '" stroke-linecap="round"/>';
-    const gobek = (r) => '<circle r="' + r + '" fill="' + T_.accent + '" stroke="' + INK + '" stroke-width="1.6"/>';
-    const ciz = () => {
-      let o = '';
-      if (tur === 'pusula') {
-        o += govde(42) + '<circle r="33" fill="none" stroke="' + T_.tileLine + '" stroke-width="1.6"/>';
-        for (let k = 0; k < 8; k++) o += cizgi(k * 45, k % 2 ? 35 : 31, 39, k % 2 ? 1.6 : 2.6);
-        o += '<path d="M0 -41L-6 -31H6Z" fill="' + T_.accent + '" stroke="' + INK + '" stroke-width="1.4" stroke-linejoin="round"/>';   // kuzey işareti
-        const a = acilar[0], uc = nk(a, 29), kuy = nk(a + 180, 29), y1 = nk(a + 90, 6.5), y2 = nk(a - 90, 6.5);
-        o += '<path d="M' + uc + 'L' + y1 + 'L' + y2 + 'Z" fill="' + RED + '" stroke="' + INK + '" stroke-width="1.6" stroke-linejoin="round"/>' +
-          '<path d="M' + kuy + 'L' + y1 + 'L' + y2 + 'Z" fill="' + T_.white + '" stroke="' + INK + '" stroke-width="1.6" stroke-linejoin="round"/>' + gobek(3.6);
-      } else if (tur === 'hiz') {
-        o += govde(43);
-        for (let a = -120; a <= 120; a += 20) o += cizgi(a, a % 60 ? 33 : 29, 38, a % 60 ? 1.6 : 2.8);
-        o += '<rect x="-11" y="17" width="22" height="9" rx="2.5" fill="' + T_.tileLine + '" stroke="' + INK + '" stroke-width="1.4"/>';   // kilometre sayacı
-        o += ibre(acilar[0], 33, 3.6) + gobek(5);
-      } else if (tur === 'baskul') {
-        o += '<rect x="-40" y="-36" width="80" height="78" rx="12" fill="' + T_.tile + '" stroke="' + INK + '" stroke-width="3.2"/>' +
-          '<rect x="-44" y="-45" width="88" height="10" rx="4" fill="' + T_.tileLine + '" stroke="' + INK + '" stroke-width="2"/>' +   // kefe
-          '<path d="M-30 -2A34 34 0 0 1 30 -2L0 14Z" fill="' + T_.white + '" stroke="' + T_.tileLine + '" stroke-width="1.6" stroke-linejoin="round"/>';
-        o += '<g transform="translate(0 14)">';
-        for (let a = -60; a <= 60; a += 15) o += cizgi(a, a % 30 ? 33 : 29, 37, a % 30 ? 1.4 : 2.4);
-        o += ibre(acilar[0], 34, 3.2) + gobek(4.5) + '</g>';
-        o += '<rect x="-26" y="26" width="52" height="8" rx="4" fill="' + T_.tileLine + '"/>';
-      } else if (tur === 'krono') {
-        o += '<rect x="-6" y="-50" width="12" height="8" rx="2" fill="' + T_.tileLine + '" stroke="' + INK + '" stroke-width="1.6"/>' +
-          '<circle cy="-53" r="4" fill="none" stroke="' + INK + '" stroke-width="2"/>' + govde(40, 2);
-        o += '<g transform="translate(0 2)">';
-        for (let k = 0; k < 12; k++) o += cizgi(k * 30, k % 3 ? 33 : 30, 37, k % 3 ? 1.5 : 2.6);
-        o += '<circle cy="15" r="9" fill="' + T_.white + '" stroke="' + T_.tileLine + '" stroke-width="1.4"/>' +
-          '<path d="M0 15L' + r1(8 * Math.sin(acilar[1] * Math.PI / 180)) + ' ' + r1(15 - 8 * Math.cos(acilar[1] * Math.PI / 180)) + '" stroke="' + RED + '" stroke-width="2" stroke-linecap="round"/>';
-        o += ibre(acilar[0], 33, 3) + gobek(4.2) + '</g>';
-      } else {
-        o += [-1, 1].map((sx) => '<circle cx="' + 26 * sx + '" cy="-33" r="12" fill="' + T_.accent + '" stroke="' + INK + '" stroke-width="2"/>').join('') +
-          '<path d="M0 -46V-36M-24 34L-31 45M24 34L31 45" stroke="' + INK + '" stroke-width="3.4" stroke-linecap="round"/>' + govde(37, 4);
-        o += '<g transform="translate(0 4)">';
-        for (let k = 0; k < 12; k++) o += cizgi(k * 30, 29, 33, k % 3 ? 1.5 : 2.6);
-        o += ibre(acilar[1], 26, 2.8) + ibre(acilar[0], 17, 4.6) + gobek(3.6) + '</g>';
-      }
-      return o;
-    };
-    const ang = (a, T) => ((((T.mirror ? -a : a) + T.rot) % 360) + 360) % 360;
-    return {
-      tur: tur, acilar: acilar,
-      draw: (P, O, x, y, size) => '<g transform="translate(' + r1(x + size / 2) + ' ' + r1(y + size / 2) + ') rotate(' + P.rot + ') scale(' + (P.mirror ? -1 : 1) * r1(size / 100 * 1000) / 1000 + ' ' + r1(size / 100 * 1000) / 1000 + ')">' + ciz() + '</g>',
-      key: (P) => 'd' + tur + ':' + [0].concat(acilar).map((a) => ang(a, P)).join(','),
-    };
-  }
-  B.kadranPic = kadranPic;   // bölüm simgesi (js/app.js)
-  /* İbre açısı: tepeye ya da alta bakmasın (aynada aynı kalır), yan yatık da olmasın (suda aynı kalır) */
-  const eksenUzak = (a) => [0, 90, 180, 270].every((b) => { const d = (((a - b) % 360) + 360) % 360; return Math.min(d, 360 - d) >= 20; });
-  const yanAci = (rng, lo, hi) => rng.pick(Array.from({ length: (hi - lo) / 10 + 1 }, (_, i) => lo + i * 10).filter(eksenUzak));
+  B.clockPic = clockPic;   // bölüm simgesi (js/app.js)
   const picOpt = (pic, P, O) => ({ html: S.svg(100, 100, pic.draw(P, O || P, 8, 6, 84), { cls: 'opt-svg' }), key: pic.key(P, O || P) });
   const distinct8 = (pic) => new Set(S.TFS.map((t) => pic.key(t, t))).size === 8;
 
-  /* Kareli olmayan ayna sorusu. kind: 'word' harf/rakam, 'clock' duvar saati, 'kadran' öbür kadranlı nesneler. */
+  /* Kareli olmayan ayna sorusu. kind: 'word' harf/rakam, 'clock' duvar saati. */
   function mirrorPic(rng, level, kind) {
     const n = level === 1 ? (kind === 'shapes' ? 3 : 1) : level === 2 ? (kind === 'shapes' ? 4 : 2) : (kind === 'shapes' ? 5 : 3);
     let pic, near = [], hm;
@@ -210,21 +144,11 @@
     for (let t = 0; ; t++) {
       if (t > 300) throw new Error('ayna resmi üretilemedi');
       if (kind === 'clock') {
-        // Orta'da yelkovan çeyreklerde (12, 3, 6, 9), Zor'da ara sayılarda: iki kademe aynı saati sormaz
-        const h = rng.int(1, 12), m = rng.pick(level === 2 ? [0, 15, 30, 45] : level === 3 ? [5, 10, 20, 25, 35, 40, 50, 55] : [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]);
+        // Kolay tam ve buçuk (12, 6), Orta çeyrek (3, 9), Zor ara sayılar: kademeler aynı saati sormaz
+        const h = rng.int(1, 12), m = rng.pick(level === 1 ? [0, 30] : level === 2 ? [15, 45] : [5, 10, 20, 25, 35, 40, 50, 55]);
         hm = [(h % 12) * 30 + m / 2, m * 6];
         if (Math.abs(hm[0] - hm[1]) < 40 || Math.abs(hm[0] - hm[1]) > 320) continue;       // akrep ile yelkovan üst üste binmesin
         pic = clockPic(hm[0], hm[1]);
-      } else if (kind === 'kadran') {
-        // Kolay tek ibreliler (pusula, hız göstergesi, baskül), Orta kronometre ve çeyrek saatli çalar saat, Zor ara dakikalı çalar saat:
-        // kademeler aynı resmi sormaz
-        const tur = level === 1 ? rng.pick(['pusula', 'hiz', 'baskul']) : level === 2 ? rng.pick(['krono', 'calar']) : 'calar';
-        if (tur === 'calar') {
-          const h = rng.int(1, 12), m = rng.pick(level === 2 ? [0, 15, 30, 45] : [5, 10, 20, 25, 35, 40, 50, 55]);
-          hm = [(h % 12) * 30 + m / 2, m * 6];
-          if (Math.abs(hm[0] - hm[1]) < 40 || Math.abs(hm[0] - hm[1]) > 320) continue;
-        } else hm = tur === 'hiz' ? [yanAci(rng, -110, 110)] : tur === 'baskul' ? [yanAci(rng, -50, 50)] : tur === 'pusula' ? [yanAci(rng, 0, 350)] : [yanAci(rng, 0, 350), rng.pick([40, 70, 110, 140, 220, 250, 290, 320])];
-        pic = kadranPic(tur, hm);
       } else {
         const xs = n === 1 ? [50] : n === 2 ? [27, 73] : [18, 50, 82], sz = n === 1 ? 84 : n === 2 ? 52 : 39, cols = rng.shuffle(COL);
         pic = scenePic(rng.sample(S.GLYPHS, n).map((ch, i) => ({ o: { kind: 'glyph', ch: ch, color: cols[i] }, x: xs[i], y: 50, s: sz })));
@@ -234,11 +158,6 @@
     if (kind === 'clock') {
       // yakın yanlış: doğru yansımada yelkovan ya da akrep bir sayı kaymış
       near = rng.shuffle([[hm[0], hm[1] + 30], [hm[0], hm[1] - 30], [hm[0] + 30, hm[1]], [hm[0] - 30, hm[1]]]).map((a) => picOpt(clockPic(a[0], a[1]), ans));
-    } else if (kind === 'kadran') {
-      // yakın yanlış: doğru yansımada ibrelerden biri biraz kaymış (baskülde ibre pencereden çıkmasın)
-      const d = pic.tur === 'baskul' ? 20 : 30, lim = pic.tur === 'baskul' ? 60 : pic.tur === 'hiz' ? 120 : 999;
-      near = rng.shuffle(hm.flatMap((a, i) => [d, -d].map((x) => hm.map((b, j) => (i === j ? b + x : b))))
-        .filter((v) => Math.abs(v[0]) <= lim && (pic.tur === 'calar' || eksenUzak(v[0])))).map((a) => picOpt(kadranPic(pic.tur, a), ans));
     } else {
       // yakın yanlış: yerler doğru ama parçalar kendi içinde çevrilmemiş (ya da tersi); iki parçanın yeri değişmiş
       near = [picOpt(pic, ans, I), picOpt(pic, I, ans)];
@@ -253,13 +172,13 @@
   }
 
   B.GEN.mirror = function (rng, level) {
-    // Şekil grubu kadranlı nesneler (Sinan 2026-12-12: "ayna görüntüsünde duvar saati şekli olsun"): duvar saati ('clock'),
-    // pusula, hız göstergesi, baskül, kronometre, çalar saat ('kadran'). Kareli şekil ve harf soruları azaldı; şekilli resim ve çiftlik hayvanları kalktı.
-    const kind = level === 4 ? 'grid' : rng.pick([null, ['grid', 'word', 'kadran', 'kadran', 'kadran'], ['grid', 'word', 'clock', 'kadran', 'kadran'], ['grid', 'word', 'clock', 'clock', 'kadran', 'kadran']][level]);
+    // Şekil grubu duvar saati (Sinan 2026-12-12: "bir tane duvar saati, akrep yelkovan olsun"): soruların çoğu akrep ve yelkovanlı
+    // duvar saati; kareli şekil ve harf soruları azaldı, şekilli resim ve çiftlik hayvanları kalktı.
+    const kind = level === 4 ? 'grid' : rng.pick(['grid', 'word', 'clock', 'clock', 'clock']);
     if (kind !== 'grid') {
       const M = mirrorPic(rng, level, kind), s = 130, g = 22, q = {}, I = tf(0);
-      const noun = kind === 'clock' ? 'Saatin' : kind === 'kadran' ? KADRAN[M.pic.tur].ad : M.pic.items.length > 1 ? 'Yazının' : 'Şeklin';
-      const tile = (x, y) => (kind === 'clock' || kind === 'kadran' ? '' : S.tile(x, y, s)) + M.pic.draw(I, I, x + s * 0.09, y + s * 0.09, s * 0.82);
+      const noun = kind === 'clock' ? 'Saatin' : M.pic.items.length > 1 ? 'Yazının' : 'Şeklin';
+      const tile = (x, y) => (kind === 'clock' ? '' : S.tile(x, y, s)) + M.pic.draw(I, I, x + s * 0.09, y + s * 0.09, s * 0.82);
       q.prompt = noun + (M.water ? ' sudaki yansıması hangisi?' : ' aynadaki görüntüsü hangisi?') + (kind === 'clock' ? ' Turuncu nokta saatin tepesidir.' : '');
       if (!M.water) {
         const W = s * 2 + g * 2 + 12, H = s + 12, mx = 6 + s + g;
@@ -269,15 +188,15 @@
         q.stem = S.svg(W, s * 2 + g * 2 + 12, tile(6, 6) + S.waterLine(2, W, my, 4) + S.qtile(6, my + g, s), { maxW: 150 });
       }
       q.explain = (M.water ? 'Suda üst ile alt yer değiştirir; sağ ve sol aynı kalır.' : 'Aynada sağ ile sol yer değiştirir; üst ve alt aynı kalır.') +
-        (kind === 'word' && M.pic.items.length > 1 ? ' Hem harflerin sırası hem de her harfin kendisi çevrilir.' : kind === 'clock' ? ' Turuncu nokta saatin tepesini gösterir.' : kind === 'kadran' ? ' İbreler de ters yana döner.' : '');
-      q.meta = { kind: kind, water: M.water, tur: M.pic.tur };
+        (kind === 'word' && M.pic.items.length > 1 ? ' Hem harflerin sırası hem de her harfin kendisi çevrilir.' : kind === 'clock' ? ' Turuncu nokta saatin tepesini gösterir.' : '');
+      q.meta = { kind: kind, water: M.water };
       const plain = [M.other, tf(180), I].map((t) => picOpt(M.pic, t));
       const turns = rng.shuffle([tf(90), tf(270), tf(90, true)]).map((t) => picOpt(M.pic, t));
       // saatte nokta doğru yerde, akrep ya da yelkovan kaymış şıklar öne alınır: yalnız noktaya bakarak eleme yapılamaz
-      const wrong = kind === 'clock' || (kind === 'kadran' && level > 1) ? M.near.slice(0, 2).concat(rng.shuffle(plain), M.near.slice(2), turns)
+      const wrong = kind === 'clock' && level > 1 ? M.near.slice(0, 2).concat(rng.shuffle(plain), M.near.slice(2), turns)
         : level < 3 ? rng.shuffle(plain).concat(turns) : M.near.slice(0, 1).concat(rng.shuffle(plain), M.near.slice(1), turns);
       const right = picOpt(M.pic, M.ans), top = (o) => o.key.split(',')[0];
-      return Q.finish(rng, q, right, wrong, 4, kind === 'clock' || (kind === 'kadran' && level > 1) ? { need: { ok: (d) => top(d) === top(right), count: 2 } } : undefined);
+      return Q.finish(rng, q, right, wrong, 4, kind === 'clock' && level > 1 ? { need: { ok: (d) => top(d) === top(right), count: 2 } } : undefined);
     }
     const o = gridObj(rng, level === 1 ? 3 : level === 2 ? 4 : 5);
     const s = 130, g = 22, q = {};

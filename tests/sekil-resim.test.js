@@ -50,7 +50,7 @@ test('bölüm takımları ayrık: bir şekil iki bölümde yok', () => {
   const sahip = {};
   Object.keys(bolum).forEach((b) => bolum[b].forEach((k) => {
     assert.ok(S.SHAPES[k], b + ': ' + k + ' tanımlı değil');
-    assert.ok(!sahip[k] || sahip[k] === b, k + ' hem ' + sahip[k] + ' hem ' + b + ' takımında');
+    assert.ok(!sahip[k] || sahip[k] === b || S.ORTAK.includes(k), k + ' hem ' + sahip[k] + ' hem ' + b + ' takımında');
     sahip[k] = b;
   }));
   // resim şekillerin hepsi bir bölüme ait (yedekte duranlar dışında); Şekil Benzetmesi'ninkiler vektör
