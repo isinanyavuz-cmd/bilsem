@@ -373,7 +373,7 @@
       if (o.y3 || n.y3) base.y3 = n.y3 || o.y3;
       if (o.ku || n.ku) base.ku = 1;   // Karışık Usta o gün oynandı: hafta işareti iki cihazda da korunur
       const ek = Math.max(o.ek || 0, n.ek || 0);
-      if (ek) { base.ek = ek; base.ekSon = (n.ek || 0) >= (o.ek || 0) ? n.ekSon : o.ekSon; }   // süre dolana kadar biten ek görevler
+      if (ek) { const son = (n.ek || 0) >= (o.ek || 0) ? n.ekSon : o.ekSon; base.ek = ek; base.ekSon = son; }   // base n'nin kendisi olabilir: sonu önce seç   // süre dolana kadar biten ek görevler
       out.days[k] = base;
     });
     // denemeler
@@ -789,9 +789,9 @@
        o an bitmiş miydi }. Durak 2'nin işi bittiyse 2, durak 2'den sonra başlayan herhangi bir tur bittiyse 3 döner. */
     yolTur(kind, id, bas, today) {
       const d = this.day(today), key = bas && bas.key;
+      if (bas && bas.ek) { d.ek = (d.ek || 0) + 1; d.ekSon = kind + ':' + id; return 4; }   // zorunlu süre dolana kadar ek görev (deneme gününde ek görev duraklar[1]'dedir, durak 2 sayılmamalı)
       if (!d.y2 && key && key.indexOf(kind + ':' + id + ':') === 0) { d.y2 = key; return 2; }
       if (bas && bas.y2 && d.y2 && !d.y3) { d.y3 = kind + ':' + id; return 3; }
-      if (bas && bas.ek) { d.ek = (d.ek || 0) + 1; d.ekSon = kind + ':' + id; return 4; }   // zorunlu süre dolana kadar ek görev
       return 0;
     },
     dailyDone() { const d = this.data.days[dayKey()]; return !!(d && d.daily); },
