@@ -10,29 +10,28 @@
   const MBASE = ['pentagon', 'hexagon', 'diamond', 'yildiz6', 'yonca', 'kalkan', 'kule'];   // Şekil Tablosu
   const MROTS = ['kalkan', 'cati', 'kule', 'yelken'];
   const AN = {
-    // Benzetme tamamen vektör şekillerle çizilir (dolgu, kenar çizgisi, iç şekil her şekilde çizilebilsin).
-    // 2026-12-12: sade (dışbükey) geometri Farklı Olan'a geçti; Benzetme girintili şekillerle kaldı
-    BASE: S.SET.geoA.concat(S.SET.duz, S.SET.yuvarlak),            // 15 şekil: kemer, ok ucu, çeyrek, pırıltı, düz kenarlı, yuvarlak
+    // Benzetme tamamen vektör şekillerle çizilir (dolgu, kenar çizgisi, iç şekil her şekilde çizilebilsin)
+    BASE: S.SET.geoA.concat(S.SET.duz, S.SET.yuvarlak),            // 19 şekil: geometrik, düz kenarlı, yuvarlak (dikdörtgen Farklı Olan'da)
     // dönünce yönü açıkça değişenler (dönme simetrisi olmayanlar)
-    ROTS: ['kapi', 'okucu', 'ceyrek', 'tsekli', 'kesikkare', 'flama', 'fasulye', 'virgul'],
-    HOLDERS: ['kapi', 'ceyrek', 'kesikkare', 'leke'],              // ortasına 0.36 boyda küçük şekil sığanlar
-    TURNHOLD: ['kapi', 'ceyrek', 'kesikkare'],                     // hem dönen hem içine şekil alan
-    CER: ['kapi', 'ceyrek', 'kesikkare'],                          // kesik ve çift kenarı küçükken de okunanlar
-    CERROT: ['kapi', 'ceyrek', 'kesikkare'],                       // kenar çizgisi + dönme: iki listenin kesişimi
-    INNER: ['pirilti', 'ceyrek', 'kapi'],                          // içe eklenen küçük şekil
+    ROTS: ['yamuk', 'kapi', 'okucu', 'ceyrek', 'dikucgen', 'tsekli', 'kesikkare', 'flama', 'fasulye', 'virgul'],
+    HOLDERS: ['yamuk', 'sekizgen', 'kapi', 'ceyrek', 'kesikkare', 'paralelkenar', 'yumurta', 'leke'],   // ortasına 0.36 boyda küçük şekil sığanlar
+    TURNHOLD: ['yamuk', 'kapi', 'ceyrek', 'kesikkare'],            // hem dönen hem içine şekil alan
+    CER: ['yamuk', 'sekizgen', 'kapi', 'ceyrek'],                  // kesik ve çift kenarı küçükken de okunanlar
+    CERROT: ['yamuk', 'kapi', 'ceyrek'],                           // kenar çizgisi + dönme: iki listenin kesişimi
+    INNER: ['pirilti', 'sekizgen', 'yamuk', 'ceyrek'],             // içe eklenen küçük şekil
     CHAIN: S.SET.basamak,                                          // 3, 4, 5, 6 basamaklı merdiven: basamak sayısı bir artar
   };
-  // Farklı Olan (Sinan 2026-12-12): sade geometri; iç içe konunca rahat okunan dışbükey şekiller, vektör (her dolgu çizilir)
+  // Farklı Olan (Sinan 2026-12-12): yalnız eşkenar üçgen, kare, dikdörtgen, daire, beşgen, altıgen; vektör (her dolgu çizilir)
   const OD = {
     BASE: S.SET.sade,
     FILL: S.SET.sade,
-    // dönünce yönü açıkça değişenler (dönme simetrisi olmayanlar; dikdörtgen, sekizgen, paralelkenar ve kapsül yarım turda aynı)
-    ROTS: ['yamuk', 'dikucgen', 'yumurta'],
-    HOLDERS: ['dikdortgen', 'yamuk', 'sekizgen', 'paralelkenar', 'yumurta'],   // içine küçük şekil sığanlar
-    // içteki aynı şekil yarım tur dönük (innerdir): hem içine sığan hem yarım turu açıkça görünen şekiller
-    INNERDIR: ['yamuk', 'yumurta'],
-    RELINNER: ['dikucgen'],                                        // renk farkı sorusunda içteki küçük şekil
-    MIRROR: ['paralelkenar'],                                      // aynası hiçbir dönüşüne benzemeyenler
+    // dönünce yönü açıkça değişenler: üçgen ve beşgen (öbürleri çeyrek ya da yarım turda aynı)
+    ROTS: ['triangle', 'pentagon'],
+    HOLDERS: S.SET.sade,                                           // altısının da içine küçük şekil sığar
+    // içteki aynı şekil yarım tur dönük (innerdir): yarım turu açıkça görünen şekiller
+    INNERDIR: ['triangle', 'pentagon'],
+    RELINNER: ['circle'],                                          // renk farkı sorusunda içteki küçük şekil
+    MIRROR: [],                                                    // aynası dönüşüne benzemeyen şekil yok: ayna sorusu kareli şekil ve harfle
   };
   // dört şekil: havuz yetiyorsa dördü farklı, yetmiyorsa iki şekil ikişer kez (şekil de ikiye iki bölünür, "üçü bir yanda" kuralı çıkmaz)
   const odPick = (rng, pool) => {
@@ -825,7 +824,7 @@
     if (kind === 'mirror' || kind === 'mirror4' || kind === 'mirror5') {
       const spec = kind === 'mirror5' ? { kind: 'grid', n: 5, cells: rng.int(9, 10), accent: 3 }
         : kind === 'mirror4' ? { kind: 'grid', n: 4, cells: rng.int(6, 7), accent: 2 }
-          : rng.pick([{ kind: 'grid', n: 3, cells: 4, accent: 1 }, { kind: 'grid', n: 3, cells: 5, accent: 1 }, { kind: 'shape', pool: OD.MIRROR }, { kind: 'glyph' }]);
+          : rng.pick([{ kind: 'grid', n: 3, cells: 4, accent: 1 }, { kind: 'grid', n: 3, cells: 5, accent: 1 }, { kind: 'glyph' }].concat(OD.MIRROR.length ? [{ kind: 'shape', pool: OD.MIRROR }] : []));
       const o = S.randObj(rng, spec), mk2 = (t) => ({ html: S.objSvg(o, t), key: S.objKey(o, t) });
       q.explain = 'Diğer üçü aynı şeklin döndürülmüş hâli. Farklı olan ise şeklin ters çevrilmiş (ayna) görüntüsü.';
       return Q.finish(rng, q, mk2(tf(rng.pick([0, 90, 180, 270]), true)), rng.sample([0, 90, 180, 270], 3).map((r) => mk2(tf(r))));

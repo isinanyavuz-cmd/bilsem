@@ -52,7 +52,7 @@ test('bir şekil yalnız bir oyunun grubunda; grupların şekilleri tanımlı', 
     g.sekil.forEach((k) => assert.ok(S.SHAPES[k], k + ' şekli yok'));
     g.nesne.forEach((k) => assert.ok(S.OBJ[k] || S.Obj.PARAM[k], k + ' kil resmi yok'));
     g.sekil.map((k) => 's:' + k).concat(g.nesne.map((k) => 'o:' + k)).forEach((k) => {
-      assert.ok(!sahip[k] || sahip[k] === oyun, k + ' iki grupta: ' + sahip[k] + ', ' + oyun);
+      assert.ok(!sahip[k] || sahip[k] === oyun || S.ORTAK.includes(k.slice(2)), k + ' iki grupta: ' + sahip[k] + ', ' + oyun);
       sahip[k] = oyun;
     });
   });
