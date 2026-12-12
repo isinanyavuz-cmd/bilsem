@@ -152,15 +152,18 @@
     bilimsel: { kenar: 4, ic: [['#000000', 9, 0.22], ['#ffffff', 2.5, 0.35]] },                                    // koyu mürekkep kenar
     editoryal: { kenar: 2.5, mat: true, dudak: false, ic: [['kenar', 10, 0.28], ['kenar', 4, 0.32]] },             // suluboya: kenarda biriken boya
   };
-  const kaplamaStil = () => { const st = RESIM.kaplama && RESIM.stil && RESIM.stiller[RESIM.stil]; return st && st.doku && KAPLAMA[RESIM.stil] ? RESIM.stil : null; };
-  /* Doku desenleri ve çizgili/benekli örtüler: sayfaya bir kez konur (deneme modu ve panel). */
-  function kaplamaDefs() {
+  const kaplamaStil = () => { const st = !RESIM.gomulu && RESIM.kaplama && RESIM.stil && RESIM.stiller[RESIM.stil]; return st && st.doku && KAPLAMA[RESIM.stil] ? RESIM.stil : null; };
+  /* Doku desenleri ve çizgili/benekli örtüler: sayfaya bir kez konur (deneme modu ve panel bütün stiller, Enes'in ekranı yalnız kendi stili: kaplamaDefs('kagit')).
+     Desende resmin altında düz renk var: doku resmi yüklenmezse (çevrimdışı, eski tarayıcı) şekil saydam kalmaz. */
+  function kaplamaDefs(yalniz) {
     let out = '';
     Object.keys(RESIM.stiller).forEach((st) => {
+      if (yalniz && st !== yalniz) return;
       if (!RESIM.stiller[st].doku || !KAPLAMA[st]) return;
       COLOR_IDS.forEach((c) => {
         // karo şeklin merkezini ortalar (şekil -40..40): ek yeri şeklin içinden geçmez; resim yarım birim taşar ki ek yerinde çizgi kalmasın
         out += '<pattern id="bz-sk-' + st + '-' + c + '" x="-64" y="-64" width="128" height="128" patternUnits="userSpaceOnUse">' +
+          '<rect x="-1" y="-1" width="130" height="130" fill="' + COLORS[c].fill + '"/>' +
           '<image href="assets/stil/' + st + '/doku-' + c + '.webp?v=' + RESIM.v + '" x="-0.5" y="-0.5" width="129" height="129" preserveAspectRatio="none"/></pattern>';
       });
     });
@@ -198,10 +201,13 @@
   }
   /* Önbelleğe alınacak resim adresleri: seçili stilde çizimi olan şekil stil klasöründen (sw.js, index.html). */
   function resimYollari() {
-    return resimListesi().map((ad) => {
+    const out = resimListesi().map((ad) => {
       const id = ad.replace(/-(red|blue|yellow|green|purple|orange)(-[a-z]+)?\.webp$/, '');
       return (stilKok(id) || RESIM.kok) + ad + '?v=' + RESIM.v;
     });
+    const kst = kaplamaStil();   // kaplama açıksa stilin doku karoları da (çevrimdışı açılışta vektör şekiller de stilli)
+    if (kst) COLOR_IDS.forEach((c) => out.push('assets/stil/' + kst + '/doku-' + c + '.webp?v=' + RESIM.v));
+    return out;
   }
   /* Bir HTML parçasındaki şekil resmi adresleri (sürüm damgası olmadan): ['assets/sekil/at-red.webp', ...] */
   function resimAdresleri(html) {

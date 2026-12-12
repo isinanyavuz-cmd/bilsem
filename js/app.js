@@ -2,10 +2,18 @@
 (function () {
   'use strict';
   const B = window.Bilsem, S = B.Shapes, Store = B.Store, U = B.StoreUtil, Span = B.Span;
-  /* Enes'in gördüğü şekiller kil stilinde (Sinan 2026-12-12: "ana sayfa şekil gruplarını kil olarak değiştir, Enes'in göreceklerini").
-     Kil çizimi olan şekil assets/stil/kil/ altından gelir, olmayan düz görünümde kalır (js/shapes.js RESIM.stil). Deneme modu
-     üreteçleri kendi seçimiyle sarar (js/deneme-modu.js), tek dosya önizlemede gömülü düz resimler kullanılır. */
-  S.RESIM.stil = S.RESIM.stil || 'kil';
+  /* Enes'in gördüğü şekillerin stili TEK YERDEN buradan değişir (geri almak için 'kil' yaz).
+     Sinan 2026-12-12: önce "ana sayfa şekil gruplarını kil olarak değiştir" (PR 98), sonra deneme panelinde Enes Kâğıt kesmeyi seçti.
+     Çizimi olan şekil assets/stil/<stil>/ altından gelir, olmayan (kâğıtta sarmal, tırmıklar) düz görünümde kalır (js/shapes.js RESIM.stil).
+     Deneme modu üreteçleri kendi seçimiyle sarar (js/deneme-modu.js), tek dosya önizlemede gömülü düz resimler kullanılır. */
+  const VARSAYILAN_STIL = 'kagit';
+  S.RESIM.stil = S.RESIM.stil || VARSAYILAN_STIL;
+  /* Vektör şekiller (Örüntü, Tablo, Benzetme, Desen, ızgara kareleri) de stilin dokusuyla boyanır: Enes stili deneme panelinde böyle gördü,
+     Sinan stilin her bölümde görünmesini istiyor. Deneme modu (js/deneme-modu.js) kendi seçimini ve desenlerini yönetir. */
+  if (!window.BILSEM_DENEME) {
+    S.RESIM.kaplama = true;
+    if (!S.RESIM.gomulu) document.body.insertAdjacentHTML('afterbegin', S.kaplamaDefs(S.RESIM.stil));
+  }
   const app = document.getElementById('app');
   const rng = new B.RNG((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
   const LETTERS = ['A', 'B', 'C', 'D'];
