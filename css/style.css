@@ -1232,3 +1232,40 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .yol-ek { margin-top: 10px; flex-wrap: wrap; }
 .yol-ek .durak-txt { flex: 1 1 calc(100% - 60px); }
 .yol-ek .durak-git { flex: 0 0 66.667%; width: 66.667%; margin: 6px auto 2px; justify-content: center; }
+
+/* 2026-12-13 (Sinan): Bugünün yolu ayrı bant değil, Günün Görevi'nin yanında tek kart (Deneme kartının yerine).
+   Duraklar alt alta tek satır; sıradaki durağın Başla düğmesi satırın sağında. Günün Görevi kartı daraldı. */
+@media (min-width: 720px) {
+  .hero { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: stretch; }
+}
+.hero-daily { min-height: 170px; padding: clamp(14px, 2.4vw, 24px); padding-right: 10px; }
+.hero-daily .hc-title { font-size: clamp(30px, 4vw, 44px); }
+.hero-daily .hc-text { margin-top: 8px; font-size: 14px; }
+.hero-go { margin-top: 12px; min-height: 38px; font-size: 18px; }
+.yol-kart { gap: 8px; padding: 12px clamp(12px, 2vw, 18px) 10px; align-content: start; }
+.yol-kart .gun-sure { margin: 0; }
+.duraklar.duraklar-dik { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.duraklar-dik .durak { align-items: center; padding: 6px 10px; }
+.duraklar-dik .durak-no { width: 28px; height: 28px; font-size: 15px; }
+.duraklar-dik .durak-txt { gap: 2px; }
+.duraklar-dik .durak-txt b { font-size: 15px; }
+.duraklar-dik .durak-alt { font-size: 13px; }
+.duraklar-dik .durak.sira { flex-wrap: nowrap; padding: 8px 10px; }
+.duraklar-dik .durak.sira .durak-txt { flex: 1 1 auto; }
+.duraklar-dik .durak-git { flex: none; width: auto; margin: 0; min-height: 42px; padding: 0 16px; font-size: 17px; }
+.duraklar-dik .durak-sec { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 5px; }
+.duraklar-dik .durak-sec .btn { min-height: 34px; font-size: 14px; padding: 4px 10px; }
+.yol-kart .yol-ek { margin-top: 2px; padding: 8px 10px; align-items: center; flex-wrap: nowrap; }
+.yol-kart .yol-ek .durak-txt { flex: 1 1 auto; }
+.yol-kart .yol-ek .durak-git { flex: none; width: auto; margin: 0; min-height: 42px; padding: 0 16px; }
+.yol-kart .yol-not { font-size: 13px; }
+.yol-deneme {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 3px 10px 3px 4px;
+  border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink); font: 700 13px/1.2 var(--font-body, inherit);
+  box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer;
+}
+.yol-deneme .hero-ico { width: 26px; height: 26px; }
+@media (max-width: 560px) {
+  .duraklar-dik .durak.sira { flex-wrap: wrap; }
+  .duraklar-dik .durak-git { flex: 1 0 100%; }
+}

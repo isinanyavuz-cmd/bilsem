@@ -8,7 +8,8 @@ const T = '2026-12-09';
 function fresh() {
   S.data = U.blank();
   S.data.days = { '2026-12-08': { n: 5, ok: 5, daily: true } };   // dün çalışılmış: ilk gün değil
-  S.data.exams = [{ date: '2026-12-08', n: 20, ok: 15 }];          // dün deneme: bugün deneme günü değil
+  S.data.exams = [{ date: '2026-12-08', n: 20, ok: 15 }];
+  S.data.settings.denemeSinir = false;   // 2026-12-13'ten beri deneme her gün; üç duraklı yol deneme yokken (veli kapattı, son 3 gün)
   return S;
 }
 const hepsiGecti = (yz) => B.SEQ.forEach((id) => S.setStar(id, yz || 1));
@@ -103,6 +104,7 @@ test('yol: Sayı Hafızası bu hafta azsa seçenekte, çoksa en yavaş tür', ()
 
 test('deneme günü: tek iş deneme, Günün Görevi\'nin yerine geçer; yol tek duraklı', () => {
   fresh();
+  S.data.settings.denemeSinir = true;
   hepsiGecti(1);
   S.data.days = { '2026-11-20': { n: 5 }, '2026-12-08': { n: 5, daily: true } };
   S.data.exams = [{ date: '2026-12-05', n: 20, ok: 15 }];
@@ -120,7 +122,9 @@ test('deneme günü: tek iş deneme, Günün Görevi\'nin yerine geçer; yol tek
   S.day(T).sure = U.GUN_DK * 60;
   y = S.yol(T);
   assert.deepStrictEqual([y.bitti, y.duraklar.length], [true, 1]);
-  // ertesi gün olağan üç duraklı yol
+  // ertesi gün yine deneme (her gün); deneme kapalıyken olağan üç duraklı yol
+  assert.deepStrictEqual(S.yol(U.addDays(T, 1)).duraklar.map((d) => d.id), ['is']);
+  S.data.settings.denemeSinir = false;
   assert.deepStrictEqual(S.yol(U.addDays(T, 1)).duraklar.map((d) => d.id), ['isinma', 'is', 'sec']);
 });
 
@@ -189,6 +193,7 @@ test('zorunlu süre: bölümler bitmediyse ek görev sıradaki bölüm', () => {
 
 test('zorunlu süre: deneme gününde ek görev durak 2 sayılmaz; birleştirmede son ek görev korunur', () => {
   fresh();
+  S.data.settings.denemeSinir = true;
   hepsiGecti(1);
   S.data.days = { '2026-11-20': { n: 5 }, '2026-12-08': { n: 5, daily: true } };
   S.data.exams = [{ date: '2026-12-05', n: 20, ok: 15 }, { date: T, n: 20, ok: 15 }];
