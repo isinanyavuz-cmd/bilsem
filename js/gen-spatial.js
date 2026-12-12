@@ -45,8 +45,11 @@
     // üçüncü dalga (Kolay/Orta/Zor %35): kareli şekil yerine yöne bakan kil resim, harf/rakam ya da bayrak/L şekli
     // Kademeler ayrışsın (2026-12-09): resimli soruda Kolay yalnız kil resim, Orta harf/rakam ya da bayrak/L, Zor hepsi ama iki çeyrek tur.
     // Eskiden üç kademe de aynı resim havuzundan tek çeyrek tur soruyordu: Orta soruların beşte biri Kolay'da da çıkıyordu.
-    const pic = level < 4 && rng.chance(0.35) ? (level === 1 ? 'obj' : level === 2 ? rng.pick(['glyph', 'shape']) : rng.pick(['obj', 'obj', 'glyph', 'shape'])) : null;
-    const s = 150, o = pic === 'obj' ? yonlu(rng.pick(FACING)) : pic ? S.randObj(rng, { kind: pic }) : gridObj(rng, level === 1 ? 3 : level === 3 ? 5 : 4);
+    // Sinan 2026-12-12 (deneme panelinde Orta'da taşıt çıkmıyordu): Orta'da da taşıt var. Kademeler aynı resmi sormasın diye havuz bölünür:
+    // Kolay ilk dört taşıt, Orta kalan üçü, Zor hepsi (iki çeyrek tur).
+    const pic = level < 4 && rng.chance(0.35) ? (level === 1 ? 'obj' : level === 2 ? rng.pick(['obj', 'glyph', 'shape']) : rng.pick(['obj', 'obj', 'glyph', 'shape'])) : null;
+    const tasit = level === 1 ? FACING.slice(0, 4) : level === 2 ? FACING.slice(4) : FACING;
+    const s = 150, o = pic === 'obj' ? yonlu(rng.pick(tasit)) : pic ? S.randObj(rng, { kind: pic }) : gridObj(rng, level === 1 ? 3 : level === 3 ? 5 : 4);
     const figure = S.objTile(o, tf(0), 6, 6, s);
     const q = {};
 

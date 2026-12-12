@@ -48,13 +48,16 @@
       };
     });
 
-    const st = ayar.stil && S.RESIM.stiller[ayar.stil];
+    // şeritte açılan oyunun stili yazar (oyuna özel seçim genel stilin önündedir); sürüm kodu da görünür ki eski kopya anlaşılsın
+    const oyna0 = q.get('oyna'), stAd = oyna0 ? stilOf(oyna0) : (ayar.stil === 'duz' ? null : ayar.stil);
+    const st = stAd && S.RESIM.stiller[stAd];
+    const surum = (document.querySelector('[data-surum]') || { dataset: {} }).dataset.surum || '';
     const css = document.createElement('style');
     css.textContent = '.deneme-serit{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 14px;background:#3b2a6b;color:#fff;font:700 14px/1.3 var(--font-body,system-ui,sans-serif)}.deneme-serit a{margin-left:auto;color:#ffe08a;font-weight:800}';
     document.head.appendChild(css);
     const serit = document.createElement('div');
     serit.className = 'deneme-serit';
-    serit.innerHTML = '<b>Deneme modu</b><span>' + (st ? 'Stil: ' + st.ad : 'Düz görünüm') + ' · ilerleme Enes\'in kaydına yazılmaz</span><a href="sekil-deneme.html">← Panele dön</a>';
+    serit.innerHTML = '<b>Deneme modu</b><span>' + (st ? 'Stil: ' + st.ad : 'Düz görünüm') + ' · ilerleme Enes\'in kaydına yazılmaz' + (surum ? ' · sürüm ' + surum : '') + '</span><a href="sekil-deneme.html">← Panele dön</a>';
     document.body.insertBefore(serit, document.body.firstChild);
 
     root.dispatchEvent(new CustomEvent('bilsem:auth', { detail: { configured: true, user: { uid: 'deneme', displayName: 'Deneme', email: '' }, cloud: null } }));
