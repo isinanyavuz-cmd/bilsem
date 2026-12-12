@@ -1226,4 +1226,6 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .gun-sure-cubuk { display: block; height: 10px; border-radius: 6px; background: var(--surface-2); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .gun-sure-cubuk i { display: block; height: 100%; background: var(--sun); border-radius: 6px; transition: width .4s; }
 .gun-sure.dolu .gun-sure-cubuk i { background: var(--good); }
-.yol-ek { margin-top: 10px; }
+.yol-ek { margin-top: 10px; flex-wrap: wrap; }
+.yol-ek .durak-txt { flex: 1 1 calc(100% - 60px); }
+.yol-ek .durak-git { flex: 0 0 auto; width: min(100%, 300px); margin: 6px auto 2px; justify-content: center; }

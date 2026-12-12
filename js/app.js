@@ -579,7 +579,7 @@
     }).join('');
     const ekHtml = ek ? '<div class="yol-ek durak sira" aria-current="step"><span class="durak-no" aria-hidden="true">+</span><span class="durak-txt"><b>Ek görev ' + ek.no + ' · süre dolana kadar</b>' +
       '<span class="durak-alt">Duraklar bitti ama bugünkü ' + Math.round(y.hedef / 60) + ' dakika dolmadı. Şimdi bunu çöz: ' + yolAd(ek.is) + '</span>' +
-      '<button type="button" class="btn btn-sun durak-git" data-act="yol" data-key="' + ek.is.key + '">Başla' + I.back + '</button></span></div>' : '';
+      '</span><button type="button" class="btn btn-sun durak-git" data-act="yol" data-key="' + ek.is.key + '">Başla' + I.back + '</button></div>' : '';
     const not = y.bitti ? 'Bugünlük tamam. ' + yarinMetni() : ek ? 'Süre dolunca bugünlük tamam.' : Store.gunIsi() === 'deneme' ? 'Bugün deneme günü: önce kısa deneme, sonra süre dolana kadar ek görevler.' : Store.gunIsi() ? 'Isınmadan sonra bölümler açılır.' : dk >= MOLA_DK ? 'Bugün ' + dk + ' dakika çalıştın. Kısa bir mola iyi gelir!' : 'Günde ' + Math.round(y.hedef / 60) + ' dakika çalışıyoruz.';
     return '<section class="yol' + (y.bitti ? ' yol-bitti' : '') + '" aria-label="Bugünün yolu"><h2 class="yol-baslik">Bugünün yolu</h2>' + sureCubuk(y) + '<ol class="duraklar duraklar-' + (y.duraklar.length - (ek ? 1 : 0)) + '">' + durak + '</ol>' + ekHtml +
       '<p class="yol-not">' + (bv ? '<span class="hedef-bilet">' + BILET + bv + ' keşif bileti</span>' : '') + '<span>' + not + '</span></p></section>';
