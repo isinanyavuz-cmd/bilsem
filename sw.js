@@ -102,7 +102,8 @@ async function cacheFirst(req) {
 async function networkFirst(req) {
   const cache = await caches.open(CACHE);
   try {
-    const res = await fetch(req);
+    // tarayıcının kendi önbelleğini atla: GitHub Pages sayfaları 10 dakika saklatır, yeni sürüm yenileyince gelmiyordu (Sinan 2026-12-12)
+    const res = await fetch(req.mode === 'navigate' ? req.url : req, { cache: 'no-cache' });
     if (res.ok) await put(cache, req, res.clone());
     return res;
   } catch (err) {
