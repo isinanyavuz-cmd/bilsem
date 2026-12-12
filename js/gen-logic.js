@@ -4,10 +4,10 @@
   const B = root.Bilsem, S = B.Shapes, Q = B.Q, r1 = S.r1;
 
   /* ---------- Ok Yolu ---------- */
-  /* Kil nesne seti (js/nesne.js): kahraman bir hayvan yüzü, hedefler yiyecek; aynı soruda iki kırmızı yiyecek gelmez. */
-  const OB = S.Obj.OBJ;
-  const ITEMS = ['havuc', 'elma', 'peynir', 'muz', 'cilek', 'misir', 'uzum', 'karpuz', 'armut', 'portakal'];
-  const HEROES = [['tavsan', 'Tavşan'], ['fare', 'Fare'], ['ayi', 'Ayı'], ['kedi', 'Kedi'], ['kurbaga', 'Kurbağa']];
+  /* Oyunun tek şekil grubu S.SET.yem (Canva resimleri, 2026-12-12; eskiden kil): kahraman bir hayvan başı, hedefler yem. */
+  const OB = S.SHAPES;
+  const ITEMS = S.SET.yem.slice(5);
+  const HEROES = [['tavsanbas', 'Tavşan'], ['farebas', 'Fare'], ['ayibas', 'Ayı'], ['kedibas', 'Kedi'], ['kurbagabas', 'Kurbağa']];
   const DIRS = { U: [0, -1, 0, 'yukarı'], R: [1, 0, 90, 'sağa'], D: [0, 1, 180, 'aşağı'], L: [-1, 0, 270, 'sola'] };
   const DKEYS = ['U', 'R', 'D', 'L'];
   const ARROW = 'M0 -40L32 -4H14V38H-14V-4H-32Z';
@@ -59,9 +59,12 @@
     let inner = S.Grid.draw(empty, [], pad, pad, size, { zone: (r, k) => r === start[1] && k === start[0] });
     const sx = o0 + start[0] * c, sy = o0 + start[1] * c;
     // robot: baktığı yönü gösteren mavi ok
-    if (facing) inner += S.figAt({ shape: 'arrow', color: 'blue', rot: DIRS[facing][2] }, sx + c * 0.12, sy + c * 0.12, c * 0.76);
-    else inner += S.Obj.atC(hero, sx + c / 2, sy + c / 2, c * 0.8);
-    cells.forEach((it) => { inner += S.Obj.atC(it.e, o0 + it.x * c + c / 2, o0 + it.y * c + c / 2, c * 0.78); });
+    if (facing) {   // ok çizimi yol oklarıyla aynı (Şekil Örüntüsü'nün "ok" şekli değil: her oyunun kendi şekilleri, 2026-12-12)
+      const t = S.tone('blue');
+      inner += '<g transform="translate(' + (sx + c / 2) + ' ' + (sy + c / 2) + ') rotate(' + DIRS[facing][2] + ') scale(' + c * 0.76 / 100 + ')"><path d="' + ARROW + '" fill="' + t.fill + '" stroke="' + t.edge + '" stroke-width="5" stroke-linejoin="round"/></g>';
+    }
+    else inner += S.Img.atC(hero, sx + c / 2, sy + c / 2, c * 0.8);
+    cells.forEach((it) => { inner += S.Img.atC(it.e, o0 + it.x * c + c / 2, o0 + it.y * c + c / 2, c * 0.78); });
     /* Kareye dokun (S-05): her karenin üstünde görünmez dokunma alanı; numarası satır × n + sütun */
     if (dokun) inner += S.dokunKareler(n, o0, o0, c);   // ortak yardımcı (js/shapes.js), Simetri Usta da kullanır
     return { inner: inner, w: W };
@@ -96,9 +99,9 @@
     const free = [];
     for (let cx = 0; cx < n; cx++) for (let cy = 0; cy < n; cy++) if (!seen.has(cx + ',' + cy)) free.push([cx, cy]);
     if (free.length < 3) throw new Error('yer yok');
-    const items = S.Obj.pick(rng, ITEMS, 4), spots = rng.sample(free, 3);
+    const items = S.Img.pick(rng, ITEMS, 4), spots = rng.sample(free, 3);
     const cells = [{ x: x, y: y, e: items[0] }].concat(spots.map((p, i) => ({ x: p[0], y: p[1], e: items[i + 1] })));
-    const ic = S.Obj.icon(items[0]);
+    const ic = S.Img.icon(items[0]);
     const told = steps.map((st) => (st.k > 1 ? st.k + ' kare ' : '') + DIRS[st.d][3]).join(', ');
     const q = { meta: { n: n, start: start, steps: steps, target: [x, y], cells: cells, kind: 'forward' } };
     const s = 44;
@@ -125,7 +128,7 @@
       q.stem = S.svg(W, board.w + s + 22, '<g transform="translate(' + (W - board.w) / 2 + ' 0)">' + board.inner + '</g>' + commandRow(cmds, s, (W - rowW) / 2, board.w + 12), { maxW: W * 1.02 });
       q.meta.kind = 'robot'; q.meta.facing = facing; q.meta.cmds = cmds;
       q.explain = 'Robotun yolu: ' + told + '. Böylece ' + (usta ? 'yeşil işaretli kareye' : ic + ' olan kareye') + ' ulaşır.';
-      return Q.finish(rng, q, S.Obj.opt(items[0]), items.slice(1).map(S.Obj.opt));
+      return Q.finish(rng, q, S.Img.opt(items[0]), items.slice(1).map(S.Img.opt));
     }
 
     const board = boardSvg(n, start, hero[0], cells);
@@ -134,7 +137,7 @@
       q.prompt = hero[1] + ' okları sırayla takip ederse hangisine ulaşır?' + (!single ? ' Okun köşesindeki sayı kaç kare gidileceğini gösterir.' : '');
       q.stem = S.svg(W, board.w + s + 22, '<g transform="translate(' + (W - board.w) / 2 + ' 0)">' + board.inner + '</g>' + arrowRow(steps, s, (W - rowW) / 2, board.w + 12), { maxW: W * 1.02 });
       q.explain = 'Sarı kareden başla: ' + told + '. ' + hero[1] + ' ' + ic + ' olan kareye ulaşır.';
-      return Q.finish(rng, q, S.Obj.opt(items[0]), items.slice(1).map(S.Obj.opt));
+      return Q.finish(rng, q, S.Img.opt(items[0]), items.slice(1).map(S.Img.opt));
     }
 
     q.prompt = hero[1] + ' ' + OB[items[0]].name + ' olan kareye gitmek için hangi okları takip etmeli?' + (!single ? ' Okun köşesindeki sayı kaç kare gidileceğini gösterir.' : '');

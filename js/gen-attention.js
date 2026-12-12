@@ -222,16 +222,16 @@
   };
 
   /* ---------- Görsel Hafıza ---------- */
-  /* Kil nesne seti (js/nesne.js): hayvan, yiyecek, eşya ve doğa resimleri; benzer olanlar (ayı-panda, kırmızı meyveler, ağaç-çam)
-     aynı soruda birlikte gelmez. */
-  const PICS = S.Obj.IDS;
+  /* Oyunun tek şekil grubu (2026-12-12): çalgılar (Canva resimleri; eskiden bütün kil resimler). Her çalgı kendi renginde (S.Img). */
+  const PICS = S.grupSekilleri('memory').sekil;
+  const P = S.Img;
 
   function picGrid(cols, rows, pics, hole) {
     const s = 96, gap = 10, pad = 6;
     let inner = '';
     for (let i = 0; i < cols * rows; i++) {
       const x = pad + (i % cols) * (s + gap), y = pad + Math.floor(i / cols) * (s + gap);
-      if (pics) inner += S.tile(x, y, s) + S.Obj.at(pics[i], x + 8, y + 8, s - 16);
+      if (pics) inner += S.tile(x, y, s) + P.at(pics[i], x + 8, y + 8, s - 16);
       else inner += i === hole ? S.qtile(x, y, s) : S.tile(x, y, s, { back: true });
     }
     const W = pad * 2 + cols * s + (cols - 1) * gap;
@@ -240,14 +240,14 @@
 
   B.GEN.memory = function (rng, level) {
     const dims = [null, [2, 2], [3, 2], [4, 2], [3, 3]][level], n = dims[0] * dims[1];
-    const pool = S.Obj.pick(rng, PICS, n + 3), shown = pool.slice(0, n), fresh = pool.slice(n, n + 3);
+    const pool = P.pick(rng, PICS, n + 3), shown = pool.slice(0, n), fresh = pool.slice(n, n + 3);
     const kind = rng.pick(level < 3 ? ['where', 'where', 'absent'] : ['where', 'absent', 'new']);
     const q = { memo: { html: picGrid(dims[0], dims[1], shown), seconds: 6 }, stem: '' };
-    q.explain = 'Resimde bunlar vardı: ' + shown.map(S.Obj.icon).join(' ');
+    q.explain = 'Resimde bunlar vardı: ' + shown.map(P.icon).join(' ');
     q.meta = { shown: shown, kind: kind };
     if (kind === 'absent') {
       q.prompt = 'Hangisi resimde yoktu?';
-      return Q.finish(rng, q, S.Obj.opt(fresh[0]), rng.sample(shown, 3).map(S.Obj.opt));
+      return Q.finish(rng, q, P.opt(fresh[0]), rng.sample(shown, 3).map(P.opt));
     }
     const hole = rng.int(0, n - 1), others = rng.shuffle(shown.filter((_, i) => i !== hole));
     q.meta.hole = hole;
@@ -257,12 +257,12 @@
       now[hole] = fresh[0];
       q.prompt = 'Resimlerden biri değişti. Yeni gelen resim hangisi?';
       q.stem = picGrid(dims[0], dims[1], now);
-      q.explain += '. ' + S.Obj.icon(shown[hole]) + ' gitti, yerine ' + S.Obj.icon(fresh[0]) + ' geldi.';
-      return Q.finish(rng, q, S.Obj.opt(fresh[0]), others.map(S.Obj.opt));
+      q.explain += '. ' + P.icon(shown[hole]) + ' gitti, yerine ' + P.icon(fresh[0]) + ' geldi.';
+      return Q.finish(rng, q, P.opt(fresh[0]), others.map(P.opt));
     }
     q.prompt = 'Soru işaretli kutuda hangisi vardı?';
     q.stem = picGrid(dims[0], dims[1], null, hole);
-    return Q.finish(rng, q, S.Obj.opt(shown[hole]), others.map(S.Obj.opt));
+    return Q.finish(rng, q, P.opt(shown[hole]), others.map(P.opt));
   };
 
   if (typeof module !== 'undefined') module.exports = B;

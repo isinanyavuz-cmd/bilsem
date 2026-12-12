@@ -20,7 +20,7 @@ import {
   getFirestore, doc, getDoc, setDoc, serverTimestamp,
 } from './vendor/firebase.js';
 
-const cfg = window.BILSEM_FIREBASE || null;
+const cfg = window.BILSEM_DENEME ? null : (window.BILSEM_FIREBASE || null);   // deneme modunda (js/deneme-modu.js) hesap yok
 const app = cfg ? initializeApp(cfg) : null;
 const auth = app ? getAuth(app) : null;
 const db = app ? getFirestore(app) : null;
@@ -395,6 +395,6 @@ if (auth) {
     lastOffline = offline;
     emitUser(u);
   });
-} else {
+} else if (!window.BILSEM_DENEME) {
   emit({ configured: false, user: null });
 }

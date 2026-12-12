@@ -229,6 +229,9 @@
   function draw(id, o) {
     o = o || {};
     const ob = typeof id === 'object' ? id : OBJ[id], parts = ob.parts;
+    // stil denemesi (js/shapes.js RESIM.stil): bu nesnenin seçili stilde çizimi varsa resim (gölge her zaman vektör)
+    const R = S.RESIM, st = !o.sil && R.stil && R.stiller[R.stil];
+    if (st && st.nesne && st.nesne.indexOf(ob.id) >= 0) return '<image href="assets/stil/' + R.stil + '/nesne-' + ob.id + '.webp?v=' + R.v + '" x="2" y="2" width="96" height="96"/>';
     if (o.sil) {
       const ink = o.ink || INK;
       return '<g fill="' + ink + '" stroke="' + ink + '" stroke-width="2.5" stroke-linejoin="round"' + (o.fillHoles ? ' class="sil-full"' : '') + '>' + parts.filter((p) => p[2] !== 'x').map((p) =>
