@@ -15,7 +15,7 @@ test('resim listesi assets/sekil/ içeriğiyle birebir aynı', () => {
   assert.strictEqual(set.size, list.length, 'listede aynı ad iki kez');
   assert.deepStrictEqual(list.filter((f) => !DISK.has(f)), [], 'diskte olmayan resim');
   assert.deepStrictEqual([...DISK].filter((f) => !set.has(f)), [], 'üstveride olmayan dosya');
-  assert.strictEqual(list.length, 1278);
+  assert.strictEqual(list.length, 1488);
 });
 
 const BOLUM = ['equiv', 'balance', 'sudoku', 'code', 'cipher', 'count', 'diff', 'same', 'machine', 'mirror', 'analogy', 'odd'];
@@ -43,20 +43,18 @@ test('resimli bölümler gerçekten resim çiziyor; Şekil Benzetmesi vektör ka
 });
 
 test('bölüm takımları ayrık: bir şekil iki bölümde yok', () => {
-  const T = S.SET;
-  const bolum = {
-    equiv: T.hazine, balance: T.kaplar, code: T.dedektif, cipher: T.alfabe, count: T.uzay, diff: T.giysi, same: T.spor,
-    machine: T.alet.concat(T.tirmik, T.kap), mirror: T.aynaTam.concat(T.aynaDik), analogy: T.geoA.concat(T.duz, T.yuvarlak, T.basamak),
-    odd: T.calgi.concat(T.deniz), sudoku: Object.values(T.oyun),
-  };
+  // her oyunun tek şekil grubu (S.GRUP, 2026-12-12); tam denetim tests/grup.test.js
+  const bolum = {};
+  Object.keys(S.GRUP).forEach((b) => { bolum[b] = S.grupSekilleri(b).sekil; });
   const sahip = {};
   Object.keys(bolum).forEach((b) => bolum[b].forEach((k) => {
     assert.ok(S.SHAPES[k], b + ': ' + k + ' tanımlı değil');
     assert.ok(!sahip[k] || sahip[k] === b, k + ' hem ' + sahip[k] + ' hem ' + b + ' takımında');
     sahip[k] = b;
   }));
-  // resim şekillerin hepsi bir bölüme ait; Şekil Benzetmesi'ninkiler vektör
-  Object.keys(S.SHAPES).filter((k) => S.SHAPES[k].img).forEach((k) => assert.ok(sahip[k] && sahip[k] !== 'analogy', k));
+  // resim şekillerin hepsi bir bölüme ait (yedekte duranlar dışında); Şekil Benzetmesi'ninkiler vektör
+  const YEDEK = ['yastik', 'etiket', 'bilet', 'konusma', 'klasor'];   // 2026-12-12'de Sayı Makinesi'nden çıktı, oyunda yok
+  Object.keys(S.SHAPES).filter((k) => S.SHAPES[k].img && YEDEK.indexOf(k) < 0).forEach((k) => assert.ok(sahip[k] && sahip[k] !== 'analogy', k));
   bolum.analogy.forEach((k) => assert.ok(S.SHAPES[k].d && !S.SHAPES[k].img, k));
   ['maca', 'sinek', 'yapboz', 'ruzgargulu'].forEach((k) => assert.ok(!S.SHAPES[k], k + ' silinmeli'));
 });

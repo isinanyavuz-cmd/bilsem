@@ -227,12 +227,9 @@
   /* Kil nesne seti (js/nesne.js): renkli resim soruda, gölgesi şıklarda aynı çizimin tek renkli hâli. Gölgesi neredeyse aynı olan nesneler
      (ayı-panda, kedi-baykuş, top-portakal) havuzda yok. Sağı solu farklı nesnelerin (OBJ.flip) ters dönmüşü çeldirici olur;
      delikli nesnelerin (OBJ.hole) deliği kapanmış gölgesi de çeldiricidir: iç boşluk gölgede açık kalır. */
-  const SH_FAMS = {
-    yan: ['balik', 'kus', 'salyangoz', 'kaplumbaga', 'ordek', 'fil'],
-    yuz: ['tavsan', 'fare', 'ayi', 'kedi', 'kurbaga', 'aslan'],
-    doga: ['elma', 'uzum', 'cilek', 'armut', 'havuc', 'mantar', 'agac', 'cam', 'cicek', 'gunes', 'bulut', 'simsek', 'yaprak', 'kar', 'yildiz', 'ay'],
-    esya: ['ev', 'anahtar', 'fincan', 'balon', 'roket', 'can', 'yelkenli', 'araba', 'sapka', 'hediye', 'semsiye', 'peynir'],
-  };
+  // oyunun tek şekil grubu S.GRUP.shadow (2026-12-12): bu kil resimler başka oyunda çıkmaz
+  const GR = S.GRUP.shadow.nesne;
+  const SH_FAMS = { yan: GR.slice(0, 6), yuz: GR.slice(6, 12), doga: GR.slice(12, 28), esya: GR.slice(28) };
   const FAMS = Object.keys(SH_FAMS), famOf = (e) => FAMS.find((f) => SH_FAMS[f].indexOf(e) >= 0), OB = S.Obj.OBJ;
   // yerleşimler: 100x100 kutuda nesne merkezleri ve boyları
   const LAYOUTS = {

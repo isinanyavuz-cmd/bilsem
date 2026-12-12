@@ -13,8 +13,6 @@
      girmez (S.pickShapes). Bir soruda en çok 8 şekil gerekir (Orta: 4 giriş + 4 çıkış); çiftlerden biri seçilince
      en çok 9 şekil karışmadan seçilebilir, rastgele 8'li seçimlerin yaklaşık %12'si uygun (300 denemede kesin bulunur). */
   const SHAPE_POOL = S.SET.alfabe;
-  /* Doğa resimleri (js/nesne.js). Yıldız ve ay yok: aynı adlı şekillerle karışır. */
-  const NATURE = ['gunes', 'bulut', 'simsek', 'yaprak', 'cicek', 'agac', 'cam', 'kar', 'mantar'];
   /* örnek (ex) ile şifreli satır (coded) için hangi yönün (ters ya da düz) bir eşleme olarak tutarlı olduğu */
   function cipherFits(ex, coded, rev) {
     const m = {};
@@ -32,15 +30,9 @@
     // tüm şekiller: 0..m-1 giriş, (within ise aynıları) yoksa m..2m-1 çıkış
     const nSym = within ? m : 2 * m, colors = S.COLOR_IDS;
     const cols = rng.shuffle(colors.slice());
-    // hava-doğa sembolleri (MEB "Sembollerle Kodlama"): Kolay/Orta'da doğa resmi -> şekil, Zor'da doğa resimleri kendi arasında
-    const nature = rng.chance(level === 1 ? 0.3 : 0.35);
-    let all;
-    if (nature && within) all = S.Obj.pick(rng, NATURE, m).map((id) => ({ obj: id }));
-    else {
-      const shapes = S.pickShapes(rng, SHAPE_POOL, nature ? m : nSym);
-      all = shapes.map((sh, i) => ({ shape: sh, color: cols[i % cols.length] }));
-      if (nature) all = S.Obj.pick(rng, NATURE, m).map((id) => ({ obj: id })).concat(all);
-    }
+    // yalnız oyunun grubu (gizli işaretler); eskiden hava-doğa resimleri de karışırdı (2026-12-12'de çıktı)
+    const nature = false;
+    const all = S.pickShapes(rng, SHAPE_POOL, nSym).map((sh, i) => ({ shape: sh, color: cols[i % cols.length] }));
     let f, ex, target;
     for (let t = 0; ; t++) {
       if (t > 500) throw new Error('şekil şifresi üretilemedi');

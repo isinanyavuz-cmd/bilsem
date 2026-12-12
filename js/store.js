@@ -2,9 +2,11 @@
 (function (root) {
   'use strict';
   const Bilsem = root.Bilsem = root.Bilsem || {};
-  const KEY = 'bilsem.v3';
-  const OLD_KEYS = ['bilsem.v2', 'zekakasifi.v1'];     // kademeler değişmeden önceki kayıtlar
-  const OWNER_KEY = 'bilsem.owner';                    // bu cihazdaki kaydın sahibi olan hesap (uid)
+  /* Deneme modu (şekil deneme paneli, js/deneme-modu.js): kayıt ayrı anahtarda, buluta gitmez; çocuğun kaydına dokunulmaz. */
+  const DENEME = !!root.BILSEM_DENEME;
+  const KEY = DENEME ? 'bilsem.deneme.v3' : 'bilsem.v3';
+  const OLD_KEYS = DENEME ? [] : ['bilsem.v2', 'zekakasifi.v1'];     // kademeler değişmeden önceki kayıtlar
+  const OWNER_KEY = DENEME ? 'bilsem.deneme.owner' : 'bilsem.owner';   // bu cihazdaki kaydın sahibi olan hesap (uid)
   /* Bölüm sırasının sürümü: 1 tek sıra (2026-12-06), 2 Sayı Hafızası bölümü eklendi (2026-12-09). Yeni bölüm eklenince
      SIRA artar ve bölüm YENI_BOLUM'e yazılır (parse içindeki geçiş açık bölümleri korur). */
   const SIRA = 2, YENI_BOLUM = ['span'];
@@ -435,7 +437,7 @@
       const h = textHash(JSON.stringify([this.data.settings, this.data.profile]));
       if (h !== this.data.shash) { this.data.shash = h; this.data.sts = this.data.ts; }   // ayarlar değişti
       lsSet(KEY, JSON.stringify(this.data));
-      if (root.BilsemSync) root.BilsemSync.push(this.data);
+      if (root.BilsemSync && !DENEME) root.BilsemSync.push(this.data);
     },
     /* Hesap açıldığında ya da giriş yapıldığında çağrılır. cloudRaw bulut kaydının metnidir; yoksa null.
        (Bulut okunamadıysa bu fonksiyon çağrılmaz; aksi hâlde boş bir kayıt buluttaki ilerlemenin üzerine yazılırdı.)
@@ -462,7 +464,7 @@
       else { this.data = blank(); source = 'blank'; }
       lsSet(OWNER_KEY, uid);
       lsSet(KEY, JSON.stringify(this.data));
-      if (source !== 'cloud' && root.BilsemSync) root.BilsemSync.push(this.data);
+      if (source !== 'cloud' && root.BilsemSync && !DENEME) root.BilsemSync.push(this.data);
       return source;
     },
     /* Bulut kaydını bu cihazdakiyle birleştirir (eşitleme sırasında). Birleşen kaydı döndürür. */

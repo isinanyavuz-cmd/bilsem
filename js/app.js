@@ -234,10 +234,12 @@
   const TAC = '<svg class="tac" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5 2.5 7.5l5.5 4.5L12 4.5l4 7.5 5.5-4.5-1 11z" fill="#ffc84a" stroke="#b07a10" stroke-width="1.8" stroke-linejoin="round"/><path d="M4.5 21.3h15" stroke="#b07a10" stroke-width="2.2" stroke-linecap="round"/></svg>';
   const ustaVar = (id) => B.USTA.indexOf(id) >= 0 && catStar(id) >= 3;
   const ustaOldu = (id) => !!(Store.data.cats[id] && Store.data.cats[id].usta);
-  function startPractice(id, kesif, usta) {
+  function startPractice(id, kesif, usta, kademe) {
     const n = Store.data.settings.qn;
     if (usta) { begin({ mode: 'practice', cat: id, kesif: false, usta: true, items: makeItems(B.ustaSpecs(id, n)) }); return; }
-    begin({ mode: 'practice', cat: id, kesif: !!kesif, items: makeItems(practiceSpecs(id, n)) });   // kademe seçilmez: 1-2-2, son başarıya göre kayar
+    const specs = practiceSpecs(id, n);   // kademe seçilmez: 1-2-2, son başarıya göre kayar
+    if (kademe) specs.forEach((sp) => { sp.level = kademe; });   // yalnız şekil deneme paneli (js/deneme-modu.js) kademe verir
+    begin({ mode: 'practice', cat: id, kesif: !!kesif, items: makeItems(specs) });
   }
   /* Karışık Usta (2026-12-10): taçlı türlerden 4 Usta + en zayıf türden 1 Zor, sıra karışık (Store.karisikPlan).
      Haftada bir, yolun durak 3'ünde önerilir; yıldız, rozet, unvan ve taç vermez. Rakam şeridi ve kareye dokun sorunun türüne göre aynen. */
