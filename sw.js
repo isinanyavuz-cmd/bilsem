@@ -9,7 +9,7 @@
  *
  * Kurulurken index.html okunur ve içindeki damgalı dosyalar önceden indirilir; ilk ziyaretten sonra uygulama
  * internetsiz de açılır.
- * - Şekil resimleri (assets/sekil/*.webp?v=…, 1278 dosya): sayfa açıldıktan birkaç saniye sonra sayfa bütün adreslerin
+ * - Şekil resimleri (assets/sekil/*.webp?v=…, kil çizimi olanlar assets/stil/kil/): sayfa açıldıktan birkaç saniye sonra sayfa bütün adreslerin
  *   listesini mesajla yollar (index.html, S.resimListesi); çalışan önbellekte olmayanları küçük öbeklerle indirir.
  *   Hata olursa sessiz geçer; eksik kalan resim kullanıldığında önbelleğe girer.
  */
@@ -55,14 +55,14 @@ self.addEventListener('install', (e) => {
 });
 
 /* Şekil resimlerini arka planda önbelleğe alır: aynı anda en çok 5 indirme, var olanlar atlanır. */
-const RESIM_KOK = new URL('assets/sekil/', SCOPE).pathname;
+const RESIM_KOK = [new URL('assets/sekil/', SCOPE).pathname, new URL('assets/stil/', SCOPE).pathname];
 async function resimleriAl(list) {
   const cache = await caches.open(CACHE);
   const eksik = [];
   for (const a of list) {
     let u;
     try { u = new URL(a, SCOPE); } catch (err) { continue; }
-    if (u.origin !== SCOPE.origin || !u.pathname.startsWith(RESIM_KOK) || !u.pathname.endsWith('.webp')) continue;
+    if (u.origin !== SCOPE.origin || !RESIM_KOK.some((k) => u.pathname.startsWith(k)) || !u.pathname.endsWith('.webp')) continue;
     if (!(await cache.match(u.href))) eksik.push(u.href);
   }
   let i = 0;

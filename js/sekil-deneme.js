@@ -15,7 +15,7 @@
   const kaydet = () => { try { root.localStorage.setItem(KEY, JSON.stringify(ayar)); } catch (e) { /* kayıt kapalı */ } };
 
   const STILLER = () => Object.keys(S.RESIM.stiller || {});
-  const stilAdi = (s) => (!s || s === 'duz' ? 'Düz (şu anki)' : (S.RESIM.stiller[s] || { ad: s }).ad);
+  const stilAdi = (s) => (!s || s === 'duz' ? 'Düz' : (S.RESIM.stiller[s] || { ad: s }).ad);
   const oyunStili = (id) => { const s = ayar.oyun[id] || ayar.stil || null; return s === 'duz' ? null : s; };
 
   /* Bir grubun resimli şekilleri ve kil resimleri; stilde kaçının çizimi var */
@@ -40,7 +40,7 @@
   }
 
   function stilSecici(ad, secili, bos) {
-    const ops = (bos ? [['', bos]] : []).concat([['duz', 'Düz (şu anki)']], STILLER().map((s) => [s, stilAdi(s)]));
+    const ops = (bos ? [['', bos]] : []).concat([['duz', 'Düz']], STILLER().map((s) => [s, stilAdi(s)]));
     return '<select data-stil="' + esc(ad) + '">' + ops.map(([v, t]) => '<option value="' + v + '"' + ((secili || '') === v ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>';
   }
 
