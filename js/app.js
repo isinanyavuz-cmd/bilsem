@@ -503,15 +503,15 @@
       '</section>';
   }
   const fmtGun = (k) => { const p = k.split('-').map(Number); return p[2] + ' ' + AYLAR[p[1] - 1]; };
-  const denemeSiklik = () => ({ 7: 'Haftada bir', 6: 'Altı günde bir' }[Store.denemeAra()] || 'Üç günde bir');
+  const denemeSiklik = () => ({ 7: 'Haftada bir', 6: 'Altı günde bir', 3: 'Üç günde bir' }[Store.denemeAra()] || 'İki günde bir');
   /* Veli panelindeki sınav günü satırı: kalan gün ve o dönemin deneme sıklığı */
   function sinavNotu() {
     const G = Store.sinavKalan();
     if (G == null) return 'girilirse deneme sıklığı sınava göre ayarlanır';
-    if (G < 0) return 'tarih geçti; deneme 3 günde bir';
+    if (G < 0) return 'tarih geçti; deneme iki günde bir';
     if (G === 0) return 'sınav bugün';
     const kalan = 'sınava ' + G + ' gün';
-    return kalan + (G <= U.SON_GUN ? ': deneme yok, yalnız Günün Görevi' : G > U.PROVA_GUN ? ': haftada bir kısa deneme' : ': 3 günde bir kısa deneme');
+    return kalan + (G <= U.SON_GUN ? ': deneme yok, yalnız Günün Görevi' : ': iki günde bir kısa deneme');
   }
   /* Deneme sıklığı (önerisi 8): Store.denemeDurum */
   function examCardText() {
@@ -1130,7 +1130,7 @@
       '<div class="set-row"><label for="sinav-gunu">Sınav günü <small class="set-not" data-sinav-not>' + sinavNotu() + '</small></label>' +
         '<span class="sinav-gir"><input type="date" id="sinav-gunu" class="pin-input login-input sinav-input" data-sinav value="' + (set.sinav || '') + '" min="' + U.dayKey() + '">' +
         (set.sinav ? '<button type="button" class="btn btn-ghost btn-sm" data-act="sinav-sil">Sil</button>' : '') + '</span></div>' +
-      '<div class="set-row"><span>Deneme sınırı <small class="set-not">bölümler bitince ya da 2 hafta sonra açılır; sınava 3 haftadan çok varken haftada 1, son 3 haftada 6 günde 1 kısa deneme, son 3 gün deneme yok; deneme günü tek iş denemedir</small></span>' + seg('denemeSinir', [[true, 'Açık'], [false, 'Kapalı']], set.denemeSinir !== false) + '</div>' +
+      '<div class="set-row"><span>Deneme sınırı <small class="set-not">bölümler bitince ya da 2 hafta sonra açılır; sonra iki günde 1 kısa deneme, sınava son 3 gün deneme yok; deneme günü tek iş denemedir</small></span>' + seg('denemeSinir', [[true, 'Açık'], [false, 'Kapalı']], set.denemeSinir !== false) + '</div>' +
       '<div class="set-row"><span>Bütün ilerlemeyi sil</span><button type="button" class="btn btn-ghost btn-sm" data-act="reset-ask">Sıfırla</button></div>' +
       '</div>' +
       '<div class="card"><h2>Sınav hakkında</h2>' +
