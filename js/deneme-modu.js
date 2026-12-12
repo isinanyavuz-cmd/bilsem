@@ -4,6 +4,7 @@
  *   - hesap ve bulut yok; ilerleme ayrı yerel kayıtta (bilsem.deneme.v3, js/store.js), çocuğun kaydına dokunulmaz;
  *   - bütün bölümler açık, Günün Görevi yönlendirmesi kapalı;
  *   - şekiller panelde seçilen stilde çizilir (genel stil ya da oyuna özel stil; çizimi olmayan şekil düz görünümde kalır);
+ *     stil seçiliyken şekil grubunu kullanmayan soru biçimleri atlanır (aşağıda);
  *   - &oyna=<tür>&k=<1|2|3> verilirse o bölümün turu o kademede hemen başlar (k yoksa uygulamanın kendi karışımı).
  * Ayarlar panelin yazdığı localStorage 'bilsem.deneme.ayar' kaydından okunur: { stil: 'ahsap' | null, oyun: { <tür>: 'kil' | 'duz' } }.
  * Bu dosya index.html'de bütün betiklerden önce yüklenir (store.js kayıt anahtarını buna göre seçer); işin kalanı sayfa yüklenince. */
@@ -22,12 +23,28 @@
 
   root.addEventListener('load', () => {
     const B = root.Bilsem, S = B.Shapes, St = B.Store;
+    /* Sinan 2026-12-12: "şekli seçip oynamaya başladığımda eski şekillere devam ediyor". Bir bölümün bazı soru biçimleri
+       (çeyrek daire, ızgara, harf, saat, üçgen sayma gibi) şekil grubunu kullanmaz, düz çizilir. Stil seçiliyken bu biçimler atlanır:
+       soru stil resmi içerene kadar (en çok 30 kez) yeniden üretilir. Bir kademede hiç stilli soru çıkmazsa (gölge, Döndürme Orta gibi) o kademede atlama bırakılır. */
+    const stilsiz = {};
+    const stilli = (q) => { try { return JSON.stringify(q).indexOf('assets/stil/') >= 0; } catch (e) { return true; } };
     Object.keys(B.GEN).forEach((id) => {
       const g = B.GEN[id];
-      B.GEN[id] = function () {
+      const uret = function (self, args) {
         const once = S.RESIM.stil;
         S.RESIM.stil = stilOf(id);
-        try { return g.apply(this, arguments); } finally { S.RESIM.stil = once; }
+        try { return g.apply(self, args); } finally { S.RESIM.stil = once; }
+      };
+      B.GEN[id] = function () {
+        const q = uret(this, arguments), a = id + ':' + arguments[1];   // tür ve kademe
+        if (!stilOf(id) || stilsiz[a] >= 60 || stilli(q)) return q;
+        for (let t = 0; t < 30; t++) {
+          let y;
+          try { y = uret(this, arguments); } catch (e) { continue; }
+          if (stilli(y)) { stilsiz[a] = 0; return y; }
+          stilsiz[a] = (stilsiz[a] || 0) + 1;
+        }
+        return q;
       };
     });
 

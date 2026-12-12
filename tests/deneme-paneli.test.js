@@ -62,3 +62,9 @@ test('her şekil grubunun panel kapsamı tutarlı', () => {
     });
   });
 });
+
+test('deneme modunda stil seçiliyken şekil grubunu kullanmayan soru biçimleri atlanır', () => {
+  const src = oku('js/deneme-modu.js');
+  assert.match(src, /assets\/stil\//, 'soru stil resmi içeriyor mu diye bakılmalı');
+  assert.match(src, /for \(let t = 0; t < 30; t\+\+\)/, 'yeniden üretme sınırlı olmalı');
+});
