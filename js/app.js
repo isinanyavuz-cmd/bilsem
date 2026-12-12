@@ -2,6 +2,10 @@
 (function () {
   'use strict';
   const B = window.Bilsem, S = B.Shapes, Store = B.Store, U = B.StoreUtil, Span = B.Span;
+  /* Enes'in gördüğü şekiller kil stilinde (Sinan 2026-12-12: "ana sayfa şekil gruplarını kil olarak değiştir, Enes'in göreceklerini").
+     Kil çizimi olan şekil assets/stil/kil/ altından gelir, olmayan düz görünümde kalır (js/shapes.js RESIM.stil). Deneme modu
+     üreteçleri kendi seçimiyle sarar (js/deneme-modu.js), tek dosya önizlemede gömülü düz resimler kullanılır. */
+  S.RESIM.stil = S.RESIM.stil || 'kil';
   const app = document.getElementById('app');
   const rng = new B.RNG((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
   const LETTERS = ['A', 'B', 'C', 'D'];
@@ -127,9 +131,9 @@
     matrix: () => S.tile(8, 8, 40) + S.figAt(F('triangle', 'green'), 8, 8, 40) + S.tile(52, 8, 40) + S.figAt(F('triangle', 'orange'), 52, 8, 40) +
       S.tile(8, 52, 40) + S.figAt(F('circle', 'green'), 8, 52, 40) + S.qtile(52, 52, 40),
     analogy: () => S.figAt(F('star', 'yellow'), 0, 22, 56) + S.arrow(56, 50, 69, 50, { w: 4 }) + S.figAt(F('star', 'yellow'), 68, 36, 28),
-    odd: () => S.figAt(F('circle', 'blue'), 6, 6, 44) + S.figAt(F('circle', 'blue'), 50, 6, 44) + S.figAt(F('circle', 'blue'), 6, 50, 44) + S.figAt(F('square', 'orange'), 50, 50, 44),
-    rotate: () => S.figAt(F('flag', 'purple'), 6, 24, 62) + S.turn(62, 48, 27, -88, 8, { w: 7 }),
-    mirror: () => S.figAt(F('flag', 'green'), 0, 22, 56) + S.mirrorLine(50, 10, 90) + S.figAt(F('flag', 'green', { mirror: true }), 44, 22, 56),
+    odd: () => S.Img.at('balina', 6, 6, 44) + S.Img.at('balina', 50, 6, 44) + S.Img.at('balina', 6, 50, 44) + S.Img.at('yengec', 50, 50, 44),
+    rotate: () => S.Img.at('araba', 4, 22, 60) + S.turn(62, 48, 27, -88, 8, { w: 7 }),
+    mirror: () => S.Img.at('tavuk', 0, 24, 52) + S.mirrorLine(50, 10, 90) + S.figAt(F('tavuk', S.Img.renk('tavuk'), { mirror: true }), 48, 24, 52),
     cubes: () => { const c = S.cubes([[2, 1], [1, 0]], 26, S.CUBE_TONES[0]); return at((100 - c.w) / 2, (100 - c.h) / 2, c.inner); },
     fillgap: () => S.Grid.draw([[1, 2, 1], [2, 1, 2], [1, 2, 0]], ['blue', 'yellow'], 10, 9, 80, { hole: { r: 2, c: 2, h: 1 } }),
     overlay: () => S.board(8, 12, 52, 52, { glass: true, rx: 8 }) + S.block(16, 20, 17, 17, 'black', { flat: true }) + '<g opacity=".86">' + S.board(40, 32, 52, 52, { glass: true, rx: 8 }) + '</g>' +
@@ -140,29 +144,29 @@
     sym: () => S.Grid.draw([[1, 0, 0, 0], [1, 1, 0, 0], [0, 1, 0, 0], [1, 0, 0, 0]], ['blue'], 10, 9, 80, { zone: (r, c) => c > 1 }) + S.dash('M50 3V97', { w: 4, dash: '8 6' }),
     fold: () => S.board(12, 22, 76, 56, { paper: true, rx: 6 }) + S.dash('M50 22V79', { dash: '6 5' }) +
       [28, 72].map((x) => '<circle cx="' + x + '" cy="40" r="7" fill="' + S.STIL.tile + '" stroke="' + S.INK + '" stroke-width="' + S.STIL.W.thin + '"/>').join(''),
-    sudoku: () => [['red', 'blue'], ['blue', 'red']].map((row, r) => row.map((col, c) => (r === 1 && c === 1 ? S.qtile(14 + c * 38, 14 + r * 38, 36) :
-      S.tile(14 + c * 38, 14 + r * 38, 36) + S.figAt(F('circle', col), 14 + c * 38, 14 + r * 38, 36))).join('')).join(''),
-    cipher: () => [['circle', 'red'], ['square', 'blue'], ['star', 'yellow']].map((c, i) => S.tile(8 + i * 28, 12, 26) + S.figAt(F(c[0], c[1]), 11 + i * 28, 15, 20)).join('') + S.arrow(50, 45, 50, 56, { w: 3.5 }) +
-      [['heart', 'green'], ['triangle', 'orange'], ['plus', 'purple']].map((c, i) => S.tile(8 + i * 28, 62, 26, { tone: 'purple' }) + S.figAt(F(c[0], c[1]), 11 + i * 28, 65, 20)).join(''),
-    equiv: () => S.figAt(F('circle', 'red'), 4, 20, 26) + S.figAt(F('circle', 'red'), 4, 52, 26) + S.label(46, 50, '=', 28) + S.figAt(F('square', 'blue'), 58, 34, 34),
+    sudoku: () => [['at', 'piyon'], ['piyon', 'at']].map((row, r) => row.map((k, c) => (r === 1 && c === 1 ? S.qtile(14 + c * 38, 14 + r * 38, 36) :
+      S.tile(14 + c * 38, 14 + r * 38, 36) + S.Img.at(k, 16 + c * 38, 16 + r * 38, 32))).join('')).join(''),
+    cipher: () => ['halka', 'hedef', 'uckol'].map((k, i) => S.tile(8 + i * 28, 12, 26) + S.Img.at(k, 10 + i * 28, 14, 22)).join('') + S.arrow(50, 45, 50, 56, { w: 3.5 }) +
+      ['carpi', 'dalga', 'zikzak'].map((k, i) => S.tile(8 + i * 28, 62, 26, { tone: 'purple' }) + S.Img.at(k, 10 + i * 28, 64, 22)).join(''),
+    equiv: () => S.Img.at('mucevher', 2, 14, 36) + S.Img.at('mucevher', 2, 50, 36) + S.label(46, 50, '=', 28) + S.Img.at('kupa', 56, 26, 46),
     stack: () => [['blue', 'M14 72L86 30'], ['yellow', 'M12 40L88 58'], ['red', 'M26 18L74 84']].map((l) => S.rope(l[1], l[0], 10)).join(''),
     numseq: () => S.tile(3, 35, 29) + S.text(17.5, 49.5, '2', 20) + S.tile(35.5, 35, 29) + S.text(50, 49.5, '4', 20) + S.qtile(68, 35, 29),
-    fruit: () => S.Obj.atC('elma', 24, 50, 40) + S.label(50, 50, '+', 26) + S.Obj.atC('muz', 76, 50, 40),
-    code: () => S.figAt(F('triangle', 'red'), 0, 27, 46) + S.label(53, 50, '=', 26) + S.text(78, 50, '7', 42),
-    same: () => { const m = [[1, 0, 2], [0, 1, 0], [2, 0, 0]], p = ['purple', 'yellow']; return S.Grid.draw(m, p, 4, 28, 44) + S.Grid.draw(m, p, 52, 28, 44); },
+    fruit: () => S.Img.atC('elma', 23, 50, 46) + S.label(50, 50, '+', 24) + S.Img.atC('muz', 77, 50, 46),
+    code: () => S.Img.at('kilit', 0, 26, 48) + S.label(53, 50, '=', 26) + S.text(78, 50, '7', 42),
+    same: () => S.tile(4, 28, 44) + S.Img.at('pota', 8, 32, 36) + S.tile(52, 28, 44) + S.Img.at('pota', 56, 32, 36),
     parts: () => [[0, 0], [1, 0], [1, 1]].map((p) => S.block(6 + p[1] * 17, 20 + p[0] * 17, 15, 15, 'red', { rx: 3, flat: true })).join('') +
       [[0, 0], [0, 1], [1, 1]].map((p) => S.block(44 + p[1] * 17, 20 + p[0] * 17, 15, 15, 'yellow', { rx: 3, flat: true })).join('') + S.label(39, 37, '+', 16) +
       [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]].map((p) => S.block(26 + p[1] * 17, 62 + p[0] * 15, 15, 13, 'purple', { rx: 3, flat: true })).join(''),
-    diff: () => S.board(4, 22, 42, 56, { rx: 7 }) + S.board(54, 22, 42, 56, { rx: 7 }) + S.figAt(F('circle', 'blue'), 9, 26, 32) + S.figAt(F('star', 'yellow'), 9, 50, 32) +
-      S.figAt(F('circle', 'blue'), 59, 26, 32) + S.figAt(F('star', 'red'), 59, 50, 32),
-    count: () => S.figAt(F('star', 'yellow'), 2, 4, 46) + S.figAt(F('star', 'yellow'), 50, 18, 46) + S.figAt(F('star', 'yellow'), 14, 50, 46),
+    diff: () => S.board(4, 22, 42, 56, { rx: 7 }) + S.board(54, 22, 42, 56, { rx: 7 }) + S.figAt(F('tisort', 'blue'), 9, 25, 32) + S.figAt(F('corap', 'yellow'), 9, 49, 32) +
+      S.figAt(F('tisort', 'blue'), 59, 25, 32) + S.figAt(F('corap', 'red'), 59, 49, 32),
+    count: () => S.Img.at('gezegen', 2, 4, 46) + S.Img.at('gezegen', 50, 18, 46) + S.Img.at('gezegen', 14, 50, 46),
     span: () => S.tile(2, 34, 30) + S.text(17, 50, '5', 22) + S.tile(35, 34, 30, { back: true }) + S.tile(68, 34, 30, { back: true }),
-    memory: () => S.tile(6, 28, 42) + S.Obj.at('kedi', 10, 32, 34) + S.qtile(52, 28, 42),
-    path: () => cmdTile(9, 12, 90) + cmdTile(53, 12, 90) + cmdTile(53, 54, 180),
-    machine: () => S.block(26, 20, 48, 56, 'purple', { rx: 12, lip: 5 }) + S.text(50, 48, '+2', 24, { fill: S.STIL.white }) + S.text(11, 49, '3', 24) + S.text(89, 49, '5', 24),
+    memory: () => S.tile(6, 28, 42) + S.Img.at('gitar', 8, 30, 38) + S.qtile(52, 28, 42),
+    path: () => S.Img.at('tavsanbas', 2, 6, 44) + cmdTile(53, 12, 90) + cmdTile(53, 54, 180) + S.Img.at('havuc', 4, 52, 42),
+    machine: () => S.block(26, 20, 48, 56, 'purple', { rx: 12, lip: 5 }) + S.Img.atC('cekic', 50, 48, 36) + S.text(11, 49, '3', 24) + S.text(89, 49, '5', 24),
     shadow: () => S.Obj.at('kedi', 2, 14, 54) + S.Obj.at('kedi', 44, 32, 54, { sil: true }),
     balance: () => '<path d="M50 30V78M34 82h32M18 24L82 38" fill="none" stroke="' + S.INK + '" stroke-width="' + S.STIL.W.bold + '" stroke-linecap="round"/>' +
-      '<circle cx="50" cy="31" r="5" fill="' + S.COLORS.yellow.fill + '" stroke="' + S.INK + '" stroke-width="' + S.STIL.W.thin + '"/>' + S.figAt(F('circle', 'red'), 4, 26, 30) + S.figAt(F('square', 'blue'), 68, 42, 28),
+      '<circle cx="50" cy="31" r="5" fill="' + S.COLORS.yellow.fill + '" stroke="' + S.INK + '" stroke-width="' + S.STIL.W.thin + '"/>' + S.Img.at('kavanoz', 4, 20, 34) + S.Img.at('kova', 66, 36, 32),
   };
   const icon = (id) => S.svg(100, 100, ICONS[id](), { cls: 'cat-svg' });
 

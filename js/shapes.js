@@ -155,6 +155,13 @@
     });
     return out;
   }
+  /* Önbelleğe alınacak resim adresleri: seçili stilde çizimi olan şekil stil klasöründen (sw.js, index.html). */
+  function resimYollari() {
+    return resimListesi().map((ad) => {
+      const id = ad.replace(/-(red|blue|yellow|green|purple|orange)(-[a-z]+)?\.webp$/, '');
+      return (stilKok(id) || RESIM.kok) + ad + '?v=' + RESIM.v;
+    });
+  }
   /* Bir HTML parçasındaki şekil resmi adresleri (sürüm damgası olmadan): ['assets/sekil/at-red.webp', ...] */
   function resimAdresleri(html) {
     return (String(html).match(/assets\/sekil\/[^"'?#)\s]+/g) || []);
@@ -166,7 +173,7 @@
       throw new Error(SHAPES[shape].name + ' şeklinin ' + (COLORS[color] ? COLORS[color].name : String(color)) + ' renkte resmi yok');
     }
     if (dolgu && im.dolgu.indexOf(dolgu) < 0) throw new Error(SHAPES[shape].name + ' şeklinin "' + dolgu + '" dolgulu resmi yok');
-    const ad = resimAdi(shape, color, dolgu), sk = stilKok(shape);
+    const ad = resimAdi(shape, color, dolgu), sk = RESIM.gomulu ? null : stilKok(shape);   // tek dosya önizlemede gömülü düz resim
     return '<image href="' + (sk ? sk + ad + '?v=' + RESIM.v : resimAdres(ad)) + '" x="-43" y="-43" width="86" height="86"/>';
   }
   /* İçe konan küçük şekil (dış şeklin kendi ekseninde, ic noktasında, 0.36 boyda). Dönüşü iç şeklin simetrisine göre indirgenir. */
@@ -719,7 +726,7 @@
   }
 
   Bilsem.Shapes = {
-    STIL, INK, COLORS, COLOR_IDS, MAT, UP, SHAPES, RESIM, dolguVar, resimListesi, resimAdresleri, AILE, YOL_KENAR, YON_ADI, CERCEVE_ADI, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
+    STIL, INK, COLORS, COLOR_IDS, MAT, UP, SHAPES, RESIM, dolguVar, resimListesi, resimYollari, resimAdresleri, AILE, YOL_KENAR, YON_ADI, CERCEVE_ADI, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
     fig, figAt, figSvg, key, name, svg, text, label, mark, emoji, badge, tile, qtile, ghost, board, block, polyBlock, pathBlock, swatch, swatchOpt, markOpt, MARKS, MARK_NAMES, colorMark,
     arrow, dash, rope, turn, mirrorLine, dokunKareler, waterLine, eye, Grid, randObj, objKey, objDraw, objSvg, objTile, gridSvg, cubes, isoCube, defs, r1,
   };

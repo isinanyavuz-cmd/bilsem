@@ -22,10 +22,10 @@
   <link rel="stylesheet" href="css/style.css?v=c29f6c50">
 </head>
 <body>
-  <div id="app" data-surum="a0eac27"></div>
+  <div id="app" data-surum="e23e593"></div>
   <script src="js/deneme-modu.js?v=e92febf6"></script>
   <script src="js/core.js?v=a4d209cd"></script>
-  <script src="js/shapes.js?v=86bb9c9d"></script>
+  <script src="js/shapes.js?v=908ec313"></script>
   <script src="js/nesne.js?v=0a008317"></script>
   <script src="js/sekil-ek.js?v=ca427251"></script>
   <script src="js/stil-resim.js?v=429e86d6"></script>
@@ -46,17 +46,17 @@
   <script src="js/store.js?v=84caffa6"></script>
   <script src="js/odul.js?v=d65c5d15"></script>
   <script src="js/kullanici.js?v=7bcae2fd"></script>
-  <script src="js/app.js?v=4f7c7776"></script>
+  <script src="js/app.js?v=db61cf47"></script>
   <script type="module" src="js/auth.js?v=159982f1"></script>
   <script>
     /* internetsiz açılış için (sw.js); yalnızca yayındaki adreste, dosyadan açılınca değil. Sayfa açıldıktan birkaç saniye sonra
-       şekil resimlerinin (assets/sekil/) listesi çalışana yollanır; çalışan eksikleri arka planda önbelleğe alır. */
+       şekil resimlerinin (assets/sekil/, kil çizimi olanlar assets/stil/kil/) listesi çalışana yollanır; çalışan eksikleri arka planda önbelleğe alır. */
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
         setTimeout(function () {
           var S = window.Bilsem && window.Bilsem.Shapes, w = reg.active;
           if (!S || !S.resimListesi || !w) return;
-          var yolla = function () { w.postMessage({ tur: 'sekil-resimleri', adresler: S.resimListesi().map(function (ad) { return S.RESIM.kok + ad + '?v=' + S.RESIM.v; }) }); };
+          var yolla = function () { w.postMessage({ tur: 'sekil-resimleri', adresler: S.resimYollari ? S.resimYollari() : S.resimListesi().map(function (ad) { return S.RESIM.kok + ad + '?v=' + S.RESIM.v; }) }); };
           if (window.requestIdleCallback) window.requestIdleCallback(yolla, { timeout: 5000 }); else yolla();
         }, 4000);
       }).catch(function () {});
