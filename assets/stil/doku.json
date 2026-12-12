@@ -1,0 +1,52 @@
+{
+ "kenar": {
+  "ahsap": {
+   "blue": "#174490",
+   "green": "#146733",
+   "orange": "#994811",
+   "purple": "#552d90",
+   "red": "#91202f",
+   "yellow": "#966b08"
+  },
+  "bilimsel": {
+   "blue": "#13397a",
+   "green": "#0f572c",
+   "orange": "#823c0d",
+   "purple": "#48257b",
+   "red": "#771c2a",
+   "yellow": "#805c07"
+  },
+  "editoryal": {
+   "blue": "#144088",
+   "green": "#13602e",
+   "orange": "#90410f",
+   "purple": "#502989",
+   "red": "#851d2d",
+   "yellow": "#8e6507"
+  },
+  "kagit": {
+   "blue": "#16438c",
+   "green": "#136632",
+   "orange": "#964610",
+   "purple": "#542c8f",
+   "red": "#901e30",
+   "yellow": "#966a08"
+  },
+  "kece": {
+   "blue": "#143c7f",
+   "green": "#115c2f",
+   "orange": "#87400f",
+   "purple": "#4c2882",
+   "red": "#8c1826",
+   "yellow": "#856207"
+  },
+  "kil": {
+   "blue": "#153f84",
+   "green": "#135f30",
+   "orange": "#8d4310",
+   "purple": "#4e2985",
+   "red": "#831f2d",
+   "yellow": "#8a6308"
+  }
+ }
+}

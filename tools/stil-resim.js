@@ -9,6 +9,8 @@ const S = B.Shapes;
 const STILLER = [
   ['ahsap', 'Ahşap oyuncak'], ['kagit', 'Kâğıt kesme'], ['kece', 'Keçe'], ['kil', 'Kil'], ['bilimsel', 'Bilimsel'], ['editoryal', 'Editoryal'],
 ];
+const dokuYol = path.join(root, 'assets', 'stil', 'doku.json');
+const DOKU = fs.existsSync(dokuYol) ? JSON.parse(fs.readFileSync(dokuYol, 'utf8')) : {};
 const out = {};
 STILLER.forEach(([id, ad]) => {
   const dir = path.join(root, 'assets', 'stil', id);
@@ -21,6 +23,8 @@ STILLER.forEach(([id, ad]) => {
   });
   const nesne = Object.keys(S.OBJ).filter((k) => var_.has('nesne-' + k + '.webp'));
   out[id] = { ad: ad, sekil: sekil, nesne: nesne };
+  // vektör şekillerin stil kaplaması (tools/stil-doku.py): altı rengin doku karosu varsa doku açık, kenar renkleri doku.json'dan
+  if (S.COLOR_IDS.every((c) => var_.has('doku-' + c + '.webp')) && DOKU.kenar && DOKU.kenar[id]) { out[id].doku = true; out[id].kenar = DOKU.kenar[id]; }
 });
 const js = '/* Stil çizimleri listesi: node tools/stil-resim.js üretir, elle düzenleme. Şekil deneme paneli (sekil-deneme.html) ve deneme modu\n' +
   '   (js/deneme-modu.js) bir şeklin seçilen stilde resmi var mı diye buraya bakar; yoksa düz görünüm çizilir (js/shapes.js RESIM.stil). */\n' +

@@ -53,7 +53,15 @@
     dark: { fill: '#4a3f5c', edge: '#231a33', tint: '#bdb5c9' },      // panda kulağı, tekerlek, şapka
   };
   /* renk adı ya da hazır ton nesnesi -> ton */
-  const tone = (c) => (typeof c === 'object' ? c : c === 'ink' ? TONE_INK : c === 'black' ? TONE_BLACK : c === 'paper' ? TONE_PAPER : COLORS[c] || MAT[c]);
+  const toneDuz = (c) => (typeof c === 'object' ? c : c === 'ink' ? TONE_INK : c === 'black' ? TONE_BLACK : c === 'paper' ? TONE_PAPER : COLORS[c] || MAT[c]);
+  /* Stil kaplaması açıksa (aşağıda RESIM.kaplama) altı soru rengi düz boya yerine seçili stilin dokusuyla boyanır. */
+  const KAPLI = {};
+  const tone = (c) => {
+    const t = toneDuz(c), st = typeof c === 'string' && COLORS[c] ? kaplamaStil() : null;
+    if (!st) return t;
+    const k = st + '-' + c, bilgi = RESIM.stiller[st];
+    return KAPLI[k] || (KAPLI[k] = { name: t.name, fill: 'url(#bz-sk-' + k + ')', edge: (bilgi.kenar && bilgi.kenar[c]) || t.edge, tint: t.tint, duz: t.fill, stil: st });
+  };
 
   function polyPts(n, R, rot) {
     const pts = [];
@@ -128,7 +136,40 @@
      Işık parlaması resme gömülü olduğu için resim yalnız gerekiyorsa aynalanır (sağı solu farklı şekil ya da yarısı boyalı)
      ve dönme simetrisi kadar döndürülmez: yoksa yalnız parlamanın yeri değişir, istenmeyen bir ipucu olur.
      RESIM.gomulu: tek dosya önizlemede { 'ad.webp': 'data:...' } (tools/tek-dosya.js). */
-  const RESIM = { kok: 'assets/sekil/', v: 1, gomulu: null, stil: null, stiller: {} };
+  const RESIM = { kok: 'assets/sekil/', v: 1, gomulu: null, stil: null, stiller: {}, kaplama: false };
+  /* Stil kaplaması (2026-12-12, Sinan: "sıradaki bölüme geçince seçili stil kayboluyor"): vektör çizilen her şey (Örüntü, Tablo,
+     Benzetme ve Desen şekilleri, ızgara kareleri, küpler, ipler) hazır resim olamaz: dolgu, kenar, dönme ve sayı kuralları tam
+     geometri ister. RESIM.kaplama açıkken bunlar seçili stilin dokusuyla boyanır: assets/stil/<stil>/doku-<renk>.webp
+     (tools/stil-doku.py üretir; renkler Canva stil çizimlerinden ölçülür), kenar rengi RESIM.stiller[stil].kenar.
+     Yalnız şekil deneme modu (js/deneme-modu.js) ve paneli açar; Enes'in ekranında kapalıdır.
+     KAPLAMA: stilin vektör şekle kattığı ayrıntılar. kenar: kenar çizgisi kalınlığı; mat: parlaklık yok; dudak: false ise alt dudak yok;
+     ic: şeklin içinde, kenarı izleyen şeritler [renk ('kenar' | 'doku' | renk kodu), kalınlık, opaklık, kesik çizgi]. */
+  const KAPLAMA = {
+    ahsap: { kenar: 3.5, ic: [['#000000', 9, 0.14], ['#ffffff', 3.5, 0.2]] },                                     // oyma kenar
+    kagit: { kenar: 6, mat: true, ic: [['#ffffff', 3, 0.28]] },                                                    // altta koyu ikinci kat kâğıt
+    kece: { kenar: 3, ic: [['#fff6dc', 13.5, 0.9, '5.5 4.5'], ['doku', 10.5, 1], ['#000000', 5, 0.12]] },          // dikiş izi (kesik şerit, üstü dokuyla örtülür)
+    kil: { kenar: 3, ic: [['#000000', 11, 0.1]] },                                                                 // yumuşak, tombul
+    bilimsel: { kenar: 4, ic: [['#000000', 9, 0.22], ['#ffffff', 2.5, 0.35]] },                                    // koyu mürekkep kenar
+    editoryal: { kenar: 2.5, mat: true, dudak: false, ic: [['kenar', 10, 0.28], ['kenar', 4, 0.32]] },             // suluboya: kenarda biriken boya
+  };
+  const kaplamaStil = () => { const st = RESIM.kaplama && RESIM.stil && RESIM.stiller[RESIM.stil]; return st && st.doku && KAPLAMA[RESIM.stil] ? RESIM.stil : null; };
+  /* Doku desenleri ve çizgili/benekli örtüler: sayfaya bir kez konur (deneme modu ve panel). */
+  function kaplamaDefs() {
+    let out = '';
+    Object.keys(RESIM.stiller).forEach((st) => {
+      if (!RESIM.stiller[st].doku || !KAPLAMA[st]) return;
+      COLOR_IDS.forEach((c) => {
+        // karo şeklin merkezini ortalar (şekil -40..40): ek yeri şeklin içinden geçmez; resim yarım birim taşar ki ek yerinde çizgi kalmasın
+        out += '<pattern id="bz-sk-' + st + '-' + c + '" x="-64" y="-64" width="128" height="128" patternUnits="userSpaceOnUse">' +
+          '<image href="assets/stil/' + st + '/doku-' + c + '.webp?v=' + RESIM.v + '" x="-0.5" y="-0.5" width="129" height="129" preserveAspectRatio="none"/></pattern>';
+      });
+    });
+    COLOR_IDS.forEach((c) => {
+      out += '<pattern id="bz-ost-' + c + '" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect x="6" width="6" height="12" fill="' + COLORS[c].tint + '"/></pattern>' +
+        '<pattern id="bz-odt-' + c + '" width="16" height="16" patternUnits="userSpaceOnUse"><path fill-rule="evenodd" fill="' + COLORS[c].tint + '" d="M0 0H16V16H0ZM4 .4a3.6 3.6 0 1 0 .01 0ZM12 8.4a3.6 3.6 0 1 0 .01 0Z"/></pattern>';
+    });
+    return '<svg class="bz-defs bz-kaplama" width="0" height="0" aria-hidden="true" focusable="false"><defs>' + out + '</defs></svg>';
+  }
   /* Stil denemesi (2026-12-12, şekil deneme paneli): RESIM.stil seçili stilin anahtarıysa ve o şeklin o stilde çizimi varsa
      (RESIM.stiller[stil].sekil, js/stil-resim.js) resim assets/stil/<stil>/ altından gelir; yoksa düz görünüm. */
   const stilKok = (id) => {
@@ -209,8 +250,18 @@
     if (SHAPES[f.shape].img) return oneResim(f);
     const sh = SHAPES[f.shape], col = tone(f.color), size = f.size || 1, L = light(f.rot, f.mirror);
     const lip = ' class="bz-lip" transform="translate(' + r1(L.dx * STIL.LIP) + ' ' + r1(L.dy * STIL.LIP) + ')"';
+    const K = col.stil ? KAPLAMA[col.stil] : null;
     let body;
-    if (f.fill === 'empty') {
+    if (K && (!f.fill || f.fill === 'solid' || f.fill === 'stripe' || f.fill === 'dots') && f.cerceve !== 'kesik') {
+      // stil kaplaması: doku gövde, (çizgili/benekli ise) açık ton örtü, stilin iç şeritleri, en üstte kenar çizgisi
+      const ic = K.ic.map((k) => '<g clip-path="url(#bz-in-' + f.shape + ')" fill="none" stroke="' + (k[0] === 'kenar' ? col.edge : k[0] === 'doku' ? col.fill : k[0]) +
+        '" stroke-width="' + k[1] + '"' + (k[2] < 1 ? ' stroke-opacity="' + k[2] + '"' : '') + (k[3] ? ' stroke-dasharray="' + k[3] + '" stroke-linecap="butt"' : '') + '>' + sh.d + '</g>').join('');
+      body = (K.dudak === false ? '' : '<g' + lip + ' fill="' + col.edge + '" stroke="' + col.edge + '" stroke-width="' + K.kenar + '">' + sh.d + '</g>') +
+        '<g fill="' + col.fill + '">' + sh.d + '</g>' +
+        (f.fill === 'stripe' || f.fill === 'dots' ? '<g fill="url(#bz-o' + (f.fill === 'stripe' ? 'st' : 'dt') + '-' + f.color + ')">' + sh.d + '</g>' : ic) +
+        '<g fill="none" stroke="' + col.edge + '" stroke-width="' + K.kenar + '">' + sh.d + '</g>' +
+        (K.mat ? '' : '<g class="bz-gloss" fill="' + L.gl + '">' + sh.d + '</g>');
+    } else if (f.fill === 'empty') {
       // içi boş: koyu kenarlı renkli halka; sarı gibi açık renkler de seçilir
       body = '<g' + lip + ' fill="none" stroke="' + col.edge + '" stroke-width="12.5">' + sh.d + '</g>' +
         '<g fill="' + STIL.tile + '" stroke="' + col.edge + '" stroke-width="12.5">' + sh.d + '</g><g fill="none" stroke="' + col.fill + '" stroke-width="6.5">' + sh.d + '</g>';
@@ -726,7 +777,7 @@
   }
 
   Bilsem.Shapes = {
-    STIL, INK, COLORS, COLOR_IDS, MAT, UP, SHAPES, RESIM, dolguVar, resimListesi, resimYollari, resimAdresleri, AILE, YOL_KENAR, YON_ADI, CERCEVE_ADI, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone,
+    STIL, INK, COLORS, COLOR_IDS, MAT, UP, SHAPES, RESIM, dolguVar, resimListesi, resimYollari, resimAdresleri, AILE, YOL_KENAR, YON_ADI, CERCEVE_ADI, CLASH, clashes, pickShapes, CB_CLASH, cbClashes, pickColors, SIZE_NAMES, FILL_NAMES, CUBE_TONES, TFS, GLYPHS, tone, toneDuz, KAPLAMA, kaplamaDefs,
     fig, figAt, figSvg, key, name, svg, text, label, mark, emoji, badge, tile, qtile, ghost, board, block, polyBlock, pathBlock, swatch, swatchOpt, markOpt, MARKS, MARK_NAMES, colorMark,
     arrow, dash, rope, turn, mirrorLine, dokunKareler, waterLine, eye, Grid, randObj, objKey, objDraw, objSvg, objTile, gridSvg, cubes, isoCube, defs, r1,
   };
