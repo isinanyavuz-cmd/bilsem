@@ -888,6 +888,14 @@
     },
     /* Günün Görevi'nde sorunun kademesi (rapor M-03): seviyenin (θ) tam kısmı, kesir kısmı kadar olasılıkla bir üstü.
        θ = 2,7 ise %70 Zor, %30 Orta. Eskiden yalnız tam kısım kullanılıyordu: tek yanlış çocuğu günlerce Orta'da tutuyordu. */
+    /* Günün Görevi sırası (Sinan 2026-12-13: "zorluk karmaşık ilerliyor"): kolaydan zora. Önce kademe, eşitse bölüm
+       sırası (B.SEQ kolaydan zora dizili). Aynı kademe ve türde gelen sıra korunur. */
+    gorevSirala(plan) {
+      const sira = (t) => { const i = (Bilsem.SEQ || []).indexOf(t); return i < 0 ? 999 : i; };
+      return plan.map((sp, i) => ({ sp, i }))
+        .sort((a, b) => (a.sp.level - b.sp.level) || (sira(a.sp.type) - sira(b.sp.type)) || (a.i - b.i))
+        .map((x) => x.sp);
+    },
     gorevKademe(id, rng) {
       const th = Number(this.cat(id).skill) || 1, f = Math.floor(th);
       return Math.max(1, Math.min(Bilsem.TOP || 3, f + (rng.next() < th - f ? 1 : 0)));

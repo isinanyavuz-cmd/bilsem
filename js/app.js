@@ -257,8 +257,9 @@
      Haftada bir, yolun durak 3'ünde önerilir; yıldız, rozet, unvan ve taç vermez. Rakam şeridi ve kareye dokun sorunun türüne göre aynen. */
   function startKarisik() { begin({ mode: 'karisik', items: makeItems(Store.karisikPlan(rng)) }); }
   function startDaily(level) {
-    const plan = rng.shuffle(Store.dailyPlan(rng, Store.data.settings.qn));
+    const plan = Store.dailyPlan(rng, Store.data.settings.qn);
     if (level) plan.forEach((sp) => { sp.level = level; });
+    Store.gorevSirala(plan).forEach((sp, i) => { plan[i] = sp; });   // kolaydan zora: kademe, sonra bölüm sırası
     begin({ mode: 'daily', fixed: level || 0, items: makeItems(plan) });
   }
   function startExam(i, level) {

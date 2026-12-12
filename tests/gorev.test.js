@@ -102,3 +102,17 @@ test('günün görevi: 40 gün boyunca hiçbir tür 16 günden uzun görülmeden
   assert.ok(worst <= 16, 'en uzun görülmeme ' + worst + ' gün');
   assert.ok(zor / tot >= 0.7, 'Zor payı ' + (zor / tot).toFixed(2));
 });
+
+test('günün görevi kolaydan zora sıralanır: önce kademe, eşitse bölüm sırası', () => {
+  S.data = U.blank();
+  ['matrix', 'odd', 'net', 'sudoku', 'pattern', 'mirror'].forEach((id, i) => { S.cat(id).skill = 1 + (i % 3) * 0.9; });
+  for (let seed = 1; seed <= 40; seed++) {
+    const plan = S.gorevSirala(S.dailyPlan(new B.RNG(seed), 5));
+    for (let i = 1; i < plan.length; i++) {
+      const a = plan[i - 1], b = plan[i];
+      assert.ok(a.level < b.level || (a.level === b.level && B.SEQ.indexOf(a.type) <= B.SEQ.indexOf(b.type)), seed + ': ' + JSON.stringify(plan));
+    }
+  }
+  const p = S.gorevSirala([{ type: 'sudoku', level: 1 }, { type: 'pattern', level: 3 }, { type: 'odd', level: 1 }, { type: 'net', level: 2 }]);
+  assert.deepStrictEqual(p.map((x) => x.type), ['odd', 'sudoku', 'net', 'pattern']);
+});
