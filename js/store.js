@@ -99,13 +99,14 @@
   const BILET_HER = 3;          // keşif bileti: her 3 geçilen bölümde 1
   const DENEME_ILK_GUN = 14;    // deneme sınavı ilk çalışma gününden bu kadar gün sonra açılır (bütün bölümler geçildiyse beklenmez)
   const UZUN_GUN = 7;           // Günün Görevi'nde "Uzun zaman oldu" etiketi: tür en az bu kadar gündür görülmediyse
-  const DENEME_ARA = 3;         // sonra bu kadar günde bir kısa deneme (Sinan 2026-12-09: "3 günde bir deneme olsun")
+  const DENEME_ARA = 2;         // sonra bu kadar günde bir kısa deneme (Sinan 2026-12-12: "Denemeyi her iki günde bir yapsın"; önce 3)
   /* Sınav tarihi (settings.sinav, veli panelinden; Sinan 2026-12-09 onayı, B seçeneği): sınava PROVA_GUN günden fazla
      varken kısa deneme haftada bir (DENEME_UZAK), son PROVA_GUN günde PROVA_ARA günde bir; son SON_GUN günde (sınav günü
-     dahil) deneme yok. Tarih girilmemişse ya da geçmişse eski kural (3 günde bir).
-     2026-12-10 (Sinan onayı): son 21 günde aralık 3 günden 6 güne çıktı; 3 günde bir, sınava kadar 6 deneme demekti. */
-  const DENEME_UZAK = 7;
-  const PROVA_ARA = 6;
+     dahil) deneme yok. Tarih girilmemişse ya da geçmişse DENEME_ARA.
+     2026-12-10 (Sinan onayı): son 21 günde aralık 3 günden 6 güne çıktı; 3 günde bir, sınava kadar 6 deneme demekti.
+     2026-12-12 (Sinan: "Denemeyi her iki günde bir yapsın"): bütün dönemlerde iki günde bir; yalnız son 3 gün deneme yok. */
+  const DENEME_UZAK = 2;
+  const PROVA_ARA = 2;
   const PROVA_GUN = 21;
   const SON_GUN = 3;
   const KARISIK_TAC = 3, KARISIK_USTA = 4;   // Karışık Usta: açılması için en az 3 taçlı tür; turda 4 Usta + 1 Zor soru
