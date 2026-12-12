@@ -118,6 +118,7 @@ test('karışık usta: hafta içinde oynanınca yoldan kalkar, ertesi hafta geri
   plan.forEach((p) => S.recordAnswer(p.type, p.usta ? B.USTA_LV : p.level, true, 20000));
   S.karisikBitti(T);
   assert.strictEqual(S.yolTur('karisik', '', { key: k2, y2: true }, T), 3);
+  S.day(T).sure = U.GUN_DK * 60;   // zorunlu günlük süre doldu
   const y = S.yol(T);
   assert.strictEqual(y.duraklar[1].is.key, k2, 'durak 2 aynı gün değişmez');
   assert.deepStrictEqual([y.bitti, S.data.days[T].y3], [true, 'karisik:']);
