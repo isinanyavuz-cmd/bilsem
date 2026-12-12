@@ -3,11 +3,12 @@
   'use strict';
   const B = root.Bilsem, S = B.Shapes, Q = B.Q, G = S.Grid;
   // beşgen-altıgen, damla-kalp gibi karışan çiftler aynı soruya girmez: örnekleme S.pickShapes ile
-  const BASE = ['circle', 'square', 'triangle', 'star', 'heart', 'pentagon', 'hexagon', 'plus', 'diamond', 'moon', 'drop'];
+  // Her oyunun tek şekil grubu (2026-12-12, js/sekil-ek.js S.GRUP): Şekil Örüntüsü klasik şekiller (S.SET.klasik), Şekil Tablosu
+  // köşeli şekiller (S.SET.matris), Benzetme AN, Farklı Olan OD. Bir şekil yalnız bir oyunda çıkar (tests/grup.test.js).
+  const BASE = ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'moon', 'drop'];   // Şekil Örüntüsü
   const ROTS = ['arrow', 'triangle', 'heart', 'drop', 'moon', 'pac', 'semi'];
-  const HOLDERS = ['circle', 'square', 'triangle', 'hexagon', 'pentagon', 'heart', 'diamond'];   // içine küçük şekil sığanlar
-  // BASE, ROTS, HOLDERS yalnız Şekil Örüntüsü ve Şekil Tablosu içindir. Benzetme ve Farklı Olan kendi takımlarını kullanır
-  // (2026-12-10, js/sekil-ek.js S.SET): AN Şekil Benzetmesi, OD Farklı Olan.
+  const MBASE = ['pentagon', 'hexagon', 'diamond', 'yildiz6', 'yonca', 'kalkan', 'kule'];   // Şekil Tablosu
+  const MROTS = ['kalkan', 'cati', 'kule', 'yelken'];
   const AN = {
     // Benzetme tamamen vektör şekillerle çizilir (dolgu, kenar çizgisi, iç şekil her şekilde çizilebilsin)
     BASE: S.SET.geoA.concat(S.SET.duz, S.SET.yuvarlak),            // 20 şekil: geometrik, düz kenarlı, yuvarlak
@@ -22,26 +23,22 @@
   };
   // Farklı Olan (2026-12-11): çalgılar ve deniz canlıları, Canva resimleri. Resim şekiller her dolguyu çizemez (S.dolguVar).
   const OD = {
-    BASE: S.SET.calgi.concat(S.SET.deniz),
-    // dolgu farkı sorulan şekiller: içi boş ve çizgili resmi olanlar (gitar, arp, marakas, yengeç, ahtapot, balina, denizanası)
-    FILL: S.SET.calgi.concat(S.SET.deniz).filter((s) => S.dolguVar(s, 'empty') && S.dolguVar(s, 'stripe')),
+    BASE: S.SET.deniz,
+    // dolgu farkı sorulan şekiller: içi boş ve çizgili resmi olanlar
+    FILL: S.SET.deniz.filter((s) => S.dolguVar(s, 'empty') && S.dolguVar(s, 'stripe')),
     // dönünce yönü açıkça değişenler. Davul, ksilofon ve yengeç yok: yan yatınca da aynı şey gibi okunuyor
-    ROTS: ['gitar', 'trompet', 'saksafon', 'arp', 'marakas', 'karides', 'denizati', 'balina', 'ahtapot', 'denizanasi'],
-    HOLDERS: ['yengec', 'ahtapot', 'balina', 'denizanasi', 'arp', 'marakas'],   // içine küçük şekil sığanlar (düz siluet resmi var)
+    ROTS: ['karides', 'denizati', 'balina', 'ahtapot', 'denizanasi'].concat(S.SET.deniz.filter((s) => S.SHAPES[s].yonlu)),
+    HOLDERS: S.SET.deniz.filter((s) => S.dolguVar(s, 'duz')),    // içine küçük şekil sığanlar (düz siluet resmi var)
     // içteki aynı şekil yarım tur dönük (innerdir): hem içine sığan hem yarım turu açıkça görünen şekiller
-    INNERDIR: ['ahtapot', 'balina', 'denizanasi', 'arp'],
-    RELINNER: ['yengec', 'davul', 'gitar'],                        // renk farkı sorusunda içteki küçük şekil
-    MIRROR: ['saksafon', 'karides', 'balina', 'denizati', 'arp', 'trompet'],   // aynası hiçbir dönüşüne benzemeyenler
+    INNERDIR: ['ahtapot', 'balina', 'denizanasi'].concat(S.SET.deniz.filter((s) => S.SHAPES[s].yonlu && S.dolguVar(s, 'duz'))),
+    RELINNER: ['yengec'],                                          // renk farkı sorusunda içteki küçük şekil
+    MIRROR: ['karides', 'balina', 'denizati'].concat(S.SET.deniz.filter((s) => S.SHAPES[s].yonlu && S.SHAPES[s].chiral)),   // aynası hiçbir dönüşüne benzemeyenler
   };
-  const odAile = (s) => (S.SET.calgi.includes(s) ? 'calgi' : 'deniz');
-  // dört şekil; aile de bir özellik: üçü çalgı biri deniz canlısı (ya da tersi) çıkarsa o şık ikinci bir cevap olur.
-  // Bu yüzden aileler 4-0 ya da 2-2 bölünür.
+  // dört şekil: havuz yetiyorsa dördü farklı, yetmiyorsa iki şekil ikişer kez (şekil de ikiye iki bölünür, "üçü bir yanda" kuralı çıkmaz)
   const odPick = (rng, pool) => {
-    for (let t = 0; t < 300; t++) {
-      const sh = S.pickShapes(rng, pool, 4), n = sh.filter((s) => odAile(s) === 'calgi').length;
-      if (n !== 1 && n !== 3) return sh;
-    }
-    throw new Error('Farklı Olan: aileleri dengeli dört şekil bulunamadı');
+    for (let t = 0; t < 300; t++) { const s = rng.sample(pool, Math.min(4, pool.length)); if (s.length === 4 && !S.clashes(s)) return s; }
+    const iki = S.pickShapes(rng, pool, 2);
+    return rng.shuffle([iki[0], iki[0], iki[1], iki[1]]);
   };
   const COL = S.COLOR_IDS;
   const SIZES3 = [1, 0.72, 0.46];
@@ -509,7 +506,7 @@
       pools = { yon: rv, n: [1, 2, 3, 4, 5] };
       why = 'Her satırda ' + LABEL.yon + ' aynı, her sütunda ' + LABEL.n + ' aynı.';
     } else if (kind === 'sum') {
-      const pairs = rng.sample([[1, 1], [1, 2], [2, 1], [1, 3], [3, 1], [2, 2]], 3), sh = S.pickShapes(rng, BASE, 3), co = rng.sample(COL, 3);
+      const pairs = rng.sample([[1, 1], [1, 2], [2, 1], [1, 3], [3, 1], [2, 2]], 3), sh = S.pickShapes(rng, MBASE, 3), co = rng.sample(COL, 3);
       pairs.forEach((p, r) => [p[0], p[1], p[0] + p[1]].forEach((n) => cells.push(mk(sh[r], co[r], { count: n }))));
       pools = { count: [1, 2, 3, 4], shape: sh };
       why = 'Her satırda birinci ve ikinci kutudaki şekillerin sayısı toplanınca üçüncü kutudaki sayı çıkıyor.';
@@ -519,7 +516,7 @@
         ? [['shape', 'count'], ['shape', 'size'], ['color', 'count'], ['shape', 'fill'], ['color', 'rot']]
         : [['rot', 'fill'], ['size', 'fill'], ['count', 'fill'], ['rot', 'size'], ['rot', 'count']]);
       if (rng.chance(0.5)) pair = [pair[1], pair[0]];
-      const shapePool = pair.indexOf('rot') >= 0 ? ROTS : BASE, base = mk(rng.pick(shapePool), rng.pick(COL));
+      const shapePool = pair.indexOf('rot') >= 0 ? MROTS : MBASE, base = mk(rng.pick(shapePool), rng.pick(COL));
       const rv = attrVals(rng, pair[0], shapePool), cv = attrVals(rng, pair[1], shapePool);
       for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) cells.push(clone(base, { [pair[0]]: rv[r], [pair[1]]: cv[c] }));
       pools = { [pair[0]]: rv, [pair[1]]: cv };
@@ -527,9 +524,9 @@
     } else {
       // latin1: yalnız şekil; latin2: şekil + renk; latin3: + sütuna bağlı üçüncü özellik; latin4: + satıra bağlı dördüncü özellik
       const rows = rng.shuffle([0, 1, 2]), four = kind === 'latin4', one = kind === 'latin1';
-      const sh = S.pickShapes(rng, four ? ROTS : BASE, 3), co = rng.sample(COL, 3);
+      const sh = S.pickShapes(rng, four ? MROTS : MBASE, 3), co = rng.sample(COL, 3);
       const third = (one || kind === 'latin2') ? null : four ? 'rot' : rng.pick(['fill', 'size', 'count', 'cerceve']);
-      const tv = third ? attrVals(rng, third, ROTS) : null, fv = four ? rng.shuffle(FILLS3) : null;
+      const tv = third ? attrVals(rng, third, MROTS) : null, fv = four ? rng.shuffle(FILLS3) : null;
       for (let r = 0; r < 3; r++) {
         for (let c = 0; c < 3; c++) {
           const f = mk(sh[LATINS[0][rows[r]][c]], one ? co[0] : co[LATINS[1][rows[r]][c]]);
@@ -793,7 +790,7 @@
     // yeni şekil aileleri (2026-12-10): Orta'da boyalı dilim sayısı (ceyrekSay) ve çizgi sayısı (demetSay), Zor'da dilimlerin
     // yan yana mı karşılıklı mı olduğu (ceyrekKomsu). Dördü aynı kurala uyar, biri uymaz; öbür özellikler (renk, yön, şeklin
     // kendisi, çalgı / deniz canlısı ailesi: odPick) ya hepsinde aynı ya hepsinde farklı ya da ikiye iki bölünür: başka bir "üçü bir yanda" kuralı çıkmaz.
-    const kind = rng.pick([null, ['size', 'fill', 'count', 'rot', 'aile'], ['mirror', 'mirror', 'relation', 'noise2', 'ceyrekSay', 'demetSay'], ['mirror4', 'relcolor', 'near', 'innerdir', 'ceyrekKomsu'], ['near', 'near', 'mirror5']][level]);
+    const kind = rng.pick([null, ['size', 'fill', 'count', 'rot'], ['mirror', 'mirror', 'relation', 'noise2', 'ceyrekSay', 'demetSay'], ['mirror4', 'relcolor', 'near', 'innerdir', 'ceyrekKomsu'], ['near', 'near', 'mirror5']][level]);
     const tf = (rot, mirror) => ({ rot: rot, mirror: !!mirror });
     const don = (d) => [d[3], d[0], d[1], d[2]];
 
@@ -862,9 +859,7 @@
     if (kind === 'relation' || kind === 'relcolor') {
       const sh = odPick(rng, OD.HOLDERS);
       if (kind === 'relation') {
-        // içteki "başka" şekil dıştakiyle aynı aileden: iç şekillerin aileleri de ikiye iki kalır (4-0 gelirse öbür üçünden biri)
-        const es = sh.filter((s, i) => i && odAile(s) === odAile(sh[0]));
-        const other = rng.pick(es.length ? es : sh.slice(1));
+        const other = rng.pick(sh.filter((s) => s !== sh[0]));
         odd = mk(sh[0], colors[0], { inner: { shape: other, color: colors[1] } });
         rest = [1, 2, 3].map((i) => mk(sh[i], colors[i], { inner: { shape: sh[i], color: colors[(i + 1) % 4] } }));
         q.explain = 'Diğerlerinde içteki küçük şekil dıştaki şekille aynı. Farklı olanda içteki şekil başka.';
@@ -874,13 +869,6 @@
         rest = [1, 2, 3].map((i) => mk(sh[i], colors[i], { inner: { shape: inner, color: colors[i] } }));
         q.explain = 'Diğerlerinde içteki şekil dıştakiyle aynı renkte. Farklı olanda içteki şeklin rengi başka.';
       }
-    } else if (kind === 'aile') {
-      // üçü çalgı biri deniz canlısı ya da tersi; dört renk farklı (2026-12-11, 'curved' yerine)
-      const deniz = rng.chance(0.5), cok = S.pickShapes(rng, deniz ? S.SET.calgi : S.SET.deniz, 3);
-      odd = mk(rng.pick(deniz ? S.SET.deniz : S.SET.calgi), colors[0]);
-      rest = [1, 2, 3].map((i) => mk(cok[i - 1], colors[i]));
-      q.meta = { kind: kind };
-      q.explain = deniz ? 'Diğer üçü çalgı. Farklı olan denizde yaşayan bir canlı.' : 'Diğer üçü denizde yaşayan canlı. Farklı olan bir çalgı.';
     } else {
       // tek özellik farkı. size/fill/count/rot: şekil ya da renkten yalnız biri değişir; noise2: ikisi de dördünde farklıdır
       const single = kind !== 'noise2', target = single ? kind : rng.pick(['size', 'fill', 'count']);

@@ -229,6 +229,9 @@
   function draw(id, o) {
     o = o || {};
     const ob = typeof id === 'object' ? id : OBJ[id], parts = ob.parts;
+    // stil denemesi (js/shapes.js RESIM.stil): bu nesnenin seçili stilde çizimi varsa resim (gölge her zaman vektör)
+    const R = S.RESIM, st = !o.sil && R.stil && R.stiller[R.stil];
+    if (st && st.nesne && st.nesne.indexOf(ob.id) >= 0) return '<image href="assets/stil/' + R.stil + '/nesne-' + ob.id + '.webp?v=' + R.v + '" x="2" y="2" width="96" height="96"/>';
     if (o.sil) {
       const ink = o.ink || INK;
       return '<g fill="' + ink + '" stroke="' + ink + '" stroke-width="2.5" stroke-linejoin="round"' + (o.fillHoles ? ' class="sil-full"' : '') + '>' + parts.filter((p) => p[2] !== 'x').map((p) =>
@@ -237,7 +240,7 @@
     const body = parts.filter((p) => !p[2]).map((p) => p[1]).join('');
     let out = '<g class="bz-lip" transform="translate(0 3.5)" fill="' + S.STIL.inkDeep + '" fill-opacity=".22">' + body + '</g>';
     parts.forEach((p) => {
-      const t = S.tone(p[0]);
+      const t = S.toneDuz(p[0]);   // kil resimler stil dokusuyla kaplanmaz (kendi stil resimleri var)
       if (p[2] === 'x') {
         // ayrıntı: koyu ton çizgi ya da düz dolgu
         out += p[1].charAt(0) === '<' ? '<g fill="' + t.fill + '" stroke="none">' + p[1] + '</g>' : lines(p, t.edge, 3);

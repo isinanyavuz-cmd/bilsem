@@ -72,6 +72,7 @@
     { href: 'denetim.html', name: 'Soru denetimi', desc: 'Soruları tek tek gör; uygun, kaldır ya da düzelt diye işaretle' },
     { href: 'tools/galeri.html', name: 'Görsel galeri', desc: 'Bütün soru türlerinin örnek görselleri' },
     { href: 'sekiller.html', name: 'Şekil galerisi', desc: 'Her bölümün şekilleri tek sayfada; yorum yaz, kaldırılacakları işaretle' },
+    { href: 'sekil-deneme.html', name: 'Şekil deneme paneli', desc: 'Şekil stilini seç, bütün bölümleri gerçek oyun ekranında dene (kayda yazılmaz)' },
   ];
   const api = { PAGES, ADMIN, ADMIN_MIN_PW: 8, adminEmail, username, validName, nameError, capital, emailFor, passwordFor, nameOf, shownName, checkSignIn, checkSignUp, MIN_PW: 4 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -75,6 +75,9 @@ test('yol: durak 2 bitince gün içinde değişmez; durak 3 ancak durak 2\'den s
   assert.ok(!y.duraklar[2].secenek.some((s) => s.kind === 'usta' && s.id === id), 'seçeneklerde aynı Usta turu yok');
   assert.strictEqual(S.yolTur('cat', 'odd', { key: k, y2: true }, T), 3);
   y = S.yol(T);
+  assert.deepStrictEqual([y.bitti, y.sira, y.duraklar[3].id], [false, 3, 'ek'], 'süre dolmadan gün kapanmaz');
+  S.day(T).sure = U.GUN_DK * 60;
+  y = S.yol(T);
   assert.deepStrictEqual([y.bitti, y.sira], [true, -1]);
   assert.strictEqual(S.yolTur('cat', 'odd', { key: k, y2: true }, T), 0, 'bir kez');
   // iki cihaz birleşirken biten duraklar korunur
@@ -113,6 +116,9 @@ test('deneme günü: tek iş deneme, Günün Görevi\'nin yerine geçer; yol tek
   S.addExam({ date: T, n: 20, ok: 15 });
   assert.strictEqual(S.gunIsi(T), null, 'denemeden sonra o gün zorunlu iş yok');
   y = S.yol(T);
+  assert.deepStrictEqual([y.bitti, y.duraklar.map((d) => d.id)], [false, ['is', 'ek']], 'deneme 20 dakikadan kısa sürdüyse ek görev');
+  S.day(T).sure = U.GUN_DK * 60;
+  y = S.yol(T);
   assert.deepStrictEqual([y.bitti, y.duraklar.length], [true, 1]);
   // ertesi gün olağan üç duraklı yol
   assert.deepStrictEqual(S.yol(U.addDays(T, 1)).duraklar.map((d) => d.id), ['isinma', 'is', 'sec']);
@@ -130,4 +136,72 @@ test('yolun her durağının ve seçeneğinin anahtarı var (Başla düğmesi da
   S.data.exams = [{ date: '2026-12-09', n: 20, ok: 15 }];
   bak('2026-12-10');
   bak('2026-12-12');
+});
+
+test('zorunlu süre: yol 30 dakikadan önce biterse gün kapanmaz, süre dolana kadar ek görev gelir', () => {
+  fresh();
+  hepsiGecti(1);
+  assert.strictEqual(U.GUN_DK, 30);
+  const d = S.day(T);
+  d.daily = true; d.sure = 5 * 60;
+  const k2 = S.yol(T).duraklar[1].is.key;
+  S.yolTur(k2.split(':')[0], k2.split(':')[1], { key: k2, y2: false }, T);
+  S.yolTur('cat', 'odd', { key: k2, y2: true }, T);
+  let y = S.yol(T);
+  assert.deepStrictEqual([y.bitti, y.sira, y.kalan], [false, 3, 25 * 60]);
+  const e1 = y.duraklar[3];
+  assert.deepStrictEqual([e1.id, e1.no, e1.tamam], ['ek', 1, false]);
+  assert.ok(e1.is && e1.is.key.split(':').length === 3, ozet(y));
+  // ek görev biter: sayaç artar, sıradaki ek görev aynı tür olmaz
+  assert.strictEqual(S.yolTur(e1.is.kind, e1.is.id, { key: k2, y2: true, ek: true }, T), 4);
+  d.sure += 4 * 60;
+  y = S.yol(T);
+  const e2 = y.duraklar[3];
+  assert.strictEqual(e2.no, 2);
+  assert.notStrictEqual(e2.is.kind + ':' + e2.is.id, e1.is.kind + ':' + e1.is.id, ozet(y));
+  assert.strictEqual(S.data.days[T].ek, 1);
+  // ek görev olmayan tur (ör. aynı gün tekrar) sayaç artırmaz
+  assert.strictEqual(S.yolTur('cat', 'odd', { key: k2, y2: true }, T), 0);
+  // süre dolunca gün biter
+  d.sure = U.GUN_DK * 60;
+  y = S.yol(T);
+  assert.deepStrictEqual([y.bitti, y.kalan, y.duraklar.length], [true, 0, 3]);
+  // iki cihaz: ek sayısı büyük olan korunur
+  const a = U.parse(JSON.stringify(S.data)), b = U.parse(JSON.stringify(S.data));
+  b.days[T].ek = 3; b.days[T].ekSon = 'cat:pattern'; b.ts = (a.ts || 0) + 5; delete a.days[T].ek;
+  const m = U.merge(a, b);
+  assert.deepStrictEqual([m.days[T].ek, m.days[T].ekSon], [3, 'cat:pattern']);
+});
+
+test('zorunlu süre: bölümler bitmediyse ek görev sıradaki bölüm', () => {
+  fresh();
+  const d = S.day(T);
+  d.daily = true;
+  const k2 = S.yol(T).duraklar[1].is.key;
+  const id2 = k2.split(':')[1];
+  S.setStar(id2, 2);
+  S.yolTur('cat', id2, { key: k2, y2: false }, T);
+  S.yolTur('cat', id2, { key: k2, y2: true }, T);
+  const e = S.yol(T).duraklar[3];
+  const nx = B.nextToPlay(S.data.cats, S.data.eskiAcik);
+  assert.strictEqual(e.is.key, 'cat:' + nx.id + ':sira');
+});
+
+test('zorunlu süre: deneme gününde ek görev durak 2 sayılmaz; birleştirmede son ek görev korunur', () => {
+  fresh();
+  hepsiGecti(1);
+  S.data.days = { '2026-11-20': { n: 5 }, '2026-12-08': { n: 5, daily: true } };
+  S.data.exams = [{ date: '2026-12-05', n: 20, ok: 15 }, { date: T, n: 20, ok: 15 }];
+  S.day(T).sure = 10 * 60;
+  const y = S.yol(T), e = y.duraklar[1];
+  assert.strictEqual(e.id, 'ek');
+  // uygulama tur başında durak 2 anahtarı olarak duraklar[1]'i alır
+  assert.strictEqual(S.yolTur(e.is.kind, e.is.id, { key: e.is.key, y2: false, ek: true }, T), 4);
+  assert.deepStrictEqual([S.data.days[T].ek, S.data.days[T].y2], [1, undefined]);
+  assert.strictEqual(S.yol(T).duraklar[1].no, 2);
+  const o = { n: 5, ek: 3, ekSon: 'cat:pattern' }, n = { n: 10 };
+  const a = U.blank(), b = U.blank();
+  a.days[T] = o; b.days[T] = n; b.ts = (a.ts || 0) + 5;
+  const m = U.merge(U.parse(JSON.stringify(a)), U.parse(JSON.stringify(b)));
+  assert.deepStrictEqual([m.days[T].ek, m.days[T].ekSon], [3, 'cat:pattern']);
 });

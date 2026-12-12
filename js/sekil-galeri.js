@@ -25,26 +25,9 @@
     alet: 'Aletler', tirmik: 'Diş sayısı artan tırmıklar', kap: 'İçine şekil konanlar',
     aynaTam: 'Aynada aynı kalanlar', aynaDik: 'Sağı solu eş olanlar',
     geoA: 'Geometrik', basamak: 'Basamaklar', duz: 'Düz kenarlılar', yuvarlak: 'Yuvarlaklar',
-    calgi: 'Çalgılar', deniz: 'Deniz canlıları',
+    yon: 'Bayrak ve L şekli', calgi: 'Çalgılar',
   };
-  const NESNE_AILE = { meyve: 'Meyve ve sebze', hayvan: 'Hayvanlar', yan: 'Yiyecekler', esya: 'Eşyalar', doga: 'Hava ve doğa' };
-  /* [anahtar, bölüm adı, takımlar] — anahtar bölümün tür kimliği (core.js CATS) */
-  const PLAN = [
-    ['klasik', 'Klasik şekiller', null, 'Şekil Örüntüsü, Şekil Tablosu, Döndürme ve Ayna Görüntüsü'],
-    ['analogy', null, ['geoA', 'duz', 'yuvarlak', 'basamak']],
-    ['odd', null, ['calgi', 'deniz']],
-    ['mirror', null, ['aynaTam', 'aynaDik']],
-    ['code', null, ['dedektif']],
-    ['machine', null, ['alet', 'tirmik', 'kap']],
-    ['same', null, ['spor']],
-    ['diff', null, ['giysi']],
-    ['count', null, ['uzay']],
-    ['sudoku', null, ['oyun']],
-    ['cipher', null, ['alfabe']],
-    ['equiv', null, ['hazine']],
-    ['balance', null, ['kaplar']],
-    ['nesne', 'Kil resimler', null, 'Görsel Hafıza, Gölge Bulma, Meyveli İşlem ve öbür resimli bölümler'],
-  ];
+  const NESNE_AILE = { meyve: 'Meyve ve sebze', hayvan: 'Hayvanlar', yan: 'Yandan hayvanlar', esya: 'Eşyalar', doga: 'Hava ve doğa' };
 
   function renkOf(k, i) {
     const im = S.SHAPES[k].img;
@@ -53,31 +36,34 @@
   function sekil(k, i) {
     return { id: k, ad: S.SHAPES[k].name, f: { shape: k, color: renkOf(k, i), fill: 'solid' } };
   }
+  const nesne = (k) => ({ id: 'nesne-' + k, ad: S.OBJ[k].name, f: { obj: k } });
 
+  /* Bölümler: her oyun kendi tek şekil grubuyla (js/sekil-ek.js S.GRUP), sonda hiçbir oyunda çıkmayanlar. */
   let _bolumler = null;
   function bolumler() {
     if (_bolumler) return _bolumler;
-    const setteki = new Set();
-    Object.keys(S.SET).forEach((t) => { const v = S.SET[t]; (Array.isArray(v) ? v : Object.values(v)).forEach((k) => setteki.add(k)); });
-    _bolumler = PLAN.map(([key, ad, takimlar, kullanim]) => {
-      const b = { key: key, ad: ad || cat(key), kullanim: kullanim || '', gruplar: [] };
-      if (key === 'klasik') {
-        b.gruplar.push({ ad: '', sekiller: Object.keys(S.SHAPES).filter((k) => !setteki.has(k)).map(sekil) });
-      } else if (key === 'nesne') {
-        const fam = {};
-        Object.keys(S.OBJ).forEach((k) => { const a = S.OBJ[k].fam || 'esya'; (fam[a] = fam[a] || []).push(k); });
-        Object.keys(fam).forEach((a) => b.gruplar.push({
-          ad: NESNE_AILE[a] || a,
-          sekiller: fam[a].map((k) => ({ id: 'nesne-' + k, ad: S.OBJ[k].name, f: { obj: k } })),
-        }));
-      } else {
-        takimlar.forEach((t) => {
-          const v = S.SET[t], keys = Array.isArray(v) ? v : Object.values(v);
-          b.gruplar.push({ ad: takimlar.length > 1 ? (TAKIM_ADI[t] || t) : '', sekiller: keys.map(sekil) });
-        });
+    const goren = new Set();
+    _bolumler = Object.keys(S.GRUP).map((key) => {
+      const G = S.GRUP[key], b = { key: key, ad: cat(key), grup: G.ad, kullanim: 'Şekil grubu: ' + G.ad, gruplar: [] };
+      const tk = G.takim || [];
+      tk.forEach((t) => {
+        const v = S.SET[t], keys = Array.isArray(v) ? v : Object.values(v);
+        keys.forEach((k) => goren.add(k));
+        b.gruplar.push({ ad: tk.length > 1 || G.nesne ? (TAKIM_ADI[t] || t) : '', sekiller: keys.map(sekil) });
+      });
+      if (G.nesne) {
+        G.nesne.forEach((k) => goren.add('nesne-' + k));
+        b.gruplar.push({ ad: tk.length || G.param ? 'Kil resimler' : '', sekiller: G.nesne.filter((k) => S.OBJ[k]).map(nesne) });
       }
       return b;
     });
+    const yok = { key: 'yok', ad: 'Hiçbir oyunda çıkmayanlar', kullanim: 'Eskiden kullanılan ya da yedekte duran şekiller', gruplar: [] };
+    const sek = Object.keys(S.SHAPES).filter((k) => !goren.has(k));
+    if (sek.length) yok.gruplar.push({ ad: 'Şekiller', sekiller: sek.map(sekil) });
+    const fam = {};
+    Object.keys(S.OBJ).filter((k) => !goren.has('nesne-' + k)).forEach((k) => { const a = S.OBJ[k].fam || 'esya'; (fam[a] = fam[a] || []).push(k); });
+    Object.keys(fam).forEach((a) => yok.gruplar.push({ ad: 'Kil: ' + (NESNE_AILE[a] || a), sekiller: fam[a].map(nesne) }));
+    if (yok.gruplar.length) _bolumler.push(yok);
     return _bolumler;
   }
   function tumSekiller() {
@@ -237,7 +223,7 @@
       }).join('');
       if (yalnizKarar && !ic && !(bn && bn.not)) return;
       h += '<section class="sg-bolum" id="b-' + b.key + '"><h2>' + esc(b.ad) + '</h2>' +
-        (b.kullanim ? '<p class="sg-alt">Kullanıldığı yer: ' + esc(b.kullanim) + '</p>' : '') +
+        (b.kullanim ? '<p class="sg-alt">' + esc(b.kullanim) + '</p>' : '') +
         '<label class="sg-aciklama">Bölüm açıklaması<textarea rows="2" data-bolum="' + b.key + '" placeholder="Bu bölümle ilgili genel notun…">' + esc(bn ? bn.not : '') + '</textarea></label>' +
         ic + '</section>';
     });

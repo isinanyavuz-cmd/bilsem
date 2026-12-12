@@ -147,7 +147,7 @@
     fasulye: { name: 'fasulye', gen: 'fasulyenin', abl: 'fasulyeden', sym: 360, chiral: true, d: '<path d="M-9.7 -38.5Q-4.3 -39 -1.3 -38.9Q1.7 -38.7 4.6 -38.1Q7.5 -37.4 10.8 -35.4Q14.2 -33.3 16.4 -31.1Q18.6 -28.9 20.7 -25.9Q22.8 -22.9 23.9 -20.5Q24.9 -18.1 25.8 -14.2Q26.8 -10.3 27 -6.3Q27.2 -2.3 26.9 0.9Q26.5 4 25.5 8.1Q24.4 12.2 22.3 17Q20.2 21.7 18.7 24Q17.1 26.4 14 29.3Q10.9 32.2 7.3 34.3Q3.8 36.4 1.3 37.4Q-1.2 38.3 -5.3 38.6Q-9.5 38.9 -12.9 38.2Q-16.3 37.4 -18.9 36Q-21.4 34.5 -23.3 32.2Q-25.2 29.9 -26.2 27.5Q-27.1 25.1 -27.1 23.7Q-27.1 22.2 -26.4 20.6Q-25.6 18.9 -21.8 14.2L-17.4 8.6Q-13.6 3.9 -12.6 2Q-11.6 0 -11.9 -2.5Q-12.2 -5.1 -13.5 -8Q-14.8 -10.9 -16.1 -12.8Q-17.4 -14.7 -20.8 -18Q-24.3 -21.3 -24.8 -22.6Q-25.4 -24 -25.5 -25.5Q-25.5 -27 -24.5 -29.8Q-23.6 -32.6 -21.9 -34.3Q-20.3 -36 -17.7 -37Q-15 -38 -9.7 -38.5Z"/>' },
     virgul: { name: 'virgül', gen: 'virgülün', abl: 'virgülden', sym: 360, chiral: true, d: '<path d="M-24.9 38.9L-23.4 37.5Q-19 33.5 -16.9 31Q-14.9 28.6 -13.5 26.5Q-12.2 24.4 -11.1 21.6Q-10 18.8 -9.7 16.2Q-9.5 13.5 -10 11.4Q-10.5 9.3 -11.6 7.3Q-12.7 5.3 -16.6 1.6L-16.5 1.2L-16.8 0.8Q-20.3 -4.1 -21.5 -7.6Q-22.7 -11.1 -22.8 -14.5Q-22.9 -17.9 -21.9 -21.3Q-21 -24.7 -19.7 -27.1Q-18.3 -29.5 -15.7 -32Q-13.2 -34.5 -10 -36.1Q-6.8 -37.8 -3.5 -38.4Q-0.3 -39 3.4 -38.6Q7.2 -38.2 10.1 -37.1Q13 -35.9 15.3 -34.2Q17.6 -32.4 19.6 -29.9Q21.6 -27.3 22.7 -24.8Q23.8 -22.4 24.3 -19.7Q24.8 -16.9 24.9 -13.4Q25 -9.8 24.4 -5.6Q23.8 -1.4 23.1 0.9Q22.3 3.2 20.3 7.2Q18.4 11.1 15.5 14.7Q12.7 18.3 10.8 20.2Q8.8 22 5.3 24.7Q1.8 27.3 -1.5 29.3Q-4.8 31.2 -9.5 33.3Q-14.2 35.5 -19.9 37.3Z"/>' },
     leke: { name: 'leke', gen: 'lekenin', abl: 'lekeden', sym: 360, chiral: true, d: '<path d="M17 35.4Q14 35.5 8.5 33.2L8 33Q2.5 30.6 0.5 30.4Q-1.4 30.2 -2.7 30.6Q-4 31 -7.3 33.6Q-10.6 36.2 -12.6 36.9Q-14.7 37.6 -18.2 36.2Q-21.6 34.8 -24.7 32.3Q-27.9 29.7 -28.8 27.4Q-29.8 25.1 -27.7 19.5L-27.3 18.2Q-25.2 12.5 -25.2 10.8Q-25.2 9 -26.3 7.6Q-27.3 6.1 -32.2 2.9Q-37.2 -0.4 -37.9 -1.3Q-38.6 -2.2 -38.8 -3.3Q-39 -4.5 -38.6 -6.7Q-38.3 -8.9 -37.4 -11.4Q-36.5 -13.8 -33.6 -18.2Q-30.7 -22.6 -28.6 -23.6Q-26.5 -24.6 -21.4 -23.3Q-16.4 -22.1 -14.5 -22.3Q-12.6 -22.5 -11.2 -23.7Q-9.8 -24.9 -6.9 -29.4Q-4.1 -34 -3 -35.1Q-1.9 -36.3 -0.2 -36.9Q1.5 -37.6 3.3 -37.3Q5.1 -37 8.7 -35.4Q12.2 -33.7 14.7 -31.7Q17.2 -29.7 18.2 -27.8Q19.3 -25.9 20.4 -21.3Q21.6 -16.7 22.5 -15.3Q23.4 -14 24.7 -13.2Q25.9 -12.4 30.2 -11.4Q34.5 -10.4 35.9 -9.6Q37.3 -8.8 37.9 -7.5Q38.6 -6.1 38.8 -3.9Q39 -1.7 38.7 1.1Q38.4 3.9 37.5 6.9Q36.6 9.8 35.2 11.5Q33.7 13.2 29.3 14.9Q24.8 16.5 23.5 17.5Q22.2 18.6 21.4 20.6Q20.6 22.5 19.7 27.6Q18.9 32.6 17 35.4Z"/>' },
-    // calgi (Farklı Olan: çalgılar)
+    // calgi (Görsel Hafıza: çalgılar)
     gitar: { name: 'gitar', gen: 'gitarın', abl: 'gitardan', sym: 360, img: { renk: null, dolgu: ['bos', 'cizgi'] } },
     davul: { name: 'davul', gen: 'davulun', abl: 'davuldan', sym: 360, img: { renk: null, dolgu: [] } },
     trompet: { name: 'trompet', gen: 'trompetin', abl: 'trompetten', sym: 360, chiral: true, img: { renk: null, dolgu: [] } },
@@ -155,6 +155,12 @@
     arp: { name: 'arp', gen: 'arpın', abl: 'arptan', sym: 360, chiral: true, img: { renk: null, dolgu: ['bos', 'cizgi', 'duz'], ic: [-1.8, 0] } },
     marakas: { name: 'marakas', gen: 'marakasın', abl: 'marakastan', sym: 360, img: { renk: null, dolgu: ['bos', 'cizgi', 'duz'], ic: [2.2, -17.3] } },
     ksilofon: { name: 'ksilofon', gen: 'ksilofonun', abl: 'ksilofondan', sym: 360, chiral: true, img: { renk: null, dolgu: [] } },
+    // calgi, 2026-12-12 eklenenler (Görsel Hafıza'nın grubu: bir soruda 11 ayrı resim gerekir)
+    keman: { name: 'keman', gen: 'kemanın', abl: 'kemandan', sym: 360, chiral: true, img: { renk: null, dolgu: [] } },
+    flut: { name: 'flüt', gen: 'flütün', abl: 'flütten', sym: 360, img: { renk: null, dolgu: [] } },
+    akordeon: { name: 'akordeon', gen: 'akordeonun', abl: 'akordeondan', sym: 360, img: { renk: null, dolgu: [] } },
+    zil: { name: 'zil', gen: 'zilin', abl: 'zilden', sym: 360, img: { renk: null, dolgu: [] } },
+    tef: { name: 'tef', gen: 'tefin', abl: 'teften', sym: 360, img: { renk: null, dolgu: [] } },
     // deniz (Farklı Olan: deniz canlıları)
     yengec: { name: 'yengeç', gen: 'yengecin', abl: 'yengeçten', sym: 360, img: { renk: null, dolgu: ['bos', 'cizgi', 'duz'], ic: [-0.2, 7.4] } },
     ahtapot: { name: 'ahtapot', gen: 'ahtapotun', abl: 'ahtapottan', sym: 360, img: { renk: null, dolgu: ['bos', 'cizgi', 'duz'], ic: [-0.3, -14.9] } },
@@ -162,6 +168,51 @@
     denizati: { name: 'denizatı', gen: 'denizatının', abl: 'denizatından', sym: 360, chiral: true, img: { renk: null, dolgu: [] } },
     balina: { name: 'balina', gen: 'balinanın', abl: 'balinadan', sym: 360, chiral: true, img: { renk: null, dolgu: ['bos', 'cizgi', 'duz'], ic: [-14.3, 2.1] } },
     denizanasi: { name: 'denizanası', gen: 'denizanasının', abl: 'denizanasından', sym: 360, img: { renk: null, dolgu: ['bos', 'cizgi', 'duz'], ic: [0, -17] } },
+    // deniz, 2026-12-12 eklenenler (Farklı Olan yalnız deniz canlıları olunca). yonlu: dönünce yönü açıkça değişir
+    yunus: { name: 'yunus', gen: 'yunusun', abl: 'yunustan', sym: 360, chiral: true, yonlu: true, img: { renk: null, dolgu: ['bos', 'cizgi'] } },
+    kopekbaligi: { name: 'köpekbalığı', gen: 'köpekbalığının', abl: 'köpekbalığından', sym: 360, chiral: true, yonlu: true, img: { renk: null, dolgu: ['bos', 'cizgi'] } },
+    kaplumbagadeniz: { name: 'deniz kaplumbağası', gen: 'deniz kaplumbağasının', abl: 'deniz kaplumbağasından', sym: 360, yonlu: true, img: { renk: null, dolgu: ['bos', 'cizgi', 'duz'], ic: [-1.3, 0.3] } },
+    fok: { name: 'fok', gen: 'fokun', abl: 'foktan', sym: 360, chiral: true, yonlu: true, img: { renk: null, dolgu: ['bos', 'cizgi'] } },
+    palyacobaligi: { name: 'palyaço balığı', gen: 'palyaço balığının', abl: 'palyaço balığından', sym: 360, chiral: true, yonlu: true, img: { renk: null, dolgu: ['bos', 'cizgi', 'duz'], ic: [0.7, -1.7] } },
+    // atölye eşyası (Sayı Makinesi: içine küçük şekil konanlar, 2026-12-12)
+    aletcantasi: { name: 'alet çantası', gen: 'alet çantasının', abl: 'alet çantasından', sym: 360, img: { renk: null, dolgu: ['duz'], ic: [-0.3, 2.0] } },
+    tabela: { name: 'tabela', gen: 'tabelanın', abl: 'tabeladan', sym: 360, img: { renk: null, dolgu: ['duz'], ic: [0, -12.1] } },
+    pil: { name: 'pil', gen: 'pilin', abl: 'pilden', sym: 360, img: { renk: null, dolgu: ['duz'], ic: [-3, -0.3] } },
+    mezura: { name: 'mezura', gen: 'mezuranın', abl: 'mezuradan', sym: 360, chiral: true, img: { renk: null, dolgu: ['duz'], ic: [-11.1, -0.3] } },
+    // meyve (Meyveli İşlem: meyveler, 2026-12-12; yalnız kendi renginde resim)
+    elma: { name: 'elma', gen: 'elmanın', abl: 'elmadan', dat: 'elmaya', sym: 360, img: { renk: ['red'], dolgu: [] } },
+    muz: { name: 'muz', gen: 'muzun', abl: 'muzdan', dat: 'muza', sym: 360, img: { renk: ['yellow'], dolgu: [] } },
+    uzum: { name: 'üzüm', gen: 'üzümün', abl: 'üzümden', dat: 'üzüme', sym: 360, img: { renk: ['purple'], dolgu: [] } },
+    cilek: { name: 'çilek', gen: 'çileğin', abl: 'çilekten', dat: 'çileğe', sym: 360, img: { renk: ['red'], dolgu: [] } },
+    portakal: { name: 'portakal', gen: 'portakalın', abl: 'portakaldan', dat: 'portakala', sym: 360, img: { renk: ['orange'], dolgu: [] } },
+    karpuz: { name: 'karpuz', gen: 'karpuzun', abl: 'karpuzdan', dat: 'karpuza', sym: 360, img: { renk: ['green'], dolgu: [] } },
+    kiraz: { name: 'kiraz', gen: 'kirazın', abl: 'kirazdan', dat: 'kiraza', sym: 360, img: { renk: ['red'], dolgu: [] } },
+    armut: { name: 'armut', gen: 'armudun', abl: 'armuttan', dat: 'armuda', sym: 360, img: { renk: ['yellow'], dolgu: [] } },
+    // yem (Ok Yolu: hayvan başları ve yemleri, 2026-12-12; yalnız kendi renginde resim)
+    tavsanbas: { name: 'tavşan', gen: 'tavşanın', abl: 'tavşandan', dat: 'tavşana', sym: 360, img: { renk: ['purple'], dolgu: [] } },
+    farebas: { name: 'fare', gen: 'farenin', abl: 'fareden', dat: 'fareye', sym: 360, img: { renk: ['blue'], dolgu: [] } },
+    kedibas: { name: 'kedi', gen: 'kedinin', abl: 'kediden', dat: 'kediye', sym: 360, img: { renk: ['orange'], dolgu: [] } },
+    kurbagabas: { name: 'kurbağa', gen: 'kurbağanın', abl: 'kurbağadan', dat: 'kurbağaya', sym: 360, img: { renk: ['green'], dolgu: [] } },
+    ayibas: { name: 'ayı', gen: 'ayının', abl: 'ayıdan', dat: 'ayıya', sym: 360, img: { renk: ['red'], dolgu: [] } },
+    havuc: { name: 'havuç', gen: 'havucun', abl: 'havuçtan', dat: 'havuca', sym: 360, img: { renk: ['orange'], dolgu: [] } },
+    peynir: { name: 'peynir', gen: 'peynirin', abl: 'peynirden', dat: 'peynire', sym: 360, img: { renk: ['yellow'], dolgu: [] } },
+    misir: { name: 'mısır', gen: 'mısırın', abl: 'mısırdan', dat: 'mısıra', sym: 360, img: { renk: ['yellow'], dolgu: [] } },
+    bal: { name: 'bal', gen: 'balın', abl: 'baldan', dat: 'bala', sym: 360, img: { renk: ['orange'], dolgu: [] } },
+    ekmek: { name: 'ekmek', gen: 'ekmeğin', abl: 'ekmekten', dat: 'ekmeğe', sym: 360, img: { renk: ['orange'], dolgu: [] } },
+    // tasit (Döndürme: yandan taşıtlar (sağa bakar), 2026-12-12; yalnız kendi renginde resim)
+    araba: { name: 'araba', gen: 'arabanın', abl: 'arabadan', dat: 'arabaya', sym: 360, chiral: true, img: { renk: ['red'], dolgu: [] } },
+    otobus: { name: 'otobüs', gen: 'otobüsün', abl: 'otobüsten', dat: 'otobüse', sym: 360, chiral: true, img: { renk: ['yellow'], dolgu: [] } },
+    kamyon: { name: 'kamyon', gen: 'kamyonun', abl: 'kamyondan', dat: 'kamyona', sym: 360, chiral: true, img: { renk: ['blue'], dolgu: [] } },
+    tren: { name: 'tren', gen: 'trenin', abl: 'trenden', dat: 'trene', sym: 360, chiral: true, img: { renk: ['green'], dolgu: [] } },
+    bisiklet: { name: 'bisiklet', gen: 'bisikletin', abl: 'bisikletten', dat: 'bisiklete', sym: 360, chiral: true, img: { renk: ['purple'], dolgu: [] } },
+    helikopter: { name: 'helikopter', gen: 'helikopterin', abl: 'helikopterden', dat: 'helikoptere', sym: 360, chiral: true, img: { renk: ['orange'], dolgu: [] } },
+    gemi: { name: 'gemi', gen: 'geminin', abl: 'gemiden', dat: 'gemiye', sym: 360, chiral: true, img: { renk: ['blue'], dolgu: [] } },
+    // ciftlik (Ayna Görüntüsü: yandan çiftlik hayvanları (sağa bakar), 2026-12-12; yalnız kendi renginde resim)
+    inek: { name: 'inek', gen: 'ineğin', abl: 'inekten', dat: 'ineğe', sym: 360, chiral: true, img: { renk: ['blue'], dolgu: [] } },
+    koyun: { name: 'koyun', gen: 'koyunun', abl: 'koyundan', dat: 'koyuna', sym: 360, chiral: true, img: { renk: ['purple'], dolgu: [] } },
+    tavuk: { name: 'tavuk', gen: 'tavuğun', abl: 'tavuktan', dat: 'tavuğa', sym: 360, chiral: true, img: { renk: ['orange'], dolgu: [] } },
+    keci: { name: 'keçi', gen: 'keçinin', abl: 'keçiden', dat: 'keçiye', sym: 360, chiral: true, img: { renk: ['green'], dolgu: [] } },
+    esek: { name: 'eşek', gen: 'eşeğin', abl: 'eşekten', dat: 'eşeğe', sym: 360, chiral: true, img: { renk: ['yellow'], dolgu: [] } },
     // oyun (Mini Sudoku: satranç taşları; her taşın yalnız kendi renginde resmi var)
     at: { name: 'at', gen: 'atın', abl: 'attan', sym: 360, chiral: true, img: { renk: ['red'], dolgu: [] } },
     filtasi: { name: 'fil', gen: 'filin', abl: 'filden', sym: 360, img: { renk: ['blue'], dolgu: [] } },
@@ -170,6 +221,21 @@
     vezir: { name: 'vezir', gen: 'vezirin', abl: 'vezirden', sym: 360, img: { renk: ['purple'], dolgu: [] } },
     sah: { name: 'şah', gen: 'şahın', abl: 'şahtan', sym: 360, img: { renk: ['orange'], dolgu: [] } },
   };
+  /* Şekil Tablosu'nun kendi takımı (2026-12-12): beşgen, altıgen, baklava ve bunlar. Vektör; dolgu, kenar, döndürme serbest. */
+  Object.assign(Y, {
+    kalkan: { name: 'kalkan', gen: 'kalkanın', abl: 'kalkandan', sym: 360, d: '<path d="M-30 -36H30V-4C30 18 14 32 0 40C-14 32 -30 18 -30 -4Z"/>' },
+    yildiz6: { name: 'altı köşeli yıldız', gen: 'altı köşeli yıldızın', abl: 'altı köşeli yıldızdan', sym: 180, d: '<polygon points="0,-40 11,-19.1 34.6,-20 22,0 34.6,20 11,19.1 0,40 -11,19.1 -34.6,20 -22,0 -34.6,-20 -11,-19.1"/>' },
+    yonca: { name: 'yonca', gen: 'yoncanın', abl: 'yoncadan', sym: 90, d: '<path d="M0 -11A16 16 0 1 1 11 0A16 16 0 1 1 0 11A16 16 0 1 1 -11 0A16 16 0 1 1 0 -11Z"/>' },
+    cati: { name: 'çatı', gen: 'çatının', abl: 'çatıdan', sym: 360, d: '<path d="M0 -38L36 4V30L0 -10L-36 30V4Z"/>' },
+    kule: { name: 'kule', gen: 'kulenin', abl: 'kuleden', sym: 360, d: '<path d="M-20 38V-6C-20 -26 -10 -36 0 -40C10 -36 20 -26 20 -6V38Z"/>' },
+    // Desen Tamamlama'nın duvar kâğıdı motifleri (2026-12-12); geometrisi js/gen-sinif3.js GEO ile aynı
+    oval: { name: 'oval', gen: 'ovalin', abl: 'ovalden', sym: 180, d: '<ellipse rx="38" ry="26"/>' },
+    yildiz4: { name: 'dört köşeli yıldız', gen: 'dört köşeli yıldızın', abl: 'dört köşeli yıldızdan', sym: 90, d: '<polygon points="0,-40 11,-11 40,0 11,11 0,40 -11,11 -40,0 -11,-11"/>' },
+    cicek5: { name: 'çiçek', gen: 'çiçeğin', abl: 'çiçekten', sym: 360, d: '<polygon points="0,-38 3.8,-36.1 6.5,-30.8 7.7,-23.8 7.5,-16.9 6.9,-11.9 7.1,-9.7 9.2,-10.2 13.7,-12.4 20.2,-14.7 27.3,-15.7 33.1,-14.7 36.1,-11.7 35.5,-7.5 31.3,-3.3 25,0 18.4,1.9 13.4,2.9 11.4,3.7 12.6,5.6 16,9.2 20.2,14.7 23.4,21.1 24.3,26.9 22.3,30.7 18.1,31.4 12.8,28.8 7.7,23.8 3.8,18.1 1.4,13.7 0,12 -1.4,13.7 -3.8,18.1 -7.7,23.8 -12.8,28.8 -18.1,31.4 -22.3,30.7 -24.3,26.9 -23.4,21.1 -20.2,14.7 -16,9.3 -12.6,5.6 -11.4,3.7 -13.4,2.9 -18.4,1.9 -25,0 -31.3,-3.3 -35.5,-7.5 -36.1,-11.7 -33.1,-14.7 -27.3,-15.7 -20.2,-14.7 -13.7,-12.4 -9.2,-10.2 -7.1,-9.7 -6.9,-11.9 -7.5,-16.9 -7.7,-23.8 -6.5,-30.8 -3.8,-36.1"/>' },
+    simit: { name: 'simit', gen: 'simidin', abl: 'simitten', sym: 90, d: '<path fill-rule="evenodd" d="M-36 0A36 36 0 1 0 36 0A36 36 0 1 0 -36 0ZM-16 0A16 16 0 1 0 16 0A16 16 0 1 0 -16 0Z"/>' },
+    mercek: { name: 'mercek', gen: 'merceğin', abl: 'mercekten', sym: 180, d: '<path d="M0 -40A48 48 0 0 1 0 40A48 48 0 0 1 0 -40Z"/>' },
+    yelken: { name: 'yelken', gen: 'yelkenin', abl: 'yelkenden', sym: 360, chiral: true, d: '<path d="M-24 36V-40C6 -24 26 4 30 36Z"/>' },
+  });
   Object.keys(Y).forEach((k) => { S.SHAPES[k] = Y[k]; });
 
   /* Küçük boyda birbirine karışan yeni çiftler: aynı soruda birlikte kullanılmaz (S.pickShapes). */
@@ -186,15 +252,75 @@
     spor: ['lobut', 'dambil', 'kaykay', 'duduk', 'koni', 'pota', 'sopa'],   // Aynısını Bul
     alet: ['cekic', 'tornavida', 'testere', 'vida', 'fis', 'firca', 'somunanahtari', 'makas', 'matkap'],   // Sayı Makinesi: aletler
     tirmik: ['tirmik2', 'tirmik3', 'tirmik4', 'tirmik5'],   // Sayı Makinesi: diş sayısı bir bir artan zincir
-    kap: ['yastik', 'etiket', 'bilet', 'konusma', 'klasor'],   // Sayı Makinesi: içine küçük şekil sığanlar
+    kap: ['aletcantasi', 'tabela', 'pil', 'mezura'],   // Sayı Makinesi: içine küçük şekil sığan atölye eşyaları (2026-12-12; eskiden yastık, etiket, bilet, konuşma balonu, klasör)
     aynaTam: ['papatya', 'tekerlek', 'pul'],   // Ayna Görüntüsü: aynada aynı kalanlar
     aynaDik: ['mum', 'capa', 'lale', 'dondurma', 'lamba', 'kardanadam', 'ucak', 'kelebek'],   // Ayna Görüntüsü: başı ve ayağı belli, sağı solu eş olanlar
     geoA: ['dikdortgen', 'yamuk', 'sekizgen', 'kapi', 'okucu', 'ceyrek', 'pirilti'],   // Şekil Benzetmesi
     basamak: ['basamak3', 'basamak4', 'basamak5', 'basamak6'],   // Şekil Benzetmesi: basamak sayısı bir bir artan zincir
     duz: ['paralelkenar', 'dikucgen', 'tsekli', 'zsekli', 'kesikkare', 'hsekli', 'flama'],   // Şekil Benzetmesi: düz kenarlılar
     yuvarlak: ['fistik', 'yumurta', 'kapsul', 'fasulye', 'virgul', 'leke'],   // Şekil Benzetmesi: yuvarlaklar
-    calgi: ['gitar', 'davul', 'trompet', 'saksafon', 'arp', 'marakas', 'ksilofon'],   // Farklı Olan: çalgılar
-    deniz: ['yengec', 'ahtapot', 'karides', 'denizati', 'balina', 'denizanasi'],   // Farklı Olan: deniz canlıları
+    calgi: ['gitar', 'davul', 'trompet', 'saksafon', 'arp', 'marakas', 'ksilofon', 'keman', 'flut', 'akordeon', 'zil', 'tef'],   // Görsel Hafıza: çalgılar (2026-12-12'ye dek Farklı Olan'daydı)
+    deniz: ['yengec', 'ahtapot', 'karides', 'denizati', 'balina', 'denizanasi', 'yunus', 'kopekbaligi', 'kaplumbagadeniz', 'fok', 'palyacobaligi'],   // Farklı Olan: deniz canlıları
     oyun: { red: 'at', blue: 'filtasi', yellow: 'piyon', green: 'kale', purple: 'vezir', orange: 'sah' },   // Mini Sudoku: her rengin kendi satranç taşı
+
+    klasik: ['circle', 'square', 'triangle', 'star', 'heart', 'plus', 'moon', 'drop', 'arrow', 'pac', 'semi'],   // Şekil Örüntüsü
+    matris: ['pentagon', 'hexagon', 'diamond', 'kalkan', 'yildiz6', 'yonca', 'cati', 'kule', 'yelken'],   // Şekil Tablosu
+    yon: ['flag', 'ell'],
+    meyve: ['elma', 'muz', 'uzum', 'cilek', 'portakal', 'karpuz', 'kiraz', 'armut'],   // Meyveli İşlem
+    yem: ['tavsanbas', 'farebas', 'kedibas', 'kurbagabas', 'ayibas', 'havuc', 'peynir', 'misir', 'bal', 'ekmek'],   // Ok Yolu: ilk beşi kahraman, sonrası yem
+    tasit: ['araba', 'otobus', 'kamyon', 'tren', 'bisiklet', 'helikopter', 'gemi'],   // Döndürme
+    ciftlik: ['inek', 'koyun', 'tavuk', 'keci', 'esek'],   // Ayna Görüntüsü: yüzü hangi yana bakıyor
+    motif: ['oval', 'yildiz4', 'cicek5', 'simit', 'mercek'],   // Desen Tamamlama: duvar kâğıdı motifleri   // Döndürme: bayrak ve L şekli (yanında yöne bakan kil hayvanlar)
+  };
+
+  /* Her oyunun tek şekil grubu (Sinan 2026-12-12: "her oyun türüne bir şekil grubu, bir oyunda sadece bir şekil grubundan
+     şekiller çıksın"). takim: S.SET adları, nesne: kil resimler (js/nesne.js). Bir şekil yalnız bir grupta olur; üreteçlerin
+     çizdiği her şekil kendi oyununun grubundadır (tests/grup.test.js). Kareli şekil, harf, dilimli daire, çizgi demeti gibi
+     çizimler şekil grubuna girmez. Kil resimler yalnız Gölge Bulma'da (gölge çizimi vektör ister); panda, baykuş ve birkaç kil resim hiçbir oyunda yok. */
+  S.GRUP = {
+    pattern: { ad: 'Klasik şekiller', takim: ['klasik'] },
+    matrix: { ad: 'Köşeli şekiller', takim: ['matris'] },
+    fillgap: { ad: 'Desen motifleri', takim: ['motif'] },
+    analogy: { ad: 'Geometri', takim: ['geoA', 'duz', 'yuvarlak', 'basamak'] },
+    odd: { ad: 'Deniz canlıları', takim: ['deniz'] },
+    rotate: { ad: 'Taşıtlar', takim: ['tasit', 'yon'] },
+    mirror: { ad: 'Simetrik nesneler ve çiftlik', takim: ['aynaTam', 'aynaDik', 'ciftlik'] },
+    code: { ad: 'Dedektif', takim: ['dedektif'] },
+    machine: { ad: 'Atölye', takim: ['alet', 'tirmik', 'kap'] },
+    same: { ad: 'Spor', takim: ['spor'] },
+    diff: { ad: 'Giysiler', takim: ['giysi'] },
+    count: { ad: 'Uzay', takim: ['uzay'] },
+    sudoku: { ad: 'Satranç taşları', takim: ['oyun'] },
+    cipher: { ad: 'Gizli işaretler', takim: ['alfabe'] },
+    equiv: { ad: 'Hazine', takim: ['hazine'] },
+    balance: { ad: 'Kaplar', takim: ['kaplar'] },
+    memory: { ad: 'Çalgılar', takim: ['calgi'] },
+    path: { ad: 'Hayvanlar ve yemleri', takim: ['yem'] },
+    fruit: { ad: 'Meyveler', takim: ['meyve'] },
+    // Gölge Bulma kil resimlerin hepsini kullanır (gölge çizimi vektör ister); param: üreteçle çizilen siluetler (S.Obj.PARAM)
+    shadow: { ad: 'Kil resimler', nesne: ['balik', 'kus', 'salyangoz', 'kaplumbaga', 'ordek', 'fil', 'tavsan', 'fare', 'ayi', 'kedi', 'kurbaga', 'aslan',
+      'elma', 'uzum', 'cilek', 'armut', 'havuc', 'mantar', 'agac', 'cam', 'cicek', 'gunes', 'bulut', 'simsek', 'yaprak', 'kar', 'yildiz', 'ay',
+      'ev', 'anahtar', 'fincan', 'balon', 'roket', 'can', 'yelkenli', 'araba', 'sapka', 'hediye', 'semsiye', 'peynir'], param: ['kaktus', 'tac', 'disli', 'dugme', 'evler'] },
+  };
+  /* Resim şekilleri kil resim gibi kullanmak (Görsel Hafıza, Meyveli İşlem, Ok Yolu; 2026-12-12): her şekil kendi renginde
+     (img.yerli, yoksa resmi olan ilk renk, yoksa takımdaki sırasına göre). S.Obj ile aynı çağrılar: at, atC, icon, opt, pick. */
+  const yerli = (k) => { const im = S.SHAPES[k].img; return (im && (im.yerli || (im.renk && im.renk[0]))) || S.COLOR_IDS[Object.keys(S.SHAPES).indexOf(k) % 6]; };
+  const fg = (k) => ({ shape: k, color: yerli(k) });
+  S.Img = {
+    renk: yerli,
+    at: (k, x, y, s) => S.figAt(fg(k), x, y, s),
+    atC: (k, cx, cy, s) => S.figAt(fg(k), cx - s / 2, cy - s / 2, s),
+    icon: (k) => '<svg class="ob-in" viewBox="0 0 100 100" aria-label="' + S.SHAPES[k].name + '" role="img">' + S.fig(fg(k)) + '</svg>',
+    opt: (k) => ({ html: S.figSvg(fg(k)), key: 's' + k }),
+    pick: (rng, pool, n) => S.pickShapes(rng, pool, n),
+  };
+
+  /* Oyunun grubundaki şekil kimlikleri: { sekil: [SHAPES anahtarları], nesne: [kil kimlikleri] } */
+  S.grupSekilleri = function (oyun) {
+    const g = S.GRUP[oyun];
+    if (!g) return { sekil: [], nesne: [] };
+    const sekil = [];
+    (g.takim || []).forEach((t) => { const v = S.SET[t]; (Array.isArray(v) ? v : Object.values(v)).forEach((k) => sekil.push(k)); });
+    return { sekil: sekil, nesne: (g.nesne || []).concat(g.param || []) };
   };
 })();

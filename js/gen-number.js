@@ -133,14 +133,13 @@
   };
 
   /* ---------- Meyveli İşlem ---------- */
-  /* Kil nesne seti (js/nesne.js): Kolay ve Orta'da meyve, Zor'da oyuncak ve doğa resimleri de karışır. Aynı soruda iki kırmızı meyve
-     (elma, çilek, kiraz) birlikte gelmez. */
-  const FRUITS = ['elma', 'muz', 'uzum', 'cilek', 'portakal', 'karpuz', 'kiraz', 'armut'];
-  const TOYS = ['top', 'balon', 'hediye', 'roket', 'gunes', 'cicek', 'yildiz', 'ay', 'simsek', 'can'];
+  /* Meyveler: oyunun tek şekil grubu (S.SET.meyve, Canva resimleri, kendi renklerinde; 2026-12-12). Eskiden kil meyveler,
+     Zor'da oyuncak ve doğa resimleri de karışırdı. Kırmızı üç meyve biçimce ayrı çizildi, birlikte gelebilir. */
+  const FRUITS = S.SET.meyve;
 
   function eqHtml(lines, fr) {
     const tok = (t) => {
-      if (fr[t]) return '<span class="eq-em">' + S.Obj.icon(fr[t]) + '</span>';
+      if (fr[t]) return '<span class="eq-em">' + S.Img.icon(fr[t]) + '</span>';
       if (t === '?') return '<span class="eq-q">?</span>';
       if (t === '+' || t === '−' || t === '=') return '<span class="eq-op">' + t + '</span>';
       return '<span class="eq-n">' + t + '</span>';
@@ -149,14 +148,13 @@
   }
 
   B.GEN.fruit = function (rng, level) {
-    const mixed = level >= 3;
-    const q = { prompt: mixed ? 'Her resim bir sayıyı gösteriyor. Soru işaretinin yerine hangi sayı gelmeli?' : 'Her meyve bir sayıyı gösteriyor. Soru işaretinin yerine hangi sayı gelmeli?' };
-    const f = mixed ? S.Obj.pick(rng, FRUITS.concat(TOYS), 4) : S.Obj.pick(rng, FRUITS, 4), fr = { A: f[0], B: f[1], C: f[2], D: f[3] };
+    const q = { prompt: 'Her meyve bir sayıyı gösteriyor. Soru işaretinin yerine hangi sayı gelmeli?' };
+    const f = S.Img.pick(rng, FRUITS, 4), fr = { A: f[0], B: f[1], C: f[2], D: f[3] };
     const vmax = [0, 5, 6, 6, 7][level], v = rng.sample(Array.from({ length: vmax }, (_, i) => i + 1), 4);   // kâğıt kalem gerekmesin
     let a = v[0], b = v[1], c = v[2], d = v[3];
     let lines, ans, why, prefer;
     const kind = rng.pick([null, ['chain', 'sum', 'triple'], ['all', 'sub', 'elim'], ['ikili', 'kat', 'mix'], ['tri', 'ratio', 'swap', 'sumdiff', 'four', 'geri']][level]);   // iki bilinmeyenli denklem (swap, sumdiff) 3. sınıf için ağır: yalnız 4. kademede
-    const A = S.Obj.icon(fr.A), Bq = S.Obj.icon(fr.B), C = S.Obj.icon(fr.C), D = S.Obj.icon(fr.D);
+    const A = S.Img.icon(fr.A), Bq = S.Img.icon(fr.B), C = S.Img.icon(fr.C), D = S.Img.icon(fr.D);
 
     if (kind === 'chain') {
       lines = [['A', '+', 'A', '=', 2 * a], ['A', '+', 'B', '=', a + b], ['B', '+', 'C', '=', b + c], ['C', '=', '?']];
@@ -270,14 +268,10 @@
     return seq.map((k, i) => S.tile(x0 + i * (s + 6), y0, s) + S.figAt(syms[k], x0 + i * (s + 6) + 4, y0 + 4, s - 8)).join('');
   }
 
-  const CODE_OBJ = ['elma', 'muz', 'uzum', 'cilek', 'portakal', 'armut', 'havuc', 'gunes', 'bulut', 'simsek', 'yaprak', 'cicek', 'agac', 'kar', 'mantar'];
   B.GEN.code = function (rng, level) {
     const n = level === 1 ? 4 : level === 2 ? 5 : 6;
     let syms;
-    if (level === 1 && rng.chance(0.4)) {
-      // kil meyve ve doğa resimleri (WPPSI "Hayvan Kodlama" benzeri); benzer nesneler (kırmızı meyveler, ağaç-çam) birlikte gelmez
-      syms = S.Obj.pick(rng, CODE_OBJ, n).map((id) => ({ obj: id }));
-    } else if (level === 1) {
+    if (level === 1) {   // eskiden Kolay'da kil meyve ve doğa resimleri de vardı; 2026-12-12'den beri yalnız oyunun grubu (dedektif)
       const sh = S.pickShapes(rng, S.SET.dedektif, n), co = rng.sample(COL, n);   // bölümün kendi takımı (dedektif); göz-gözlük birlikte gelmez
       syms = sh.map((s, i) => ({ shape: s, color: co[i] }));
     } else {

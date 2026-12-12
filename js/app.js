@@ -2,6 +2,10 @@
 (function () {
   'use strict';
   const B = window.Bilsem, S = B.Shapes, Store = B.Store, U = B.StoreUtil, Span = B.Span;
+  /* Enes'in gördüğü şekiller kil stilinde (Sinan 2026-12-12: "ana sayfa şekil gruplarını kil olarak değiştir, Enes'in göreceklerini").
+     Kil çizimi olan şekil assets/stil/kil/ altından gelir, olmayan düz görünümde kalır (js/shapes.js RESIM.stil). Deneme modu
+     üreteçleri kendi seçimiyle sarar (js/deneme-modu.js), tek dosya önizlemede gömülü düz resimler kullanılır. */
+  S.RESIM.stil = S.RESIM.stil || 'kil';
   const app = document.getElementById('app');
   const rng = new B.RNG((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
   const LETTERS = ['A', 'B', 'C', 'D'];
@@ -127,9 +131,9 @@
     matrix: () => S.tile(8, 8, 40) + S.figAt(F('triangle', 'green'), 8, 8, 40) + S.tile(52, 8, 40) + S.figAt(F('triangle', 'orange'), 52, 8, 40) +
       S.tile(8, 52, 40) + S.figAt(F('circle', 'green'), 8, 52, 40) + S.qtile(52, 52, 40),
     analogy: () => S.figAt(F('star', 'yellow'), 0, 22, 56) + S.arrow(56, 50, 69, 50, { w: 4 }) + S.figAt(F('star', 'yellow'), 68, 36, 28),
-    odd: () => S.figAt(F('circle', 'blue'), 6, 6, 44) + S.figAt(F('circle', 'blue'), 50, 6, 44) + S.figAt(F('circle', 'blue'), 6, 50, 44) + S.figAt(F('square', 'orange'), 50, 50, 44),
-    rotate: () => S.figAt(F('flag', 'purple'), 6, 24, 62) + S.turn(62, 48, 27, -88, 8, { w: 7 }),
-    mirror: () => S.figAt(F('flag', 'green'), 0, 22, 56) + S.mirrorLine(50, 10, 90) + S.figAt(F('flag', 'green', { mirror: true }), 44, 22, 56),
+    odd: () => S.Img.at('balina', 6, 6, 44) + S.Img.at('balina', 50, 6, 44) + S.Img.at('balina', 6, 50, 44) + S.Img.at('yengec', 50, 50, 44),
+    rotate: () => S.Img.at('araba', 4, 22, 60) + S.turn(62, 48, 27, -88, 8, { w: 7 }),
+    mirror: () => S.Img.at('tavuk', 0, 24, 52) + S.mirrorLine(50, 10, 90) + S.figAt(F('tavuk', S.Img.renk('tavuk'), { mirror: true }), 48, 24, 52),
     cubes: () => { const c = S.cubes([[2, 1], [1, 0]], 26, S.CUBE_TONES[0]); return at((100 - c.w) / 2, (100 - c.h) / 2, c.inner); },
     fillgap: () => S.Grid.draw([[1, 2, 1], [2, 1, 2], [1, 2, 0]], ['blue', 'yellow'], 10, 9, 80, { hole: { r: 2, c: 2, h: 1 } }),
     overlay: () => S.board(8, 12, 52, 52, { glass: true, rx: 8 }) + S.block(16, 20, 17, 17, 'black', { flat: true }) + '<g opacity=".86">' + S.board(40, 32, 52, 52, { glass: true, rx: 8 }) + '</g>' +
@@ -140,29 +144,29 @@
     sym: () => S.Grid.draw([[1, 0, 0, 0], [1, 1, 0, 0], [0, 1, 0, 0], [1, 0, 0, 0]], ['blue'], 10, 9, 80, { zone: (r, c) => c > 1 }) + S.dash('M50 3V97', { w: 4, dash: '8 6' }),
     fold: () => S.board(12, 22, 76, 56, { paper: true, rx: 6 }) + S.dash('M50 22V79', { dash: '6 5' }) +
       [28, 72].map((x) => '<circle cx="' + x + '" cy="40" r="7" fill="' + S.STIL.tile + '" stroke="' + S.INK + '" stroke-width="' + S.STIL.W.thin + '"/>').join(''),
-    sudoku: () => [['red', 'blue'], ['blue', 'red']].map((row, r) => row.map((col, c) => (r === 1 && c === 1 ? S.qtile(14 + c * 38, 14 + r * 38, 36) :
-      S.tile(14 + c * 38, 14 + r * 38, 36) + S.figAt(F('circle', col), 14 + c * 38, 14 + r * 38, 36))).join('')).join(''),
-    cipher: () => [['circle', 'red'], ['square', 'blue'], ['star', 'yellow']].map((c, i) => S.tile(8 + i * 28, 12, 26) + S.figAt(F(c[0], c[1]), 11 + i * 28, 15, 20)).join('') + S.arrow(50, 45, 50, 56, { w: 3.5 }) +
-      [['heart', 'green'], ['triangle', 'orange'], ['plus', 'purple']].map((c, i) => S.tile(8 + i * 28, 62, 26, { tone: 'purple' }) + S.figAt(F(c[0], c[1]), 11 + i * 28, 65, 20)).join(''),
-    equiv: () => S.figAt(F('circle', 'red'), 4, 20, 26) + S.figAt(F('circle', 'red'), 4, 52, 26) + S.label(46, 50, '=', 28) + S.figAt(F('square', 'blue'), 58, 34, 34),
+    sudoku: () => [['at', 'piyon'], ['piyon', 'at']].map((row, r) => row.map((k, c) => (r === 1 && c === 1 ? S.qtile(14 + c * 38, 14 + r * 38, 36) :
+      S.tile(14 + c * 38, 14 + r * 38, 36) + S.Img.at(k, 16 + c * 38, 16 + r * 38, 32))).join('')).join(''),
+    cipher: () => ['halka', 'hedef', 'uckol'].map((k, i) => S.tile(8 + i * 28, 12, 26) + S.Img.at(k, 10 + i * 28, 14, 22)).join('') + S.arrow(50, 45, 50, 56, { w: 3.5 }) +
+      ['carpi', 'dalga', 'zikzak'].map((k, i) => S.tile(8 + i * 28, 62, 26, { tone: 'purple' }) + S.Img.at(k, 10 + i * 28, 64, 22)).join(''),
+    equiv: () => S.Img.at('mucevher', 2, 14, 36) + S.Img.at('mucevher', 2, 50, 36) + S.label(46, 50, '=', 28) + S.Img.at('kupa', 56, 26, 46),
     stack: () => [['blue', 'M14 72L86 30'], ['yellow', 'M12 40L88 58'], ['red', 'M26 18L74 84']].map((l) => S.rope(l[1], l[0], 10)).join(''),
     numseq: () => S.tile(3, 35, 29) + S.text(17.5, 49.5, '2', 20) + S.tile(35.5, 35, 29) + S.text(50, 49.5, '4', 20) + S.qtile(68, 35, 29),
-    fruit: () => S.Obj.atC('elma', 24, 50, 40) + S.label(50, 50, '+', 26) + S.Obj.atC('muz', 76, 50, 40),
-    code: () => S.figAt(F('triangle', 'red'), 0, 27, 46) + S.label(53, 50, '=', 26) + S.text(78, 50, '7', 42),
-    same: () => { const m = [[1, 0, 2], [0, 1, 0], [2, 0, 0]], p = ['purple', 'yellow']; return S.Grid.draw(m, p, 4, 28, 44) + S.Grid.draw(m, p, 52, 28, 44); },
+    fruit: () => S.Img.atC('elma', 23, 50, 46) + S.label(50, 50, '+', 24) + S.Img.atC('muz', 77, 50, 46),
+    code: () => S.Img.at('kilit', 0, 26, 48) + S.label(53, 50, '=', 26) + S.text(78, 50, '7', 42),
+    same: () => S.tile(4, 28, 44) + S.Img.at('pota', 8, 32, 36) + S.tile(52, 28, 44) + S.Img.at('pota', 56, 32, 36),
     parts: () => [[0, 0], [1, 0], [1, 1]].map((p) => S.block(6 + p[1] * 17, 20 + p[0] * 17, 15, 15, 'red', { rx: 3, flat: true })).join('') +
       [[0, 0], [0, 1], [1, 1]].map((p) => S.block(44 + p[1] * 17, 20 + p[0] * 17, 15, 15, 'yellow', { rx: 3, flat: true })).join('') + S.label(39, 37, '+', 16) +
       [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]].map((p) => S.block(26 + p[1] * 17, 62 + p[0] * 15, 15, 13, 'purple', { rx: 3, flat: true })).join(''),
-    diff: () => S.board(4, 22, 42, 56, { rx: 7 }) + S.board(54, 22, 42, 56, { rx: 7 }) + S.figAt(F('circle', 'blue'), 9, 26, 32) + S.figAt(F('star', 'yellow'), 9, 50, 32) +
-      S.figAt(F('circle', 'blue'), 59, 26, 32) + S.figAt(F('star', 'red'), 59, 50, 32),
-    count: () => S.figAt(F('star', 'yellow'), 2, 4, 46) + S.figAt(F('star', 'yellow'), 50, 18, 46) + S.figAt(F('star', 'yellow'), 14, 50, 46),
+    diff: () => S.board(4, 22, 42, 56, { rx: 7 }) + S.board(54, 22, 42, 56, { rx: 7 }) + S.figAt(F('tisort', 'blue'), 9, 25, 32) + S.figAt(F('corap', 'yellow'), 9, 49, 32) +
+      S.figAt(F('tisort', 'blue'), 59, 25, 32) + S.figAt(F('corap', 'red'), 59, 49, 32),
+    count: () => S.Img.at('gezegen', 2, 4, 46) + S.Img.at('gezegen', 50, 18, 46) + S.Img.at('gezegen', 14, 50, 46),
     span: () => S.tile(2, 34, 30) + S.text(17, 50, '5', 22) + S.tile(35, 34, 30, { back: true }) + S.tile(68, 34, 30, { back: true }),
-    memory: () => S.tile(6, 28, 42) + S.Obj.at('kedi', 10, 32, 34) + S.qtile(52, 28, 42),
-    path: () => cmdTile(9, 12, 90) + cmdTile(53, 12, 90) + cmdTile(53, 54, 180),
-    machine: () => S.block(26, 20, 48, 56, 'purple', { rx: 12, lip: 5 }) + S.text(50, 48, '+2', 24, { fill: S.STIL.white }) + S.text(11, 49, '3', 24) + S.text(89, 49, '5', 24),
+    memory: () => S.tile(6, 28, 42) + S.Img.at('gitar', 8, 30, 38) + S.qtile(52, 28, 42),
+    path: () => S.Img.at('tavsanbas', 2, 6, 44) + cmdTile(53, 12, 90) + cmdTile(53, 54, 180) + S.Img.at('havuc', 4, 52, 42),
+    machine: () => S.block(26, 20, 48, 56, 'purple', { rx: 12, lip: 5 }) + S.Img.atC('cekic', 50, 48, 36) + S.text(11, 49, '3', 24) + S.text(89, 49, '5', 24),
     shadow: () => S.Obj.at('kedi', 2, 14, 54) + S.Obj.at('kedi', 44, 32, 54, { sil: true }),
     balance: () => '<path d="M50 30V78M34 82h32M18 24L82 38" fill="none" stroke="' + S.INK + '" stroke-width="' + S.STIL.W.bold + '" stroke-linecap="round"/>' +
-      '<circle cx="50" cy="31" r="5" fill="' + S.COLORS.yellow.fill + '" stroke="' + S.INK + '" stroke-width="' + S.STIL.W.thin + '"/>' + S.figAt(F('circle', 'red'), 4, 26, 30) + S.figAt(F('square', 'blue'), 68, 42, 28),
+      '<circle cx="50" cy="31" r="5" fill="' + S.COLORS.yellow.fill + '" stroke="' + S.INK + '" stroke-width="' + S.STIL.W.thin + '"/>' + S.Img.at('kavanoz', 4, 20, 34) + S.Img.at('kova', 66, 36, 32),
   };
   const icon = (id) => S.svg(100, 100, ICONS[id](), { cls: 'cat-svg' });
 
@@ -220,7 +224,7 @@
     stopTimers();
     ses = Object.assign({ idx: 0, startedAt: Date.now(), result: null }, s);
     const y = Store.yol(), d2 = y.duraklar[1];   // bugünün yolu: tur başlarken durak 2 neydi, bitmiş miydi
-    ses.yolBas = { key: d2 && d2.is.kind !== 'exam' ? d2.is.key : '', y2: !!(d2 && d2.tamam), bitti: y.bitti };
+    ses.yolBas = { key: d2 && d2.is.kind !== 'exam' ? d2.is.key : '', y2: !!(d2 && d2.tamam), bitti: y.bitti, ek: y.sira >= 0 && y.duraklar[y.sira].id === 'ek' };
     /* İlk kez görülen tür (önerisi 1): sorusundan önce tek ekranlık çözümlü örnek. Denemede gösterilmez (gerçek sınav gibi). */
     if (ses.mode !== 'exam') {
       const shown = {};
@@ -234,10 +238,12 @@
   const TAC = '<svg class="tac" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5 2.5 7.5l5.5 4.5L12 4.5l4 7.5 5.5-4.5-1 11z" fill="#ffc84a" stroke="#b07a10" stroke-width="1.8" stroke-linejoin="round"/><path d="M4.5 21.3h15" stroke="#b07a10" stroke-width="2.2" stroke-linecap="round"/></svg>';
   const ustaVar = (id) => B.USTA.indexOf(id) >= 0 && catStar(id) >= 3;
   const ustaOldu = (id) => !!(Store.data.cats[id] && Store.data.cats[id].usta);
-  function startPractice(id, kesif, usta) {
+  function startPractice(id, kesif, usta, kademe) {
     const n = Store.data.settings.qn;
     if (usta) { begin({ mode: 'practice', cat: id, kesif: false, usta: true, items: makeItems(B.ustaSpecs(id, n)) }); return; }
-    begin({ mode: 'practice', cat: id, kesif: !!kesif, items: makeItems(practiceSpecs(id, n)) });   // kademe seçilmez: 1-2-2, son başarıya göre kayar
+    const specs = practiceSpecs(id, n);   // kademe seçilmez: 1-2-2, son başarıya göre kayar
+    if (kademe) specs.forEach((sp) => { sp.level = kademe; });   // yalnız şekil deneme paneli (js/deneme-modu.js) kademe verir
+    begin({ mode: 'practice', cat: id, kesif: !!kesif, items: makeItems(specs) });
   }
   /* Karışık Usta (2026-12-10): taçlı türlerden 4 Usta + en zayıf türden 1 Zor, sıra karışık (Store.karisikPlan).
      Haftada bir, yolun durak 3'ünde önerilir; yıldız, rozet, unvan ve taç vermez. Rakam şeridi ve kareye dokun sorunun türüne göre aynen. */
@@ -290,6 +296,7 @@
       if (it && it.t0) it.t0 += dp;
     }
     if (span && span.t0) span.t0 += dp;
+    if (span && span.bas) span.bas += dd;
     if (memoFn) { const fn = memoFn; memoKur(fn, memoKalan); if (view === 'span' || view === 'quiz') render(); }
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) gizlen(); else gorun(); });
@@ -550,10 +557,18 @@
     const y = Store.yol(U.addDays(U.dayKey(), 1)), d2 = y.duraklar[1];
     return d2 ? 'Yarınki yolun: ısınma, sonra ' + yolKisa(d2.is) + '.' : 'Yarın deneme günü: tek iş kısa deneme.';
   }
+  /* Zorunlu günlük süre (Sinan 2026-12-12, U.GUN_DK): bugünkü etkin süre çubuğu. Süre yalnız turlarda işler. */
+  const kalanDk = (y) => Math.max(1, Math.ceil(y.kalan / 60));
+  function sureCubuk(y) {
+    const dk = Math.floor(y.sure / 60), hd = Math.round(y.hedef / 60), yuzde = Math.min(100, Math.round(100 * y.sure / y.hedef));
+    return '<div class="gun-sure' + (y.kalan ? '' : ' dolu') + '" role="img" aria-label="Bugün ' + dk + ' / ' + hd + ' dakika"><span class="gun-sure-yazi"><b>' + dk + ' / ' + hd + ' dk</b>' +
+      (y.kalan ? ' · ' + kalanDk(y) + ' dakika kaldı' : ' · bugünkü süre tamam') + '</span><span class="gun-sure-cubuk"><i style="width:' + yuzde + '%"></i></span></div>';
+  }
   function yolStrip() {
     const y = Store.yol(), d = Store.data.days[U.dayKey()] || {}, dk = Math.floor((d.sure || 0) / 60);
     const bv = Store.allPassed() ? 0 : Store.biletVar();
-    const durak = y.duraklar.map((x, i) => {
+    const ek = y.duraklar.find((x) => x.id === 'ek');
+    const durak = y.duraklar.filter((x) => x.id !== 'ek').map((x, i) => {
       const cur = i === y.sira, cls = 'durak' + (x.tamam ? ' on' : cur ? ' sira' : '');
       let alt;
       if (x.secenek) alt = cur ? '<span class="durak-sec">' + x.secenek.map((o) => '<button type="button" class="btn btn-ghost btn-sm" data-act="yol" data-key="' + o.key + '">' + yolAd(o) + '</button>').join('') + '</span>'
@@ -562,8 +577,11 @@
         (cur ? '<button type="button" class="btn btn-sun durak-git" data-act="yol" data-key="' + x.is.key + '">Başla' + I.back + '</button>' : '');
       return '<li class="' + cls + '"' + (cur ? ' aria-current="step"' : '') + '><span class="durak-no" aria-hidden="true">' + (x.tamam ? '✓' : i + 1) + '</span><span class="durak-txt"><b>' + DURAK[x.id] + '</b>' + alt + '</span></li>';
     }).join('');
-    const not = y.bitti ? 'Bugünlük tamam. ' + yarinMetni() : dk >= MOLA_DK ? 'Bugün ' + dk + ' dakika çalıştın. Mola iyi gelir!' : Store.gunIsi() === 'deneme' ? 'Bugün deneme günü: tek iş kısa deneme. Bitince bugünlük tamam.' : Store.gunIsi() ? 'Isınmadan sonra bölümler açılır.' : 'Günde 15-20 dakika yeter.';
-    return '<section class="yol' + (y.bitti ? ' yol-bitti' : '') + '" aria-label="Bugünün yolu"><h2 class="yol-baslik">Bugünün yolu</h2><ol class="duraklar duraklar-' + y.duraklar.length + '">' + durak + '</ol>' +
+    const ekHtml = ek ? '<div class="yol-ek durak sira" aria-current="step"><span class="durak-no" aria-hidden="true">+</span><span class="durak-txt"><b>Ek görev ' + ek.no + ' · süre dolana kadar</b>' +
+      '<span class="durak-alt">Duraklar bitti ama bugünkü ' + Math.round(y.hedef / 60) + ' dakika dolmadı. Şimdi bunu çöz: ' + yolAd(ek.is) + '</span>' +
+      '</span><button type="button" class="btn btn-sun durak-git" data-act="yol" data-key="' + ek.is.key + '">Başla' + I.back + '</button></div>' : '';
+    const not = y.bitti ? 'Bugünlük tamam. ' + yarinMetni() : ek ? 'Süre dolunca bugünlük tamam.' : Store.gunIsi() === 'deneme' ? 'Bugün deneme günü: önce kısa deneme, sonra süre dolana kadar ek görevler.' : Store.gunIsi() ? 'Isınmadan sonra bölümler açılır.' : dk >= MOLA_DK ? 'Bugün ' + dk + ' dakika çalıştın. Kısa bir mola iyi gelir!' : 'Günde ' + Math.round(y.hedef / 60) + ' dakika çalışıyoruz.';
+    return '<section class="yol' + (y.bitti ? ' yol-bitti' : '') + '" aria-label="Bugünün yolu"><h2 class="yol-baslik">Bugünün yolu</h2>' + sureCubuk(y) + '<ol class="duraklar duraklar-' + (y.duraklar.length - (ek ? 1 : 0)) + '">' + durak + '</ol>' + ekHtml +
       '<p class="yol-not">' + (bv ? '<span class="hedef-bilet">' + BILET + bv + ' keşif bileti</span>' : '') + '<span>' + not + '</span></p></section>';
   }
   function homeView() {
@@ -738,8 +756,14 @@
     ses = null; sheet = null;
     view = 'span';
     const set = Store.data.settings;
-    span = { g: Span.newGame(mode, set.spanStart, level || set.spanLevel), phase: 'show', number: '', askIdx: 0, typed: '', entries: [], late: [], ok: false, record: false, total: 0, t0: 0, typeTimed: set.spanTypeTimed !== false };
+    span = { g: Span.newGame(mode, set.spanStart, level || set.spanLevel), phase: 'show', number: '', askIdx: 0, typed: '', entries: [], late: [], ok: false, record: false, total: 0, t0: 0, bas: Date.now(), typeTimed: set.spanTypeTimed !== false };
     spanShow();
+  }
+  /* Sayı Hafızası oyununun süresi de günlük süreye eklenir (oyun bitince ya da çıkınca, bir kez; arka plan sayılmaz). */
+  function spanSure() {
+    if (!span || span.timed || !span.bas) return;
+    span.timed = true;
+    Store.addTime((Date.now() - span.bas) / 1000);
   }
   /* süre sayacı: gösterme ve her yazım için aynı süre (düzeye göre) */
   function spanTimer(fn) {
@@ -794,7 +818,7 @@
     Span.advance(span.g, span.ok);
     Store.spanTrial(span.ok);
     if (span.ok && Store.spanBest(span.g.level, span.g.mode, span.g.best)) span.record = true;
-    if (span.g.over) Store.spanPlayed();
+    if (span.g.over) { Store.spanPlayed(); spanSure(); }
     Store.save();
     span.phase = 'result';
     beep(span.ok ? SND.ok : SND.no);
@@ -941,6 +965,7 @@
       html += '<button type="button" class="btn btn-sun" data-act="tamam">Bugünü bitir</button>' + tekrarBtn;
     } else if (yd && !sira && !(ses.mode === 'practice' && r.unlocked && !(yd.is && yd.is.id === r.unlocked))) {
       html += (yd.secenek ? '<button type="button" class="btn btn-sun" data-act="home">Sıradaki durak: Sen seç</button>'
+        : yd.id === 'ek' ? '<button type="button" class="btn btn-sun" data-act="yol" data-key="' + yd.is.key + '">Sıradaki görev: ' + yolKisa(yd.is) + '</button>'
         : '<button type="button" class="btn btn-sun" data-act="yol" data-key="' + yd.is.key + '">Sıradaki durak: ' + yolKisa(yd.is) + '</button>') +
         tekrarBtn;
     } else if (sira) {
@@ -974,9 +999,10 @@
   function tamamView() {
     const y = Store.yol(), d = Store.data.days[U.dayKey()] || {};
     const isler = y.duraklar.map((x) => (x.secenek ? secilen(d.y3) : yolKisa(x.is)));
+    if (d.ek) isler.push(d.ek + ' ek görev');
     const liste = isler.length > 1 ? isler.slice(0, -1).join(', ') + ' ve ' + isler[isler.length - 1] : isler[0];
     return '<div class="page tamam"><div class="card tamam-kart">' + enes('selam') +
-      '<h1>Bugünlük tamam.</h1><p class="tamam-ozet">' + (isler.length === 1 ? 'Bugünün işini bitirdin: ' : (isler.length === 3 ? 'Üç' : 'İki') + ' durağı da geçtin: ') + liste + '.</p>' +
+      '<h1>Bugünlük tamam.</h1><p class="tamam-ozet">' + (y.duraklar.length === 1 && !d.ek ? 'Bugünün işini bitirdin: ' : y.duraklar.length === 1 ? 'Bugün bitirdiklerin: ' : (y.duraklar.length === 3 ? 'Üç' : 'İki') + ' durağı da geçtin: ') + liste + '.</p>' +
       '<p class="tamam-yarin">' + yarinMetni() + '</p>' +
       ((d.sure || 0) >= 60 ? '<p class="note">Bugün ' + Math.round(d.sure / 60) + ' dakika çalıştın.</p>' : '') +
       '<div class="result-actions"><button type="button" class="btn btn-sun" data-act="home">Kapat</button>' +
@@ -1023,7 +1049,7 @@
     const dk = Math.floor(Store.todayTime() / 60), pend = Store.pendingReviews().sort((a, b) => a.due.localeCompare(b.due));
     const fmtD = (k) => k.split('-').reverse().slice(0, 2).join('.');
     return '<div class="card kullanim"><h2>Doğru kullanım</h2><ul class="kullanim-list">' +
-      '<li><b>Günde 15-20 dakika, haftada 4-5 gün</b> yeterli. Uzun ve yoğun çalışma ek kazanç getirmez, isteksizlik yapabilir. Uygulama 20 dakikada mola önerir.</li>' +
+      '<li><b>Günde ' + U.GUN_DK + ' dakika, haftada 4-5 gün.</b> Bugünün yolu erken biterse uygulama günü kapatmaz; süre dolana kadar sıradaki işi ek görev olarak verir. Süre yalnız soru çözerken işler (uygulama arka plandayken saymaz). Daha uzun ve yoğun çalışma ek kazanç getirmez, isteksizlik yapabilir. Uygulama ' + MOLA_DK + ' dakikada kısa mola önerir.</li>' +
       '<li><b>Amaç soru biçimlerini tanımak ve sınavda rahat olmak.</b> MEB\'e göre hazırlıkla zekâ artmaz ve BİLSEM seçmesi bir sınav değil, bir değerlendirmedir.</li>' +
       '<li><b>Sonuca değil çabaya övgü:</b> "Ne kadar dikkatli baktın" deyin. Yıldızları ekran süresi ya da oyuncak gibi ödüllere bağlamayın.</li>' +
       '<li><b>Deneme sınavını seyrek kullanın:</b> ilk iki hafta gerekmez, sonra haftada en çok bir kısa deneme yeterli. İncelemeyi birlikte yapın.</li>' +
@@ -1353,7 +1379,7 @@
 
   /* ---------- olaylar ---------- */
   const actions = {
-    home() { abandonExam(); if (ses && !ses.result && view === 'quiz') { logTime(); Store.save(); } stopTimers(); ses = null; span = null; sheet = null; view = 'home'; homeBadges(); render(); window.scrollTo(0, 0); },
+    home() { abandonExam(); if (ses && !ses.result && view === 'quiz') { logTime(); Store.save(); } if (span && view === 'span') { spanSure(); Store.save(); } stopTimers(); ses = null; span = null; sheet = null; view = 'home'; homeBadges(); render(); window.scrollTo(0, 0); },
     badges() { sheet = { kind: 'badges' }; render(); },
     'span-pick'() { sheet = { kind: 'span' }; render(); },
     'span-go'(el) { spanStart(el.dataset.mode); },
