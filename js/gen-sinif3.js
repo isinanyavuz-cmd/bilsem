@@ -893,7 +893,9 @@
     cells.forEach((c, i) => {
       const x = ox + c[1] * cs, y = oy + c[0] * cs;
       s += '<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(cs) + '" height="' + r1(cs) + '" fill="' + T.paper + '"/>' +
-        (o.fills && o.fills[i] ? '<g stroke="none">' + S.block(x + cs * 0.1, y + cs * 0.1, cs * 0.8, cs * 0.8, o.fills[i], { rx: cs * 0.16, flat: true }) + '</g>' : '');
+        (o.fills && o.fills[i] ? '<g stroke="none">' + S.block(x + cs * 0.1, y + cs * 0.1, cs * 0.8, cs * 0.8, o.fills[i], { rx: cs * 0.16, flat: true }) +
+          // şıklardaki renk işareti (daire, çarpı, artı…) açılımdaki yüzde de olsun: Sinan 2026-12-12 "bu soruda hata var" (şıkta işaret var, açılımda yoktu)
+          (o.mark ? S.colorMark(o.fills[i], 'translate(' + r1(x + cs * 0.1) + ' ' + r1(y + cs * 0.1) + ') scale(' + (cs * 0.008).toFixed(3) + ')') : '') + '</g>' : '');
     });
     s += '</g>';
     if (o.labels) cells.forEach((c, i) => { s += S.text(ox + (c[1] + 0.5) * cs, oy + (c[0] + 0.5) * cs, o.labels[i], cs * 0.5); });
@@ -1016,7 +1018,7 @@
       const cells = rng.pick(H.valid), face = fold(cells), cols = rng.shuffle(PAL);
       const a = rng.int(0, 5), opp = face.indexOf(face[a] ^ 1);
       const q = { prompt: 'Bu açılım katlanıp küp yapılınca ' + nameOf(cols[a]) + ' yüzün tam karşısındaki yüz hangi renk olur?' };
-      q.stem = S.svg(300, 280, '<g transform="translate(20 10)">' + netDraw(cells, 260, { fills: cols, max: 60 }) + '</g>', { maxW: 340 });
+      q.stem = S.svg(300, 280, '<g transform="translate(20 10)">' + netDraw(cells, 260, { fills: cols, max: 60, mark: true }) + '</g>', { maxW: 340 });
       q.meta = { cells: cells, colors: cols, ask: a, opposite: opp, kind: 'karsi' };
       q.sim = freeKey(cells);
       q.explain = 'Açılımı katlayınca ' + nameOf(cols[a]) + ' yüzün karşısına ' + nameOf(cols[opp]) + ' yüz gelir. Diğer dört renk ' + nameOf(cols[a]) + ' yüzün yanındaki yüzlerdir.';
