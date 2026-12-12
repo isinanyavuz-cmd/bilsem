@@ -17,6 +17,7 @@
   const app = document.getElementById('app');
   const rng = new B.RNG((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0);
   const LETTERS = ['A', 'B', 'C', 'D'];
+  const COZUMLU_ORNEK = false;   // yeni türden önce "nasıl çözülür?" örnek ekranı (Sinan 2026-12-12 kapattı)
   const EXAM_Q_SEC = 60;   // denemede her sorunun kendi süresi (saniye)
   const EXAM_LOW = 10;     // son kaç saniyede geri sayım görünür
   const EXAMS = [{ n: 20, name: 'Kısa deneme' }, { n: 40, name: 'Orta deneme' }, { n: 60, name: 'Uzun deneme' }];   // en fazla n × 60 sn = n dakika
@@ -233,8 +234,9 @@
     ses = Object.assign({ idx: 0, startedAt: Date.now(), result: null }, s);
     const y = Store.yol(), d2 = y.duraklar[1];   // bugünün yolu: tur başlarken durak 2 neydi, bitmiş miydi
     ses.yolBas = { key: d2 && d2.is.kind !== 'exam' ? d2.is.key : '', y2: !!(d2 && d2.tamam), bitti: y.bitti, ek: y.sira >= 0 && y.duraklar[y.sira].id === 'ek' };
-    /* İlk kez görülen tür (önerisi 1): sorusundan önce tek ekranlık çözümlü örnek. Denemede gösterilmez (gerçek sınav gibi). */
-    if (ses.mode !== 'exam') {
+    /* İlk kez görülen tür (önerisi 1): sorusundan önce tek ekranlık çözümlü örnek ("nasıl çözülür?"). Denemede gösterilmez.
+       Sinan 2026-12-12: "nasıl oynanır olayını iptal edelim" → COZUMLU_ORNEK kapalı; geri açmak için true yap. */
+    if (COZUMLU_ORNEK && ses.mode !== 'exam') {
       const shown = {};
       ses.items.forEach((it) => { if (!shown[it.q.type] && Store.needsIntro(it.q.type)) { shown[it.q.type] = 1; it.intro = true; } });
     }

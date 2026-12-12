@@ -1154,8 +1154,9 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .durak-txt { display: grid; gap: 4px; min-width: 0; }
 .durak-txt b { font: 800 16px/1.15 var(--font-display); }
 .durak-alt { font-size: 14px; line-height: 1.3; }
-.durak-git { justify-self: start; margin-top: 4px; min-height: 48px; padding: 0 20px; font-size: 18px; gap: 8px; }
-.durak-git svg { width: 18px; height: 18px; transform: rotate(180deg); }
+/* Sinan 2026-12-12: "bu buton genişlesin, 2/3 kadar daha büyüsün" → ölçüler 5/3 (48→80 yükseklik, 18→30 yazı). Dar kartta taşmaz. */
+.durak-git { justify-self: start; margin-top: 6px; min-height: 80px; max-width: 100%; padding: 0 clamp(18px, 3vw, 34px); font-size: 30px; gap: 12px; border-radius: 22px; }
+.durak-git svg { width: 30px; height: 30px; transform: rotate(180deg); }
 .durak-sec { display: grid; gap: 6px; margin-top: 2px; }
 .durak-sec .btn { justify-content: flex-start; text-align: left; min-height: 40px; white-space: normal; line-height: 1.2; }
 .yol-not { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; font-size: 14px; color: var(--ink-soft); }
