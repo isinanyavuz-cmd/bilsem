@@ -605,14 +605,18 @@
     const not = y.bitti ? 'Bugünlük tamam. ' + yarinMetni() : ek ? 'Süre dolunca bugünlük tamam.' : Store.gunIsi() === 'deneme' ? 'Bugün deneme günü: önce kısa deneme, sonra süre dolana kadar ek görevler.' : Store.gunIsi() ? 'Isınmadan sonra bölümler açılır.' : dk >= MOLA_DK ? 'Bugün ' + dk + ' dakika çalıştın. Kısa bir mola iyi gelir!' : 'Günde ' + Math.round(y.hedef / 60) + ' dakika çalışıyoruz.';
     /* 2026-12-13 (Sinan: "burası gereksiz yer kaplıyor, deneme ile birleştir, üst tarafı iptal et"): yol ayrı bant değil,
        Günün Görevi'nin yanındaki kart; Deneme Sınavı kartının yerini alır (deneme her gün yolun işi), denemeye bağlantı altta. */
-    return '<section class="yol yol-kart' + (y.bitti ? ' yol-bitti' : '') + '" aria-label="Bugünün yolu"><h2 class="yol-baslik">Bugünün yolu</h2>' + sureCubuk(y) + '<ol class="duraklar duraklar-dik">' + durak + '</ol>' + ekHtml +
+    /* 2026-12-13 öğle (Sinan: "Günün Görevi ve Bugünün yolu aynı şeyi yapıyor, birleştirelim"): ayrı Günün Görevi kartı kalktı;
+       yol, uzay sahneli tek büyük kart. */
+    /* Tek olay (Sinan: "iki olay olmasın"): Günün Görevi ayrıca gösterilmez, yalnız yolun ısınma durağıdır. Deneme yolda
+       değilse (son 3 gün, veli kapattı) seçmeli denemeye küçük bağlantı kalır. */
+    const denemeYolda = y.duraklar.some((x) => x.is && x.is.kind === 'exam');
+    const denemeBag = denemeYolda ? '' : '<button type="button" class="yol-deneme" data-act="exam-pick">' + I.exam + '<span>Deneme Sınavı · ' + examCardText() + '</span></button>';
+    return '<section class="yol yol-kart hero-yol' + (y.bitti ? ' yol-bitti' : '') + '" aria-label="Bugünün yolu"><h2 class="yol-baslik">Bugünün yolu</h2>' + sureCubuk(y) + '<ol class="duraklar duraklar-dik">' + durak + '</ol>' + ekHtml +
       '<p class="yol-not">' + (bv ? '<span class="hedef-bilet">' + BILET + bv + ' keşif bileti</span>' : '') + '<span>' + not + '</span>' +
-      '<button type="button" class="yol-deneme" data-act="exam-pick">' + I.exam + '<span>Deneme Sınavı · ' + examCardText() + '</span></button></p></section>';
+      denemeBag + '</p></section>';
   }
   function homeView() {
-    const done = Store.dailyDone(), hafta = Store.weekCount(), bugun = !!(Store.data.days[U.dayKey()] && Store.data.days[U.dayKey()].n > 0), tekrar = Store.dueReviews().length;
-    const pname = user && user.name ? esc(user.name) : 'Enes', is = Store.gunIsi();
-    const ilk = '<span class="ilk-is">Bugünün ilk işi</span>';
+    const pname = user && user.name ? esc(user.name) : 'Enes';
     return '<div class="page home">' +
       '<header class="top"><div class="brand">' +
       '<button type="button" class="avatar-card rank-' + Odul.rankFor(Store.totalStars()).i + '" data-act="account" aria-label="Hesap bilgileri">' + avatarHtml() + '</button>' +
@@ -623,12 +627,6 @@
       '<button type="button" class="btn btn-ghost btn-sm parent-corner" data-act="parent">Veli paneli</button></header>' +
       progressCard() +
       '<section class="hero">' +
-      '<button type="button" class="hero-card hero-daily' + (is === 'gorev' ? ' ilk' : '') + '" data-act="daily">' +
-      '<span class="hc">' + (is === 'gorev' ? ilk : '') + '<span class="hc-title">Günün Görevi</span><span class="hc-text">' +
-      (done ? 'Bugünkü görev tamam.' : Store.data.settings.qn + ' soru · ' + Store.data.settings.qn + ' dakika') +
-      (tekrar ? '<span class="tekrar-not">' + tekrar + ' türde tekrar zamanı' + (done ? '; görevi bir daha oyna' : '') + '</span>' : '') +
-      (!bugun && hafta < U.HAFTA_HEDEF ? '<span class="seri-not">' + I.flame + 'Bu hafta ' + hafta + ' / ' + U.HAFTA_HEDEF + ' gün</span>' : '') +
-      '</span><span class="hero-go">' + (done ? 'Tekrar oyna' : 'Başla') + I.back + '</span></span></button>' +
       yolStrip() +
       '</section>' +
       B.AREAS.map((a) => '<section class="area" style="--area: var(--a-' + a.id + ')"><h2><img class="alan-ico" src="' + ALAN[a.id] + '" alt="">' + a.name + '</h2><div class="cat-grid">' +
