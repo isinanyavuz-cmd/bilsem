@@ -31,7 +31,7 @@
     // 1. kademede yalnız 2x2 kalıp vardı: iki renkle 7 farklı desen, turda tekrar kaçınılmazdı
     // Zor'da çeyrek tur dönen desen ('rot') gözle fark edilmiyordu; yerine tek eksenli ayna ('half') geldi (2026-12-05 denetimi).
     // Kolay: 2 renkli küçük kalıp. Orta: 3 renkli 3x3 kalıp ya da çapraz. Zor: aynalı ve döner desen (eskiden Kolay ile Orta aynı kalıplardı).
-    const kinds = level === 1 ? ['tile', 'tile', 'tile3'] : level === 2 ? ['tile3', 'diag'] : level === 3 ? ['mirror', 'half'] : ['rot', 'mirror8', 'rot8'];
+    const kinds = level === 1 ? ['tile', 'tile', 'tile3'] : level === 2 ? ['tile3', 'diag'] : level === 3 ? ['mirror', 'half'] : ['mirror8', 'ust'];   // Usta (dalga 2, 2026-12-15): dönme simetrili iki biçim çıktı, yerine iki desen üst üste
     const kind = rng.pick(kinds), k = level === 1 ? 2 : 3, pal = rng.sample(PAL, k);
     let N = 6, g, hole = 2, p = 0, dir = 1, free = true, quad = 0;
     if (kind === 'tile' || kind === 'tile3') {
@@ -46,6 +46,21 @@
       do { seq = Array.from({ length: p }, () => rng.int(1, 3)); } while (colorsUsed([seq]) < 3 && !(p === 4 && colorsUsed([seq]) >= 2));
       dir = rng.pick([1, -1]);
       g = Array.from({ length: N }, (_, r) => Array.from({ length: N }, (__, c) => seq[(((r + dir * c) % p) + p) % p]));
+    } else if (kind === 'ust') {
+      /* İki desen üst üste (Usta): çapraz şeritler (1. renk) ile küçük bir kalıbın tekrarı (2. renk) aynı kâğıda basılmış;
+         ikisinin çakıştığı karede 3. renk. Her kare iki ayrı kuraldan birlikte hesaplanır. */
+      N = 8; hole = 3;
+      // kalıp seyrek: her pt×pt karede tek nokta (düzenli nokta ağı); yoğun kalıpla desen gözle ayrılmıyordu (390 px'te denendi)
+      const ps = rng.pick([[3, 2], [4, 3], [4, 2]]), pd = ps[0], pt = ps[1];
+      dir = rng.pick([1, -1]); p = pd * 10 + pt;
+      const tile = Array.from({ length: pt }, () => Array(pt).fill(0));
+      tile[rng.int(0, pt - 1)][rng.int(0, pt - 1)] = 1;
+      const sv = rng.int(0, pd - 1);
+      g = Array.from({ length: N }, (_, r) => Array.from({ length: N }, (__, c) => {
+        const a = (((r + dir * c + sv) % pd) + pd) % pd === 0 ? 1 : 0, b = tile[r % pt][c % pt];
+        return a && b ? 3 : a ? 1 : b ? 2 : 0;
+      }));
+      quad = { pd: pd, pt: pt, tile: tile, sv: sv };
     } else if (kind === 'half') {
       // tek eksenli ayna: bir yarı rastgele, öbür yarı onun yansıması (dir 1: sol-sağ, -1: üst-alt)
       free = false;
@@ -71,7 +86,7 @@
       const h = N / 2, qr = rng.int(0, 1), qc = rng.int(0, 1);
       r0 = qr * h + rng.int(0, h - hole); c0 = qc * h + rng.int(0, h - hole);
     }
-    return { kind: kind, pal: pal, g: g, N: N, hole: hole, r0: r0, c0: c0, p: p, dir: dir };
+    return { kind: kind, pal: pal, g: g, N: N, hole: hole, r0: r0, c0: c0, p: p, dir: dir, ust: kind === 'ust' ? quad : null };
   }
 
   const PATTERN_WHY = {
@@ -82,6 +97,7 @@
     mirror8: 'Desen ortadan hem yatay hem dikey aynalanmış gibi simetrik. Boşluğun aynadaki karşılığı olan parçaya bakınca doğru parçayı buluruz.',
     half: 'Desenin bir yarısı öbür yarısının ayna görüntüsü. Boşluğun öbür yarıdaki karşılığına bakınca doğru parçayı buluruz.',
     rot: 'Desenin dört köşesi aynı parçanın çeyrek tur çevrilmiş hâli. Boşluk hangi köşedeyse, başka bir köşedeki parçayı çevirerek doğru parçayı buluruz.',
+    ust: 'İki desen üst üste basılmış: çapraz şeritler ve düzenli aralıklarla dizilmiş noktalar. Nokta bir şeridin üstüne denk gelince üçüncü renk oluyor. Boşlukta şeritlerin ve noktaların nereden geçtiğini ayrı ayrı bulup birleştirince doğru parça çıkar.',
     rot8: 'Desenin dört köşesi aynı parçanın çeyrek tur çevrilmiş hâli. Boşluk hangi köşedeyse, başka bir köşedeki parçayı çevirerek doğru parçayı buluruz.',
   };
 
@@ -340,8 +356,11 @@
 
   B.GEN.fillgap = function (rng, level) {
     // sürekli resim (2026-12-06, üçüncü dalga): Kolay şerit, Orta çapraz bant ya da şekilli duvar kâğıdı, Zor hedef halkaları ya da desenli duvar kâğıdı
-    if (rng.chance(level === 1 ? 0.3 : 0.35)) return picQuestion(rng, level, rng.pick([null, ['serit'], ['capraz', 'duvar'], ['halka', 'duvar', 'capraz']][level]));
-    const P = buildPattern(rng, level), h = P.hole, patch = sub(P.g, P.r0, P.c0, h);
+    if (level < 4 && rng.chance(level === 1 ? 0.3 : 0.35)) return picQuestion(rng, level, rng.pick([null, ['serit'], ['capraz', 'duvar'], ['halka', 'duvar', 'capraz']][level]));
+    // Usta: tek renkli parça çıkarsa desen yeniden kurulur (doğrudan çağrı da hata vermesin); iki desen üst üste ise boşlukta üç değer görünür
+    let P = buildPattern(rng, level);
+    for (let t = 0; level === 4 && t < 60 && colorsUsed(sub(P.g, P.r0, P.c0, P.hole)) < (P.ust ? 3 : 2); t++) P = buildPattern(rng, level);
+    const h = P.hole, patch = sub(P.g, P.r0, P.c0, h);
     if (colorsUsed(patch) < 2) throw new Error('parça tek renk');
     const view = P.g.map((row) => row.slice());
     for (let r = 0; r < h; r++) for (let c = 0; c < h; c++) view[P.r0 + r][P.c0 + c] = 0;
@@ -361,7 +380,16 @@
       x[r][c] = rng.pick(Array.from({ length: P.pal.length }, (_, i) => i + 1).filter((v) => v !== x[r][c]));
       return x;
     };
-    const ds = Q.spread(rng, patch, recolor, G.key, { pool: level >= 3 ? tfs : [] }).concat(rng.shuffle(tfs), rng.shuffle(single)).map(mk);
+    let pool = level >= 3 ? tfs : [];
+    if (P.ust) {
+      // yanlış anlama: şerit ya da kalıp bir kare kaymış, çakışma rengi unutulmuş (yalnız bir katman)
+      const U = P.ust, at = (sv, dr, dc, both) => Array.from({ length: h }, (_, r) => Array.from({ length: h }, (__, c) => {
+        const R = P.r0 + r, C = P.c0 + c, a = (((R + P.dir * C + sv) % U.pd) + U.pd) % U.pd === 0 ? 1 : 0, b = U.tile[(((R + dr) % U.pt) + U.pt) % U.pt][(((C + dc) % U.pt) + U.pt) % U.pt];
+        return a && b ? both : a ? 1 : b ? 2 : 0;
+      }));
+      pool = [at(U.sv + 1, 0, 0, 3), at(U.sv - 1, 0, 0, 3), at(U.sv, 1, 0, 3), at(U.sv, 0, 1, 3), at(U.sv, 0, 0, 1), at(U.sv, 0, 0, 2)];
+    }
+    const ds = Q.spread(rng, patch, recolor, G.key, { pool: pool }).concat(rng.shuffle(tfs), rng.shuffle(single)).map(mk);
     const q = { prompt: 'Desendeki boş yere hangi parça gelmeli?', stem: stem };
     q.meta = { kind: P.kind, g: P.g, pal: P.pal, N: P.N, hole: h, r0: P.r0, c0: P.c0, p: P.p, dir: P.dir, patch: patch };
     // aynı desen, renkleri değişse de aynı soru sayılır: renkler ilk görülme sırasına göre yeniden adlandırılır

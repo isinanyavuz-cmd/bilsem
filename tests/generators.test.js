@@ -644,7 +644,7 @@ test('usta turu: Şekil Tablosu ve Şeffaf Kâğıt\'ta sorular Zor\'un en zor a
 test('usta dalga 1: on bir tür 4. kademe dalından, tur içinde soru tekrarı yok, Zor\'la çakışma yok', () => {
   // 2026-12-10 akşam: sudoku, same, balance yeni ailelerle geri alındı; sym ve analogy eklendi
   const dalga = ['stack', 'parts', 'diff', 'code', 'path', 'span', 'sudoku', 'same', 'balance', 'sym', 'analogy'];
-  assert.deepStrictEqual(B.USTA.slice().sort(), B.USTA_ZOR.concat(dalga).sort());
+  assert.deepStrictEqual(B.USTA.slice().sort(), B.USTA_ZOR.concat(dalga, Object.keys(DALGA2)).sort());   // dalga 2 aşağıda sınanır
   ['fruit', 'machine', 'equiv', 'roll', 'net'].forEach((t) => assert.ok(!B.USTA.includes(t), t + ' şimdilik Usta\'ya uygun değil'));
   // 4. kademe dalı Zor'dan fazla düşünme adımı istemeyen tür bekletiliyor (Görsel Hafıza: yalnız 9 nesne)
   assert.deepStrictEqual(B.USTA_BEKLE, ['memory']);
@@ -946,4 +946,91 @@ test('şekil benzetmesi: nokta düzeni kuralı örnekten aranınca tek şık; ke
   }
   ['nokta2', 'nokta3', 'figs2', 'figs3'].forEach((k) => assert.ok(say[k] > 40, k + ' ' + say[k]));
   for (let i = 0; i < 300; i++) { const k = gen('analogy', 1, i).meta; assert.ok(k.kind === 'figs1' && !k.ids.includes('cerceve')); }
+});
+
+/* ---------- Usta dalga 2 (2026-12-15): pattern, fillgap, cubes, fold, cipher ---------- */
+const DALGA2 = { pattern: ['icice'], fillgap: ['mirror8', 'ust'], cubes: ['kutu'], fold: ['yonlu3'], cipher: ['ters'] };
+
+test('usta dalga 2: listede; doğrudan çağrıda hata yok; yalnız Usta ailesi; Zor\'la kesişim yok; doğru şık dengeli; turda tekrar yok', () => {
+  Object.keys(DALGA2).forEach((t) => {
+    assert.ok(B.USTA.includes(t), t + ' Usta listesinde');
+    const zor = new Set(), pos = [0, 0, 0, 0];
+    for (let i = 0; i < 300; i++) {
+      assert.doesNotThrow(() => B.GEN[t](new B.RNG(ustaSeed(i)), 4), t + ' doğrudan çağrı ' + i);
+      const z = B.generate(t, 3, new B.RNG(ustaSeed(i)));
+      zor.add(B.qKey(z));
+      assert.ok(!DALGA2[t].includes(z.meta && z.meta.kind), t + ': Usta ailesi Zor\'da çıktı');
+    }
+    let kes = 0;
+    for (let i = 0; i < 300; i++) {
+      const sp = B.ustaSpecs(t, 1)[0], q = B.generate(t, sp.level, new B.RNG(ustaSeed(i)), { usta: true });
+      assert.strictEqual(sp.level, 4, t);
+      assert.ok(DALGA2[t].includes(q.meta.kind), t + ' ailesi ' + q.meta.kind);
+      if (zor.has(B.qKey(q))) kes++;
+      pos[q.answer]++;
+      assert.strictEqual(q.options.length, 4, t);
+    }
+    assert.ok(kes / 300 < 0.02, t + ' Zor kesişimi ' + kes);
+    pos.forEach((n, k) => assert.ok(n / 300 >= 0.18 && n / 300 <= 0.33, t + ' ' + 'ABCD'[k] + ' konumu %' + Math.round(n / 3)));
+    for (let s = 1; s <= 40; s++) assert.strictEqual(new Set(B.makeRound(B.ustaSpecs(t, 5), new B.RNG(s)).map(B.qKey)).size, 5, t + ' turda aynı soru');
+  });
+});
+
+test('şekil örüntüsü Usta: iki dizi iç içe; boşluk kendi dizisinin kuralından çıkar, komşudan çıkmaz; şıklarda tek doğru', () => {
+  const R = { cw: (d) => [d[3], d[0], d[1], d[2]], ccw: (d) => [d[1], d[2], d[3], d[0]] };
+  R.yarim = (d) => R.cw(R.cw(d));
+  for (let i = 0; i < 300; i++) {
+    const q = B.generate('pattern', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, h = m.hole;
+    assert.ok(h >= 4 && h <= 5 && m.ds.length === 6);
+    // her alt dizide gösterilen ardışık çiftler tek bir kurala uyar ve bu kural sorudaki kuraldır
+    [0, 1].forEach((p) => {
+      const uyan = Object.keys(R).filter((k) => { for (let j = p + 2; j < 6; j += 2) if (j !== h && j - 2 !== h && R[k](m.ds[j - 2]).join() !== m.ds[j].join()) return false; return true; });
+      assert.deepStrictEqual(uyan, [m.kurallar[p]], 'tohum ' + i + ' dizi ' + p);
+    });
+    assert.strictEqual(R[m.kurallar[h % 2]](m.ds[h - 2]).join(), m.ds[h].join());
+    const dogru = q.options.filter((o) => o.key === q.options[q.answer].key);
+    assert.strictEqual(dogru.length, 1);
+  }
+});
+
+test('desen tamamlama Usta: iki desen üst üste; her kare şerit ve kalıptan hesaplanır; dönme simetrili biçim yok', () => {
+  let ust = 0;
+  for (let i = 0; i < 300; i++) {
+    const q = B.generate('fillgap', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta;
+    assert.ok(!/^rot/.test(m.kind));
+    if (m.kind !== 'ust') continue;
+    ust++;
+    assert.strictEqual(m.N, 8);
+    const pd = Math.floor(m.p / 10), pt = m.p % 10;
+    // kalıp, çakışmayan karelerden bulunur; şerit ise r + yön·c farkıyla
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+      const v = m.g[r][c], a = v === 1 || v === 3, b = v === 2 || v === 3;
+      if (r + pt < 8) assert.strictEqual(b, m.g[r + pt][c] === 2 || m.g[r + pt][c] === 3, 'kalıp tekrar etmiyor ' + i);
+      if (r + 1 < 8 && c - m.dir >= 0 && c - m.dir < 8) assert.strictEqual(a, m.g[r + 1][c - m.dir] === 1 || m.g[r + 1][c - m.dir] === 3, 'şerit çapraz değil ' + i);
+    }
+    assert.ok(pd !== pt);
+  }
+  assert.ok(ust > 100, 'ust ' + ust);
+});
+
+test('küp sayma Usta: kutu 3×3×3 değil; cevap kutunun hacmi eksi yapıdaki küp; istem kutunun boyunu söyler', () => {
+  for (let i = 0; i < 300; i++) {
+    const q = B.generate('cubes', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, b = m.box;
+    assert.ok(!(b[0] === 3 && b[1] === 3 && b[2] === 3));
+    const top = m.heights.reduce((a, col) => a + col.reduce((x, y) => x + y, 0), 0);
+    assert.ok(m.heights.every((col) => col.every((v) => v <= b[2])) && m.heights.length === b[0] && m.heights[0].length === b[1]);
+    assert.strictEqual(q.options[q.answer].value, b[0] * b[1] * b[2] - top);
+    assert.ok(q.prompt.includes(b[0] + ' küp × ' + b[1] + ' küp') && q.prompt.includes(b[2] + ' kat'));
+    assert.ok(B.seritMi(q), 'sayı şeridi');
+  }
+});
+
+test('katlama Usta: iki katlama, üç yönlü delik, açılınca 12 delik; şifre Usta: gizli ters sıra, geniş şık satırı', () => {
+  for (let i = 0; i < 300; i++) {
+    const q = B.generate('fold', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta;
+    assert.ok(m.vf && m.hf && m.shaped && m.folded.length === 3 && m.holes.length === 12);
+    const c = B.generate('cipher', 4, new B.RNG(ustaSeed(i)), { usta: true });
+    assert.ok(c.meta.rev && c.layout === 'wide');
+    assert.strictEqual(B.generate('cipher', 3, new B.RNG(ustaSeed(i))).layout, undefined);
+  }
 });

@@ -3,6 +3,24 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-15
+
+Usta dalga 2 (araştırma raporu M-02, "küçük düzeltmeyle" açılacak türler). Usta artık 18 türde (önce 13).
+
+- **Şekil Örüntüsü:** iki örüntü iç içe. Tek sıralarda bir şekil, çift sıralarda başka bir şekil, her biri kendi kuralıyla
+  (boyalı dilim saat yönünde, tersine ya da yarım tur). Boşluk komşudan değil, iki önceki şekilden çıkar. 6 öğe.
+- **Desen Tamamlama:** 8×8 iki eksenli ayna ya da "iki desen üst üste" (çapraz şeritler ve seyrek nokta ağı; nokta şeride
+  denk gelince üçüncü renk). Dönme simetrili iki biçim Usta'dan çıktı.
+- **Küp Sayma:** kesik çizgili kutu artık 3×3×3 değil (ör. 4 × 3 taban, 2 kat); önce kutunun kaç küp aldığı hesaplanır.
+  Kutunun boyu istemde yazar. Cevap sayı şeridiyle.
+- **Katlama:** her zaman iki katlama ve üç yönlü delik (açılınca 12 delik, hepsinin yönü aynalanır).
+- **Şekil Şifresi:** gizli ters sıra (istem uyarır); şık satırı tek sütunda büyük (S-02).
+- Bölüm turları, Günün Görevi ve deneme değişmedi (yalnız 4. kademe dalları değişti).
+- Testler: `tests/generators.test.js` (Zor'la kesişim yok, Usta ailesi Zor'da yok, şık konumu dengeli, kurallar bağımsız
+  hesapla tutuyor). `npm test`: 410 test, hata yok. 390 px'te beş türün Usta sorusu tarayıcıda denendi.
+- Sırada: dalga 3 (Küp Görünümü, Farklı Olan, Döndürme, Ayna Görüntüsü, Şekil Sayma, Sayı Örüntüsü, Gölge Bulma);
+  Görsel Hafıza bekliyor; Meyveli İşlem, Sayı Makinesi, Eşitlik, Küpün Yüzünü Bul ve Küp Açılımı şimdilik Usta'ya uygun değil.
+
 ## 2026-12-10 (2)
 
 Codex raporunun takip önerileri (T-01, M-02; buradaki kimlikler Codex raporununkiler).

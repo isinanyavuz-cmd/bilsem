@@ -177,7 +177,36 @@
     // Kademe = aynı anda izlenen özellik sayısı (Sinan, 2026-12-05): Kolay tek özellik, Orta iki, Zor üç.
     // Tek özellikli 45° dönme (rot45) ve ortası sabit halka Zor'dan çıkarıldı; iki kareli halka ve rot45x Zor'a alındı.
     // yeni şekil aileleri (S-04): Orta'da dönen çeyrek dilimler, Zor'da üç özellikli çizgi demeti; nokta yolu (2026-12-10) Orta'da
-    const kind = rng.pick([null, ['unit', 'rot', 'count'], ['two', 'two', 'rotcol', 'ring1', 'ceyrekDon', 'yolDiz'], ['three', 'ring2', 'rot45x', 'demet3'], ['ring2', 'ring2', 'rot45x']][level]);
+    const kind = rng.pick([null, ['unit', 'rot', 'count'], ['two', 'two', 'rotcol', 'ring1', 'ceyrekDon', 'yolDiz'], ['three', 'ring2', 'rot45x', 'demet3'], ['icice']][level]);
+
+    if (kind === 'icice') {
+      /* Usta (dalga 2, 2026-12-15): iki örüntü iç içe. Tek sıralar bir şekil ve kuralla, çift sıralar başka bir şekil ve
+         kuralla ilerler; boşluğun öncesindeki komşuya değil, iki önceki şekle bakmak gerekir (Sayı Örüntüsü'ndeki iç içe dizinin
+         şekil hâli). Kural: boyalı dilim saat yönünde ya da tersine bir dilim döner ya da her adımda yarım tur atlar. Döndürme yok,
+         öğe sayısı Zor'la aynı (dört dilim); ek adım, diziyi ikiye ayırmak. */
+      const cw = (d) => [d[3], d[0], d[1], d[2]], ccw = (d) => [d[1], d[2], d[3], d[0]], yarim = (d) => cw(cw(d));
+      const KURAL = { cw: cw, ccw: ccw, yarim: yarim };
+      const KURAL_ADI = { cw: 'saat yönünde bir dilim dönüyor', ccw: 'saat yönünün tersine bir dilim dönüyor', yarim: 'her adımda yarım tur atlıyor' };
+      const kurallar = rng.sample(['cw', 'ccw', 'yarim'], 2), bases = rng.shuffle(['circle', 'square']), cols = rng.sample(COL, 2);
+      const d0 = () => { let d = rng.pick([[1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 1, 0]]); for (let k = rng.int(0, 3); k > 0; k--) d = cw(d); return d; };
+      const bas = [d0(), d0()], len = 6, ds = [];   // 7 öğe telefonda 40 px'e iniyordu
+      for (let i = 0; i < len; i++) ds.push(i < 2 ? bas[i] : KURAL[kurallar[i % 2]](ds[i - 2]));
+      const fig = (i, d) => ceyrek(bases[i % 2], cols[i % 2], d);
+      const h = rng.int(4, len - 1), ans = ds[h], k = kurallar[h % 2];
+      const ters = { cw: ccw, ccw: cw, yarim: cw }[k];
+      // çeldiriciler: yanlış kural (öbür dizinin kuralı ya da ters yön), ilerletmeyi unutmak, komşudan devam etmek, şekli karıştırmak
+      const pool = [ters(ds[h - 2]), ds[h - 2], KURAL[kurallar[(h + 1) % 2]](ds[h - 2]), cw(ds[h - 1]), ccw(ds[h - 1])].map((d) => fig(h, d))
+        .concat([ceyrek(bases[(h + 1) % 2], cols[h % 2], ans), fig(h + 1, ans)]);
+      const flip = (f) => { const d = f.d.slice(), i = rng.int(0, 3); d[i] = 1 - d[i]; return d.some(Boolean) && !d.every(Boolean) ? ceyrek(f.base, f.color, d) : null; };
+      const wrong = Q.spread(rng, fig(h, ans), flip, S.key, { pool: pool });
+      q.stem = figRow(ds.map((d, i) => fig(i, d)), h);
+      const ad = (i) => colName(cols[i % 2]) + ' ' + (bases[i % 2] === 'circle' ? 'daire' : 'kare');
+      q.explain = 'İki örüntü iç içe: ' + ad(0) + 'ler 1., 3., 5. sırada, ' + ad(1) + 'ler 2., 4., 6. sırada. ' + cap(ad(0)) + 'nin boyası ' + KURAL_ADI[kurallar[0]] +
+        ', ' + ad(1) + 'nin boyası ' + KURAL_ADI[kurallar[1]] + '. Boş yer ' + (h + 1) + '. sırada; ' + (h + 1 - 2) + '. sıradaki ' + ad(h) + 'den devam edilir.';
+      q.meta = { kind: kind, ds: ds, hole: h, kurallar: kurallar, bases: bases };
+      q.sim = kind + ':' + kurallar.join('') + ':' + bases[0];
+      return Q.finish(rng, q, ceyrekOpt(fig(h, ans)), wrong.map(ceyrekOpt));
+    }
 
     if (kind === 'ceyrekDon') {
       // boyalı dilimler her adımda saat yönünde bir dilim ilerler

@@ -268,12 +268,26 @@
 
   B.GEN.cubes = function (rng, level) {
     const tone = rng.pick(S.CUBE_TONES), q = {};
-    if (level >= 2 && rng.chance(level === 4 ? 0.5 : 0.3)) {
+    if (level === 4) {
+      /* Usta (dalga 2, 2026-12-15): kesik çizgili kutu artık 3×3×3 değil; boyu sorudan okunur (ör. 4 sıra, 3 sıra, 2 kat).
+         Önce kutunun kaç küp alacağı bulunur (kat başına sıra × sıra, sonra kat sayısıyla), sonra yapıdaki küpler (gizliler dahil)
+         sayılıp çıkarılır. Zor'daki 27'lik küpte bu ilk adım ezberden geliyordu. Cevap sayı şeridiyle. */
+      const dim = rng.pick([[4, 3, 2], [3, 4, 2], [4, 2, 3], [2, 4, 3], [4, 4, 2], [3, 2, 4], [2, 3, 4], [3, 3, 2]]), W = dim[0], D = dim[1], H = dim[2];
+      const vol = W * D * H, kat = W * D, st = heights(rng, W, D, H, [vol - 14, vol - 6]), need = vol - st.total, c = S.cubes(st.h, 40, tone, dim, true);
+      q.prompt = 'Kesik çizgili kutunun tabanı ' + W + ' küp × ' + D + ' küp, yüksekliği ' + H + ' kat. Bu yapıyı kutuya tamamlamak için kaç küp daha gerekir?';
+      q.stem = S.svg(c.w, c.h, c.inner, { maxW: Math.min(340, c.w * 1.2) });
+      q.meta = { kind: 'kutu', heights: st.h, box: dim, answer: need };
+      q.sim = 'kutu:' + dim.join('');
+      q.explain = 'Kutunun tabanında ' + W + ' × ' + D + ' = ' + kat + ' küp var, ' + H + ' kat: ' + kat + ' × ' + H + ' = ' + vol + ' küp alır. ' + layerText(st.h, H).text +
+        ' Yapıda toplam ' + st.total + ' küp var. ' + vol + ' − ' + st.total + ' = ' + need + ' küp daha gerekir.';
+      return Q.finishNum(rng, q, need, { min: 1, prefer: [27 - st.total, need + kat, need - kat, st.total] });
+    }
+    if (level >= 2 && rng.chance(0.3)) {
       // eksik küpler: 3x3x3'lük büyük küpe tamamlama
       const st = heights(rng, 3, 3, 3, level === 2 ? [17, 24] : [9, 16])   /* Orta'da az küp eksik, Zor'da çok */, need = 27 - st.total, c = S.cubes(st.h, 44, tone, [3, 3, 3], true);
       q.prompt = 'Bu yapıyı kesik çizgiyle gösterilen büyük küpe tamamlamak için kaç küp daha gerekir?';
       q.stem = S.svg(c.w, c.h, c.inner, { maxW: Math.min(330, c.w * 1.2) });
-      q.meta = { heights: st.h, answer: need };
+      q.meta = { kind: 'tamamla', heights: st.h, answer: need };
       q.explain = layerText(st.h, 3).text + ' Yapıda toplam ' + st.total + ' küp var. Büyük küpte her katta 9, üç katta 27 küp olur. 27 − ' + st.total + ' = ' + need + ' küp daha gerekir.';
       return Q.finishNum(rng, q, need, { min: 1, prefer: [st.total, need + 9, need - 9] });
     }
@@ -298,7 +312,7 @@
     const st = heights(rng, dims[0], dims[1], maxH, range), c = S.cubes(st.h, level < 3 ? 44 : 36, tone, null, true), lt = layerText(st.h, maxH);
     q.prompt = 'Bu yapıda toplam kaç küp var?';
     q.stem = S.svg(c.w, c.h, c.inner, { maxW: Math.min(360, c.w * 1.25) });
-    q.meta = { heights: st.h, answer: st.total };
+    q.meta = { kind: 'say', heights: st.h, answer: st.total };
     q.explain = lt.text + ' Toplam ' + st.total + ' küp.';
     return Q.finishNum(rng, q, st.total, { min: 1, prefer: [lt.layers[0], st.total - lt.layers[lt.layers.length - 1]] });
   };
