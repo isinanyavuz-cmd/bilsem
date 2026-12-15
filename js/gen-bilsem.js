@@ -7,7 +7,7 @@
 
   /* ---------- Şekil Şifresi ----------
      Okuma gerektirmez: örnekte her şeklin yerine hangi şeklin yazıldığına bakılır, aynı şifre yeni diziye uygulanır.
-     Düzey 3'te şifre aynı şekiller arasında karışır; gizli ters yazma yalnızca (uygulamada kullanılmayan) düzey 4'te vardır, çünkü çocuğa tutarsız görünüyordu. Örnekte tekrar eden bir şekil bulunur; böylece "tersten mi
+     Düzey 3'te şifre aynı şekiller arasında karışır; gizli ters yazma yalnızca düzey 4'te (Usta turu, dalga 2, 2026-12-15) vardır; istem "sıra da değişmiş olabilir" diye uyarır. Örnekte tekrar eden bir şekil bulunur; böylece "tersten mi
      yazılıyor" sorusunun tek cevabı olur (kural çıkarımı denetlenir). */
   /* Bölümün kendi takımı (alfabe, 12 şekil); karışan çiftler (halka-hedef, dalga-zikzak, çarpı-üç kol) aynı soruya
      girmez (S.pickShapes). Bir soruda en çok 8 şekil gerekir (Orta: 4 giriş + 4 çıkış); çiftlerden biri seçilince
@@ -65,7 +65,8 @@
     const fromW = nature ? 'resimler' : 'şekiller', toW = nature && within ? 'resimlere' : 'şekillere';
     q.prompt = 'Şifrede üstteki ' + fromW + ' alttaki ' + toW + ' dönüşüyor.' + (rev ? ' Dikkat: şifreli satırda sıra da değişmiş olabilir.' : '') + ' Aynı şifreyle alttaki ' + fromW + ' nasıl yazılır?';
     q.speech = 'Şifreyi bul. Üstteki ' + fromW + ' alttaki ' + toW + ' dönüşüyor. Aynı şifreyle, alttaki ' + fromW + ' nasıl yazılır?';
-    q.meta = { rev: rev, f: f, ex: ex, exCode: exCode, target: target, answer: answer, all: all, nature: nature };
+    if (rev) q.layout = 'wide';   // Usta: beş şekillik şık satırı tek sütunda büyük görünsün (araştırma raporu S-02: şıkta şekiller 22-26 px kalıyordu)
+    q.meta = { kind: rev ? 'ters' : within ? 'icinde' : 'iki', rev: rev, f: f, ex: ex, exCode: exCode, target: target, answer: answer, all: all, nature: nature };
     const pairs = [], seen = new Set();
     ex.forEach((k) => { if (!seen.has(k)) { seen.add(k); pairs.push(S.name(ink(k)) + ' yerine ' + S.name(ink(f[k]))); } });
     q.explain = 'Örnekte ' + pairs.join(', ') + ' yazılmış.' + (rev ? ' Şifreli satır ayrıca tersten yazılmış: sonuncu şekil başa gelmiş.' : '') +

@@ -43,10 +43,12 @@
     const vf = axis === 'v' || axis === 'both', hf = axis === 'h' || axis === 'both';
     const vside = rng.pick(['L', 'R']), hside = rng.pick(['T', 'B']);          // katlanınca kâğıdın kalan yarısı
     const fr = hf ? N / 2 : N, fc = vf ? N / 2 : N, R0 = hf && hside === 'B' ? N / 2 : 0, C0 = vf && vside === 'R' ? N / 2 : 0;
-    const k = level === 1 ? rng.int(1, 2) : level === 2 ? 2 : level === 3 ? rng.int(1, 2) : rng.int(2, 3);   // 1. kademe tek delikle yalnız 16 soru vardı
+    const k = level === 1 ? rng.int(1, 2) : level === 2 ? 2 : level === 3 ? rng.int(1, 2) : 3;   // 1. kademe tek delikle yalnız 16 soru vardı
+    /* Usta (dalga 2, 2026-12-15): her zaman iki katlama ve üç yönlü delik (Zor'da 1-2 delik, yarısı biçimsiz daire). Her deliğin
+       yeri de yönü de iki kez aynalanır; on iki deliğin her birinin yönü ayrı ayrı düşünülür. */
     // delik biçimi (üçüncü dalga): Kolay'da daire/kare/üçgen, Orta'da yarım daire de, Zor'da ok. Yönlü delik açılınca aynalanır
     // (dikey katlamada sağ-sol, yatayda yukarı-aşağı yer değiştirir). Biçimsiz (yalnız daire) soru da sürer.
-    const shaped = rng.chance(level === 1 ? 0.4 : 0.5), dirs = ['U', 'D', 'L', 'R'];
+    const shaped = level === 4 || rng.chance(level === 1 ? 0.4 : 0.5), dirs = ['U', 'D', 'L', 'R'];
     const kindPool = level === 1 ? ['s', 'tU', 'tD'] : level === 2 ? ['s', 'tU', 'tD', 'tL', 'tR', 'hU', 'hD', 'hL', 'hR'] : dirs.map((d) => 'a' + d).concat(['hU', 'hL', 'tU', 'tR']);
     const folded = rng.sample(Array.from({ length: fr * fc }, (_, i) => [Math.floor(i / fc), i % fc]), k).map((h) => (shaped ? h.concat([rng.pick(kindPool)]) : h));
     const actual = folded.map((h) => [h[0] + R0, h[1] + C0].concat(h.slice(2)));
@@ -83,7 +85,7 @@
     const q = { stem: S.svg(W, H, inner, { maxW: Math.min(W * 1.25, 420) }) };
     // "delikler açılıyor… açılınca" iki anlama geliyordu: delme için "delindi", kâğıt için "açılınca"
     q.prompt = 'Kâğıt ' + (two ? 'önce 1, sonra 2 numaralı okla' : 'ok yönünde') + ' katlandı ve katlıyken delindi. Kâğıt açılınca nasıl görünür?';
-    q.meta = { N: N, vf: vf, hf: hf, R0: R0, C0: C0, folded: folded, holes: correct, shaped: shaped };
+    q.meta = { kind: level === 4 ? 'yonlu3' : two ? 'iki' : 'tek', N: N, vf: vf, hf: hf, R0: R0, C0: C0, folded: folded, holes: correct, shaped: shaped };
     q.explain = 'Katlanmış kâğıttaki her delik, açılınca katlama çizgisinin öbür yanında ayna görüntüsüyle de çıkar. ' + (two ? 'İki kez katlandığı için her delik dört yerde görünür.' : 'Bir kez katlandığı için her delik iki yerde görünür.') + ' Toplam ' + correct.length + ' delik olur.' + (shaped ? ' Deliğin biçimi de aynalanır: sağa bakan bir delik çizginin öbür yanında sola, yukarı bakan delik aşağı bakar.' : '');
     const mk = (cells) => ({ html: S.svg(100, 100, paperDraw(N, N, 84 / N, cells, 8, 6), { cls: 'opt-svg' }), key: 'f' + cellKey(cells) });
     const ds = [actual, unfold(actual, vf, false), unfold(actual, false, hf)];
