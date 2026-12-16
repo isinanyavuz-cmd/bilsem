@@ -20,6 +20,16 @@
 
   const NOTLAR = [
     {
+      no: '2.7', tarih: '2026-12-16', baslik: 'Küp Sayma Usta: görünmeyen küpler', pr: [113],
+      cocuk: [
+        'Küp Sayma Usta\'da yeni soru: arkada ve altta saklanan, hiçbir yüzü görünmeyen küpleri bulacaksın.'
+      ],
+      veli: [
+        'Küp Sayma Usta: kutunun hacmini çarpımla bulup çıkarma yapılan soru kalktı (zorluk hesaptan geliyordu). Yerine "hiçbir yüzü görünmeyen kaç küp var?" sorusu geldi: hesap yok, resimde görünmeyeni akıl yürüterek bulmak gerekiyor.',
+        'Robot Yolu Usta incelendi ve olduğu gibi bırakıldı: yol Zor\'dan kısa, zorluk robotun baktığı yöne göre sağ ve solu düşünmekten geliyor.'
+      ]
+    },
+    {
       no: '2.6', tarih: '2026-12-16', baslik: 'Usta şifre soruları: daha az şekil, daha çok düşünme', pr: [112],
       cocuk: [
         'Şekil Şifresi Usta soruları kısaldı ama kurnazlaştı: bazen şifreli satırdan geriye gideceksin, bazen örnekte olmayan şekli sen bulacaksın.',

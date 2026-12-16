@@ -3,6 +3,16 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-16 (3)
+
+Küp Sayma Usta: görünmeyen küpler (Sürüm 2.7). Aynı araştırmanın ikinci adımı.
+
+- **Küp Sayma Usta** (`js/gen-spatial.js`): kutu hacmi çarpımı ve çıkarma (`kutu`) kalktı. Yeni aile `gizli`: "Hiçbir yüzü
+  görünmeyen kaç küp var?" Bir küp, üstünde küp varsa ve izleyiciye bakan iki yanı da kapalıysa görünmez. Cevap 2-9, sayı şeridiyle.
+- **Robot Yolu Usta** incelendi, değişmedi: yol Zor'dan kısa (3-4 parça; komut sayısını dönüşler artırıyor), zorluk robotun
+  baktığı yöne göre sağ/sol düşünmekten geliyor. Rapordaki "uzunluk" hükmü düzeltildi.
+- Testler: `tests/generators.test.js` (cevap bağımsız yüz hesabıyla tutuyor, görünen küp kapanmıyor, istemde ölçü yok).
+
 ## 2026-12-16 (2)
 
 Usta'da zorluk kalabalıktan değil düşünme adımından (Sürüm 2.6). Sinan: "Usta turları, özellikle Şekil Şifresi, sınav formatı
