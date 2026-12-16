@@ -1,0 +1,244 @@
+/* Sürüm notları: uygulamanın her güncellemesinde ne değişti?
+ *
+ * En yeni sürüm en üstte. Her kayıt:
+ *   no     — insan için sürüm numarası ("2.5"). Her güncellemede bir artar; büyük değişiklikte ilk hane artar.
+ *   tarih  — yayına girdiği gün (YYYY-AA-GG).
+ *   baslik — tek satırlık özet.
+ *   cocuk  — Enes'e gösterilen maddeler: kısa, "sen" diliyle, teknik kelime yok (1-4 madde).
+ *   veli   — veli panelinde görünen maddeler: ne değişti, neden (1-6 madde).
+ *   pr     — bu sürüme giren PR numaraları (isteğe bağlı).
+ *
+ * Uygulama açılınca, hesabın en son gördüğü sürümden yeni bir sürüm varsa "Neler yeni?" penceresi bir kez açılır
+ * (js/app.js yenilikKontrol). Görülen sürüm hesabın ayarlarında durur (settings.gorulenSurum), iki cihazda bir kez görünür.
+ *
+ * Yeni güncelleme eklerken: `node tools/surum.js yeni "Başlık"` boş bir kayıt ekler; maddeleri doldurup
+ * `node tools/surum.js` çalıştır. Boş ya da bozuk kayıt varsa araç ve tests/surum.test.js uyarır.
+ * Çocuğa gösterilecek bir şey yoksa (yalnız veli ya da yönetici işi) cocuk: [] bırak; o sürümde pencere açılmaz.
+ */
+(function (root) {
+  'use strict';
+
+  const NOTLAR = [
+    {
+      no: '2.5', tarih: '2026-12-16', baslik: 'Sürüm notları ve "Neler yeni?" penceresi', pr: [111],
+      cocuk: [
+        'Uygulama yenilenince sana neyin değiştiğini bu pencerede anlatacağım.',
+        'Ana sayfanın en altındaki sürüm yazısına dokunursan eski yenilikleri de görebilirsin.'
+      ],
+      veli: [
+        'Her güncellemenin notları artık uygulamada. Yeni sürüm açılınca çocuğa sade bir "Neler yeni?" penceresi bir kez çıkar.',
+        'Veli panelinde "Sürüm notları" kartı: son güncellemeler veli için ayrıntılı anlatılır.',
+        'Ana sayfanın altında sürüm numarası ve kodu birlikte yazar (ör. "Sürüm 2.5 · 1a2b3c4"); canlı sitenin güncellendiğini buradan anlayabilirsiniz.'
+      ]
+    },
+    {
+      no: '2.4', tarih: '2026-12-15', baslik: 'Usta turu beş türde daha', pr: [110],
+      cocuk: [
+        'Şekil Örüntüsü, Desen Tamamlama, Küp Sayma, Katlama ve Şekil Şifresi\'nde artık Usta turu var.',
+        'Usta soruları daha zor: iki örüntü iç içe, iki kez katlanan kâğıt, büyük küp kutuları.'
+      ],
+      veli: [
+        'Usta turu 13 türden 18 türe çıktı (Şekil Örüntüsü, Desen Tamamlama, Küp Sayma, Katlama, Şekil Şifresi).',
+        'Bölüm turları, Günün Görevi ve deneme değişmedi; yalnızca bölüm bittikten sonra açılan Usta seviyesi eklendi.'
+      ]
+    },
+    {
+      no: '2.3', tarih: '2026-12-13', baslik: 'Ana sayfa sadeleşti, deneme her gün', pr: [108, 109],
+      cocuk: [
+        'Ana sayfada artık tek büyük kart var: Bugünün yolu. Sırayla durakları geçmen yeterli.',
+        'Günün Görevi kolay sorulardan başlayıp zora gidiyor.',
+        'Her gün kısa bir deneme sınavı yolunun içinde.'
+      ],
+      veli: [
+        'Günün Görevi ile Bugünün yolu tek kartta birleşti; ayrı Deneme Sınavı kartı kalktı.',
+        'Günün Görevi kolaydan zora sıralanır. Kısa deneme her gün yolun bir durağıdır.',
+        'Günlük süre yalnızca soru çözerken sayılır (menülerde beklemek sayılmaz).'
+      ]
+    },
+    {
+      no: '2.2', tarih: '2026-12-12', baslik: 'Kâğıt kesme görünümü, günlük 30 dakika', pr: [93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107],
+      cocuk: [
+        'Şekiller yeni bir görünümde: kâğıttan kesilmiş gibi.',
+        'Her oyunun kendi şekil takımı var: Farklı Olan\'da temel şekiller, Ayna\'da duvar saatleri, Sudoku\'da daireler.',
+        'Her gün 30 dakika çalışıyoruz. Duraklar erken biterse sana ek görev gelir.',
+        'Başla düğmeleri büyüdü, dokunması daha kolay.'
+      ],
+      veli: [
+        'Günlük 30 dakika zorunlu süre: yol erken biterse süre dolana kadar ek görev verilir.',
+        'Her oyun tek şekil grubu kullanır; çocuğun ekranı kâğıt kesme stilinde.',
+        'Çözümlü örnek ekranı kapatıldı, Küp Açılımı\'nda yüz işaretleri eklendi.',
+        'Yönetici tarafında şekil deneme paneli ve stil denemeleri (çocuğun ekranını etkilemez).'
+      ]
+    },
+    {
+      no: '2.1', tarih: '2026-12-11', baslik: 'Yeni şekil resimleri', pr: [90, 91, 92],
+      cocuk: [
+        'Bazı oyunlarda yeni resimler var: Sudoku\'da satranç taşları, Farklı Olan\'da çalgılar ve deniz canlıları.'
+      ],
+      veli: [
+        'Bölüm şekillerinin bir kısmı yeni çizilmiş resimlerle değişti (sudoku satranç taşı, Farklı Olan çalgı ve deniz canlısı).',
+        'Yönetici sayfalarına şekil galerisi eklendi: şekil başına yorum ve kaldır kararı.'
+      ]
+    },
+    {
+      no: '2.0', tarih: '2026-12-10', baslik: 'Bugünün yolu ve Usta turları', pr: [79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89],
+      cocuk: [
+        'Ana sayfada Bugünün yolu: ısınma, bölüm ve "sen seç" durakları.',
+        'Bölümü bitirdiğin türlerde Usta turu açılıyor. Usta olunca taç kazanırsın!',
+        'Haftada bir Karışık Usta turu: bütün kuralları karışık kullan.',
+        'Bazı sorularda cevabı rakam tuşlarıyla yazıyor ya da kareye dokunuyorsun.'
+      ],
+      veli: [
+        'Üç duraklı günlük yol ve Usta turları (önce 13 türde). Taçtan sonra haftada bir Karışık Usta önerilir.',
+        'Veli panelinde haftalık kart: hafta özeti, zorlandığı ve güçlendiği türler. Doğru yapılan sorular 7 ve 14 gün sonra tekrar sorulur.',
+        'Olay kaydı: son 200 cevap bağlamıyla (bölüm, görev, Usta, deneme) saklanır; veli panelinde Usta turları kartı.',
+        'Yeni cevap biçimleri: sayı şeridi ve kareye dokunma.'
+      ]
+    },
+    {
+      no: '1.8', tarih: '2026-12-09', baslik: 'Önce Günün Görevi, deneme günü, Usta pilotu', pr: [67, 68, 69, 70, 71, 72, 73, 74, 75, 77, 78],
+      cocuk: [
+        'Her gün önce Günün Görevi ile ısınıyorsun, sonra bölümler açılıyor.',
+        'Sayı Hafızası artık Sayı alanında bir bölüm.',
+        'Şekil Tablosu ve Şeffaf Kâğıt\'ta ilk Usta turları.'
+      ],
+      veli: [
+        'Günlük yönlendirme: bölümlerden önce Günün Görevi; belirli günler deneme günü (veli panelinden kapatılabilir).',
+        'Kademe ayrımı düzeltildi (Döndürme, Ayna, Simetri, Gölge, Eşitlik); Küp Açılımı, Meyveli İşlem, Terazi düzeltmeleri.',
+        'Uygulama arka plandayken süre durur; iki cihazda çözülen cevaplar toplanır.',
+        'Sayı Hafızası Sayı alanında 19. bölüm oldu.'
+      ]
+    },
+    {
+      no: '1.7', tarih: '2026-12-06', baslik: 'Yeni şekiller ve oyun mekaniği', pr: [50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66],
+      cocuk: [
+        'Yepyeni şekiller: kil nesneler, yarısı boyalı şekiller, renkli küpler, tangram.',
+        'Keşif bileti: kilitli bir bölümü bir kez deneyebilirsin.',
+        'Zorlandığın soruları birkaç gün sonra yeniden görürsün; böylece daha iyi öğrenirsin.'
+      ],
+      veli: [
+        'Dört dalgada yeni şekil havuzu; renk körlüğüne uygun ipuçları, emoji kaldırıldı.',
+        'Oyun mekaniği: planlı tekrar, uyarlanır tur, mola önerisi, haftalık hedef, keşif bileti, deneme sınırı, ipucu.',
+        'Veli paneli şifresi kaldırıldı; ilerleme silmek için kutuya SİL yazılır.',
+        'Bölümler alan alan tek sırada açılır; soru hata denetimindeki kesin hatalar düzeltildi.'
+      ]
+    },
+    {
+      no: '1.6', tarih: '2026-12-05', baslik: 'Aşamalı bölümler ve grafik analizi', pr: [40, 41, 42, 44, 45, 46, 47, 48, 49],
+      cocuk: [
+        'Bölümler sırayla açılıyor. Bir bölümü bitirince sıradaki açılır.',
+        'Her bölümde 3 yıldız kazanabilirsin.'
+      ],
+      veli: [
+        'Bölüm kilidi ve yıldız dilimleri: her tur 1 Kolay, 2 Orta, 2 Zor sorudan oluşur.',
+        'Veli panelinde grafik analizi ve çocuğun haritası (tür başına doğruluk ve süre).',
+        'Zorluk kademeleri ayrıştırıldı; yönetici girişi, soru denetim paneli ve devir belgesi eklendi.'
+      ]
+    },
+    {
+      no: '1.5', tarih: '2026-12-04', baslik: 'Ödüller ve 5 soruluk turlar', pr: [32, 33, 34, 35, 36, 37, 38, 39],
+      cocuk: [
+        'Unvanlar ve rozetler kazanıyorsun; üst üste doğru yapınca kutlama var!',
+        'Turlar artık 5 soru, daha kısa.',
+        'Alanların adı sadeleşti: Şekil ve Sayı.'
+      ],
+      veli: [
+        'Ödül sistemi: unvanlar, rozetler, anlık kutlama, gün şeridi.',
+        'Tur uzunluğu 5 soru; En Zor kademesi kaldırıldı (Kolay, Orta, Zor).',
+        'Sonuç ekranı tek ekrana sığar; veli sayfasında giriş yapanların listesi.'
+      ]
+    },
+    {
+      no: '1.4', tarih: '2026-12-02', baslik: 'Parça Birleştirme ve Farkı Bul', pr: [30, 31],
+      cocuk: [
+        'İki yeni oyun: Parça Birleştirme ve Farkı Bul.'
+      ],
+      veli: [
+        'Yeni soru türleri: Parça Birleştirme (çekirdek) ve Farkı Bul (destek).',
+        'Şekil Şifresi düzenlendi; sayı sorularında sayılar küçüldü.'
+      ]
+    },
+    {
+      no: '1.3', tarih: '2026-12-01', baslik: 'Kullanıcı adıyla giriş, seviye tespiti, avatarlar', pr: [13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29],
+      cocuk: [
+        'Kendi kullanıcı adınla giriş yapabilirsin.',
+        'Karakterini seçebilirsin: robot, kil çocuk ya da kil hayvanlar.',
+        'Adını hesap penceresinden değiştirebilirsin.'
+      ],
+      veli: [
+        'E-postasız, kullanıcı adıyla hesap açma ve giriş.',
+        'Seviye tespiti: her türde süre ve doğruluğa göre seviye hesaplanır.',
+        'Avatar seçenekleri ve her avatara kendi maskot pozları; giriş ekranındaki hatalar düzeltildi.'
+      ]
+    },
+    {
+      no: '1.2', tarih: '2026-11-28', baslik: 'Kil görünümü ve uygulama simgesi', pr: [9, 10, 11, 12],
+      cocuk: [
+        'Şekiller ve maskot kil gibi yumuşak bir görünüme kavuştu. Yeni arkadaşın sevimli kil robot!',
+        'Uygulamayı tabletin ana ekranına ekleyebilirsin.'
+      ],
+      veli: [
+        'Bütün soru ve şık görselleri tek görsel standarda (kil dili) bağlandı.',
+        'Alıştırmada aynı soru tekrar gelmez; turun son soruları biraz zorlaşır.',
+        'Uygulama simgesi ve ana ekran kısayolu.'
+      ]
+    },
+    {
+      no: '1.1', tarih: '2026-11-27', baslik: 'Deneme sınavı ve internetsiz çalışma', pr: [3, 4, 5, 6, 7, 8],
+      cocuk: [
+        'Deneme sınavı bitince soruları tek tek inceleyebilirsin.',
+        'İnternet yokken de çalışabilirsin.'
+      ],
+      veli: [
+        'Deneme sınavı sadeleşti; bitince boş, doğru ve yanlış sorular ayrı etiketle incelenir.',
+        'İnternetsiz açılış ve iki cihazın kayıtlarının birleşmesi.',
+        'Şıklardan cevabı tahmin ettiren ipuçları kapatıldı.'
+      ]
+    },
+    {
+      no: '1.0', tarih: '2026-11-26', baslik: 'İlk sürüm',
+      cocuk: [
+        'Enes BİLSEM\'e Hazırlanıyor açıldı: şekil, sayı, yön, dikkat ve hafıza oyunları.'
+      ],
+      veli: [
+        'BİLSEM tablet sınavına hazırlık: 28 soru türü, her soru yeniden üretilir (ezberlenemez).',
+        'Günün Görevi, deneme sınavı ve veli paneli.'
+      ]
+    }
+  ];
+
+  /* Biçim denetimi: sorun listesi döner (boşsa her şey yerinde). tools/surum.js ve testler kullanır. */
+  function denetle(list) {
+    const L = list || NOTLAR, sorun = [], gorulen = {};
+    if (!L.length) sorun.push('hiç sürüm notu yok');
+    L.forEach((n, i) => {
+      const ad = 'sürüm ' + (n && n.no ? n.no : '#' + i);
+      if (!n || !/^\d+\.\d+$/.test(n.no || '')) sorun.push(ad + ': numara "2.5" biçiminde olmalı');
+      else if (gorulen[n.no]) sorun.push(ad + ': numara iki kez kullanılmış');
+      else gorulen[n.no] = 1;
+      if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(n.tarih || '')) sorun.push(ad + ': tarih YYYY-AA-GG olmalı');
+      if (!n || !n.baslik) sorun.push(ad + ': başlık boş');
+      if (!n || !Array.isArray(n.cocuk) || n.cocuk.some((m) => !m || typeof m !== 'string')) sorun.push(ad + ': cocuk maddeleri bir yazı listesi olmalı');
+      if (!n || !Array.isArray(n.veli) || !n.veli.length || n.veli.some((m) => !m || typeof m !== 'string')) sorun.push(ad + ': en az bir veli maddesi gerekli');
+      const once = L[i + 1];
+      if (n && once && n.no && once.no) {
+        const a = n.no.split('.').map(Number), b = once.no.split('.').map(Number);
+        if (a[0] < b[0] || (a[0] === b[0] && a[1] <= b[1])) sorun.push(ad + ': en yeni sürüm en üstte olmalı (' + once.no + ' altında)');
+        if (n.tarih < once.tarih) sorun.push(ad + ': tarihi bir önceki sürümden eski');
+      }
+    });
+    return sorun;
+  }
+
+  /* Görülen sürümden sonra gelen ve çocuğa gösterilecek maddesi olan sürümler (yeniden eskiye).
+     gorulen hiç yoksa (ilk açılış) yalnızca son sürüm döner. */
+  function yeniler(gorulen) {
+    const i = NOTLAR.findIndex((n) => n.no === gorulen);
+    const list = i < 0 ? NOTLAR.slice(0, 1) : NOTLAR.slice(0, i);
+    return list.filter((n) => n.cocuk.length);
+  }
+
+  const Surum = { NOTLAR: NOTLAR, son: () => NOTLAR[0], denetle: denetle, yeniler: yeniler };
+  if (root.Bilsem) root.Bilsem.Surum = Surum;
+  if (typeof module !== 'undefined' && module.exports) module.exports = Surum;
+})(typeof window !== 'undefined' ? window : globalThis);

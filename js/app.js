@@ -94,6 +94,7 @@
   const rozetArt = (b) => (b.art === 'flame' ? '<span class="rozet-art rozet-flame">' + I.flame + '</span>'
     : '<img class="rozet-art" src="' + (ROZET_ART[b.art] || ALAN[b.area] || ROZET_ART.yildiz) + '" alt="">');
   const CONFETTI = '<div class="konfeti" aria-hidden="true">' + Array.from({ length: 18 }, (_, i) => '<i style="--k:' + i + '"></i>').join('') + '</div>';
+  const SURUM = B.Surum || null;   // js/surum-notlari.js
   const enes = (poz) => '<img class="enes enes-' + poz + '" src="' + maskot()[poz] + '" alt="">';
 
   /* Avatar seçilmemişse kil robot, "cocuk" seçildiyse eski kil çocuk gösterilir. */
@@ -632,7 +633,7 @@
       B.AREAS.map((a) => '<section class="area" style="--area: var(--a-' + a.id + ')"><h2><img class="alan-ico" src="' + ALAN[a.id] + '" alt="">' + a.name + '</h2><div class="cat-grid">' +
         B.areaCats(a.id).map(catCard).join('') + '</div></section>').join('') +
       '<p class="foot">Her gün kısa bir çalışma, arada bir uzun çalışmadan daha çok işe yarar.' +
-      (app.dataset.surum ? '<span class="surum">Sürüm ' + app.dataset.surum + '</span>' : '') + '</p></div>';
+      '<button type="button" class="surum" data-act="surumler" aria-label="Sürüm notları">Sürüm ' + (SURUM ? SURUM.son().no + ' · ' : '') + (app.dataset.surum || '') + '</button></p></div>';
   }
 
   /* ---------- soru ekranı ---------- */
@@ -1080,6 +1081,14 @@
       '<div class="set-row"><span>Bugünkü çalışma süresi</span><b>' + dk + ' dk</b></div>' +
       '<div class="set-row"><span>Tekrar bekleyen türler</span><b>' + (pend.length ? pend.map((x) => B.catById(x.id).name + ' (' + fmtD(x.due) + ')').join(', ') : 'yok') + '</b></div></div>';
   }
+  /* Veli paneli: son üç sürümün veli maddeleri; tam liste pencerede. */
+  function surumKart() {
+    if (!SURUM) return '';
+    return '<div class="card surum-kart"><h2>Sürüm notları <small>şu an Sürüm ' + SURUM.son().no + '</small></h2>' +
+      SURUM.NOTLAR.slice(0, 3).map((n) => '<div class="surum-veli"><h3><span class="surum-no">' + n.no + '</span>' + esc(n.baslik) + '<small>' + n.tarih.split('-').reverse().join('.') + '</small></h3>' +
+        '<ul>' + n.veli.map((m) => '<li>' + esc(m) + '</li>').join('') + '</ul></div>').join('') +
+      '<button type="button" class="btn btn-ghost btn-sm" data-act="surumler">Bütün sürüm notları</button></div>';
+  }
   function parentView() {
     const rows = B.CATS.map((c) => ({ c: c, s: Store.cat(c.id), e: Store.level(c.id) }));
     const seen = rows.reduce((a, r) => a + r.s.seen, 0), ok = rows.reduce((a, r) => a + r.s.ok, 0), ms = rows.reduce((a, r) => a + r.s.ms, 0);
@@ -1144,6 +1153,7 @@
       Span.LEVELS.map((l) => '<tr><td>' + l.name + '</td>' + Span.MODES.map((m) => { const v = Store.data.span.best[l.id][m.id]; return '<td class="num">' + (v ? v + ' basamak' : '—') + '</td>'; }).join('') + '</tr>').join('') +
       '</tbody></table></div><p class="note">En uzun doğru yazılan sayı. Süre: Kolay basamak sayısının iki katı, Orta basamak sayısı, Zor basamak sayısının üçte ikisi kadar saniye.</p>' +
       '<div class="set-row"><span>Oynanan oyun</span><b>' + Store.data.span.plays + '</b></div></div>' +
+      surumKart() +
       '<div class="card"><h2>Ayarlar</h2>' +
       '<div class="set-row"><span>Ses efektleri</span>' + seg('sound', [[true, 'Açık'], [false, 'Kapalı']], set.sound) + '</div>' +
       '<div class="set-row"><span>Sayı Hafızası\'nda yazarken süre</span>' + seg('spanTypeTimed', [[true, 'Süreli'], [false, 'Süresiz']], set.spanTypeTimed !== false) + '</div>' +
@@ -1254,6 +1264,18 @@
         '<div class="levels">' + Span.MODES.map((m) => '<button type="button" class="level' + (m.id === 'both' ? ' rec' : '') + '" data-act="span-go" data-mode="' + m.id + '"><span>' + m.name +
           '<small>' + (rec[m.id] ? lv.name + ' rekoru: ' + rec[m.id] + ' basamak' : lv.name + ' düzeyde henüz oynanmadı') + '</small></span></button>').join('') + '</div>' +
         '<p class="note">Doğru yazınca sayı bir basamak uzar, en çok ' + Span.MAX + ' basamak.' + (timed ? ' Süre bitince o ana kadar yazdığın sayılır.' : '') + ' Üç yanlışta oyun biter.</p>';
+    } else if (sheet.kind === 'yenilik') {
+      /* Yeni sürüm açılınca bir kez (yenilikKontrol): çocuğa sade maddeler, en yeni sürüm üstte. */
+      const list = sheet.list, tek = list.length === 1;
+      body = '<div class="sheet-head yenilik-head">' + enes('sevinc') + '<div><span class="q-tag">Sürüm ' + list[0].no + '</span><h2>Neler yeni?</h2>' +
+        '<p>' + (tek ? 'Uygulama güncellendi. İşte yenilikler:' : 'Sen yokken uygulama ' + list.length + ' kez güncellendi. İşte yenilikler:') + '</p></div>' + closeBtn + '</div>' +
+        '<ul class="yenilik-list">' + [].concat.apply([], list.map((n) => n.cocuk)).slice(0, 5).map((m) => '<li>' + esc(m) + '</li>').join('') + '</ul>' +
+        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="surumler">Bütün sürüm notları</button>' +
+        '<button type="button" class="btn btn-sun" data-act="close">Harika, başlayalım!</button></div>';
+    } else if (sheet.kind === 'surumler') {
+      wide = true;
+      body = '<div class="sheet-head"><div><h2>Sürüm notları</h2><p>Şu an kullandığın: Sürüm ' + SURUM.son().no + (app.dataset.surum ? ' · kod ' + esc(app.dataset.surum) : '') + '</p></div>' + closeBtn + '</div>' +
+        '<div class="surum-gecmis">' + SURUM.NOTLAR.map(surumHtml).join('') + '</div>';
     } else if (sheet.kind === 'badges' || sheet.kind === 'badges-new') {
       const got = Store.data.badges || {}, fresh = sheet.kind === 'badges-new';
       const list = fresh ? sheet.ids.map(Odul.badge).filter(Boolean) : Odul.BADGES.slice().sort((a, b) => (got[b.id] ? 1 : 0) - (got[a.id] ? 1 : 0));
@@ -1401,8 +1423,9 @@
 
   /* ---------- olaylar ---------- */
   const actions = {
-    home() { abandonExam(); if (ses && !ses.result && view === 'quiz') { logTime(); Store.save(); } if (span && view === 'span') { spanSure(); Store.save(); } stopTimers(); ses = null; span = null; sheet = null; view = 'home'; homeBadges(); render(); window.scrollTo(0, 0); },
+    home() { abandonExam(); if (ses && !ses.result && view === 'quiz') { logTime(); Store.save(); } if (span && view === 'span') { spanSure(); Store.save(); } stopTimers(); ses = null; span = null; sheet = null; view = 'home'; homeBadges(); yenilikKontrol(); render(); window.scrollTo(0, 0); },
     badges() { sheet = { kind: 'badges' }; render(); },
+    surumler() { if (SURUM) { sheet = { kind: 'surumler' }; render(); } },
     'span-pick'() { sheet = { kind: 'span' }; render(); },
     'span-go'(el) { spanStart(el.dataset.mode); },
     'span-len'(el) {
@@ -1607,6 +1630,26 @@
     sheet = { kind: 'badges-new', ids: ids };
     beep(SND.win);
   }
+  /* Sürüm notları (js/surum-notlari.js). Hesabın en son gördüğü sürümden yeni bir sürüm varsa "Neler yeni?" bir kez açılır.
+     Görülen sürüm ayarlarda durur (iki cihazda da bir kez görünür). Hiç çalışmamış yeni hesapta pencere açılmaz.
+     Başka bir pencere (yeni rozet) açıksa sıra bir sonraki ana sayfa dönüşüne kalır. */
+  function yenilikKontrol() {
+    if (!SURUM || sheet || view !== 'home') return;
+    const set = Store.data.settings, son = SURUM.son().no;
+    if (set.gorulenSurum === son) return;
+    const yeniHesap = !set.gorulenSurum && !Object.keys(Store.data.days || {}).length;
+    const list = yeniHesap ? [] : SURUM.yeniler(set.gorulenSurum);
+    set.gorulenSurum = son;
+    Store.save();
+    if (list.length) sheet = { kind: 'yenilik', list: list };
+  }
+  /* Bir sürümün kartı: çocuk ve veli maddeleri (veli maddeleri yalnız veli tarafında ya da tam listede). */
+  function surumHtml(n, i) {
+    const t = n.tarih.split('-').reverse().join('.');
+    return '<section class="surum-not' + (i === 0 ? ' surum-yeni' : '') + '"><h3><span class="surum-no">' + n.no + '</span>' + esc(n.baslik) + '<small>' + t + '</small></h3>' +
+      (n.cocuk.length ? '<ul>' + n.cocuk.map((m) => '<li>' + esc(m) + '</li>').join('') + '</ul>' : '') +
+      '<details><summary>Veli için ayrıntı</summary><ul>' + n.veli.map((m) => '<li>' + esc(m) + '</li>').join('') + '</ul></details></section>';
+  }
   function locked() { return loggingOut || !!(sheet && sheet.kind === 'rename' && sheet.busy); }
   let loggingOut = false;
   /* Yeni ad aynı giriş adına çıkıyorsa (yalnızca büyük/küçük harf değişti) şifre gerekmez. */
@@ -1661,6 +1704,7 @@
     user = d.user; clearAuthForm();
     view = 'home'; sheet = null;
     homeBadges();   // eski kayıtta hak edilmiş rozetler de ilk açılışta verilir
+    yenilikKontrol();   // yeni sürümün notları bir kez (rozet penceresi açıksa sonra)
     render(); window.scrollTo(0, 0);
   });
   /* başka bir cihazdan gelen ilerleme birleşti: soru ya da oyun sürmüyorsa ekranı yenile */

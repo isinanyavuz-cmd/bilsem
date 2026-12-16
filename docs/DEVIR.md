@@ -72,6 +72,19 @@ Node içinde soru üretmek: `const B = require('./tests/load.js'); B.generate('m
   `sw.js` önce ağdan ister.)
 - Belge ya da görsel gibi CSS/JS dışı değişiklikler sürüm kodunu değiştirmez.
 
+### Sürüm notları (kullanıcıya görünen her güncellemede)
+
+- Notlar `js/surum-notlari.js` içinde, en yeni sürüm en üstte. Her kaydın insan için numarası (`2.5`), tarihi,
+  başlığı, çocuk maddeleri (`cocuk`, Enes'e sade dille) ve veli maddeleri (`veli`, ayrıntılı) vardır.
+- Yeni güncelleme: `node tools/surum.js yeni "Başlık"` en üste boş kayıt ekler (numara bir artar, tarih bugün).
+  Maddeleri doldur, sonra `node tools/surum.js`. Veli maddesi boşsa ya da sıra bozuksa araç durur, test kırılır.
+  Aynı gün birkaç küçük PR'ı tek sürümde toplamak serbest; o zaman yeni kayıt açmak yerine en üsttekine madde ekle.
+- Çocuğa gösterilecek bir şey yoksa (yalnız veli ya da yönetici işi) `cocuk: []` bırak; o sürümde pencere açılmaz.
+- Uygulama açılınca hesabın gördüğü son sürümden (`settings.gorulenSurum`, hesapla eşitlenir) yeni sürüm varsa
+  "Neler yeni?" penceresi bir kez açılır (en çok 5 madde). Hiç çalışmamış yeni hesapta açılmaz.
+  Ana sayfanın altındaki "Sürüm 2.5 · kod" yazısı bütün geçmişi açar; veli panelinde son üç sürümün veli notları durur.
+- `node tools/surum.js` numarayı `<div id="app" data-surum="…" data-surum-no="2.5">` içine de yazar.
+
 ### Sinan'la çalışma biçimi
 
 - Türkçe konuş, Türkçe yaz (kod içi yorumlar, commit mesajları, arayüz metinleri dâhil).
