@@ -343,7 +343,30 @@ svg { display: block; }
 .stepper .icon-btn[disabled] { opacity: .4; cursor: default; }
 .set-row b { font-family: var(--font-display); }
 
-.surum { display: block; margin-top: 4px; font-size: 12px; font-variant-numeric: tabular-nums; opacity: .8; }
+.surum { display: block; margin: 4px auto 0; padding: 4px 10px; border: 0; border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; opacity: .8; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.surum:hover, .surum:focus-visible { opacity: 1; }
+/* Sürüm notları: "Neler yeni?" penceresi, tam geçmiş ve veli kartı (js/surum-notlari.js) */
+.yenilik-head .enes { flex: none; width: 84px; height: 84px; object-fit: contain; }
+@media (max-width: 480px) {
+  .yenilik-head .enes { width: 60px; height: 60px; }
+  .yenilik-list li { padding: 10px 12px 10px 40px; font-size: 16px; }
+  .yenilik-list li::before { left: 12px; top: 9px; }
+}
+.yenilik-list { display: grid; gap: 10px; margin: 6px 0 4px; padding: 0; list-style: none; }
+.yenilik-list li { position: relative; padding: 12px 14px 12px 44px; border-radius: 16px; background: var(--sun-soft); font-size: 17px; line-height: 1.35; }
+.yenilik-list li::before { content: '★'; position: absolute; left: 14px; top: 11px; color: var(--sun-dark); font-size: 20px; }
+.surum-gecmis { display: grid; gap: 12px; max-height: min(65vh, 640px); overflow-y: auto; padding-right: 4px; }
+.surum-not, .surum-veli { padding: 12px 14px; border-radius: 16px; background: rgba(127, 127, 127, .08); }
+.surum-not.surum-yeni { box-shadow: inset 0 0 0 2px var(--sun-dark); }
+.surum-veli + .surum-veli { margin-top: 10px; }
+.surum-not h3, .surum-veli h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font: 800 16px/1.25 var(--font-display); }
+.surum-not h3 small, .surum-veli h3 small, .surum-kart h2 small { margin-left: auto; font: 600 12px/1 var(--font-body, inherit); opacity: .7; }
+.surum-no { padding: 2px 8px; border-radius: 999px; background: var(--sun); color: var(--sun-ink); font-size: 13px; }
+.surum-not ul, .surum-veli ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; line-height: 1.4; }
+.surum-not details { margin-top: 8px; font-size: 14px; }
+.surum-not summary { cursor: pointer; font-weight: 700; opacity: .8; }
+.surum-kart h2 { display: flex; align-items: baseline; gap: 8px; }
+.surum-kart .btn { margin-top: 12px; }
 .foot { text-align: center; font-size: 13px; color: var(--ink-soft); }
 
 /* ---------- pencere ---------- */

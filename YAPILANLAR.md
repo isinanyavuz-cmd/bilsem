@@ -3,6 +3,16 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-16
+
+Sürüm notları ve "Neler yeni?" penceresi (Sürüm 2.5).
+
+- `js/surum-notlari.js`: 1.0'dan 2.5'e kadar bütün güncellemelerin notları (PR #3-#110 gruplanarak), çocuk ve veli için ayrı.
+- Yeni sürüm açılınca Enes'e bir kez sade "Neler yeni?" penceresi; görülen sürüm hesapta saklanır. Ana sayfanın altındaki
+  sürüm yazısı tam geçmişi açar; veli panelinde "Sürüm notları" kartı.
+- `node tools/surum.js` notları denetler ve sürüm numarasını sayfaya yazar; `node tools/surum.js yeni "Başlık"` boş kayıt ekler.
+  Testler: `tests/surum.test.js`.
+
 ## 2026-12-15
 
 Usta dalga 2 (araştırma raporu M-02, "küçük düzeltmeyle" açılacak türler). Usta artık 18 türde (önce 13).
