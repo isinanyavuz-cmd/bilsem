@@ -3,6 +3,22 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-16 (2)
+
+Usta'da zorluk kalabalıktan değil düşünme adımından (Sürüm 2.6). Sinan: "Usta turları, özellikle Şekil Şifresi, sınav formatı
+dışına çıkıyor; zorluk işlem kalabalığından değil başka bir şeyden gelmeli." Araştırma raporu proje dosyalarında:
+`bilsem/usta-zorluk-kaynagi/rapor.md`.
+
+- **Şekil Şifresi Usta** (`js/gen-bilsem.js`): 5 şekil + gizli ters yazma kalktı. 4 şekil, 3-4 kutu, üç aile:
+  `geri` (şifreli satır verilir, aslı sorulur), `eksik` (örnekte üç şeklin karşılığı var, dördüncüye alt satırda hiç
+  kullanılmamış tek şekil düşer), `ozellik` (şekil durur renk döner ya da tersi; sorudaki birleşimler örnekte yok).
+- **Şifre Çözme Usta** (`js/gen-number.js`): iki basamaklı toplama/çıkarma kalktı. `cikar` (tablo yok, çözülmüş iki
+  örnekten rakamlar çıkarılır) ve `kart` (tabloda bir kartın rakamı kapalı, örnekten bulunur). Cevap üç basamaklı, sayı şeridiyle.
+- Her yanlış şık adı konmuş bir hata (`meta.tuzak`); asıl tuzak şıklarda zorunlu. Özellik şifresinde şıklar şekil ve renk
+  ortaklığı bakımından dengeli (kör tahmin tek aday bulamaz).
+- Zor ve altı değişmedi. Robot Yolu ve Küp Sayma Usta sırada (ayrı iş).
+- Testler: `tests/generators.test.js` (Usta Zor'dan kısa, kural örnekten tek çıkar, tuzaklar şıklarda, kör tahmin şansa yakın).
+
 ## 2026-12-16
 
 Sürüm notları ve "Neler yeni?" penceresi (Sürüm 2.5).

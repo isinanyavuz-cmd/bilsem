@@ -61,7 +61,7 @@
     { id: 'memory', core: true, area: 'dikkat', name: 'Görsel Hafıza', desc: 'Bak, aklında tut, hatırla', tip: 'Resimleri kendi kendine bir hikâye gibi söyle: "köpek topu kovalıyor".' },
     { id: 'shadow', core: true, area: 'dikkat', name: 'Gölge Bulma', desc: 'Resmin gölgesi hangisi?', tip: 'Renkleri unut, yalnızca dış çizgiye bak. Parçaların yerini, yönünü ve boyunu tek tek kontrol et.' },
     { id: 'sudoku', area: 'sozel', name: 'Mini Sudoku', desc: 'Her renk bir kez', tip: 'Soru işaretinin satırına ve sütununa bak: orada olan renkler olamaz. Kutudaki renkleri de ele.' },
-    { id: 'cipher', core: true, area: 'sozel', name: 'Şekil Şifresi', desc: 'Şifre kuralını bul', tip: 'Örnekte her şeklin yerine hangi şeklin yazıldığına bak. Bir şeklin yeni şeklini bulunca aynı kuralı alttaki satıra uygula. Şifreli satır tersten yazılıyorsa sondan başa doğru oku.' },
+    { id: 'cipher', core: true, area: 'sozel', name: 'Şekil Şifresi', desc: 'Şifre kuralını bul', tip: 'Örnekte her şeklin yerine hangi şeklin yazıldığına bak. Bir şeklin yeni şeklini bulunca aynı kuralı alttaki satıra uygula. Usta sorularında şifreli satırdan geriye gitmen, hiç kullanılmamış tek şekli bulman ya da yalnız rengin mi şeklin mi değiştiğini görmen gerekebilir.' },
     { id: 'equiv', core: true, area: 'sayisal', name: 'Eşitlik', desc: 'Şekillerle denge kur', tip: 'Bir eşitlikte öğrendiğini öbüründe kullan: bir şeklin yerine ona eşit olan şekilleri koy. Hepsi aynı cins şekle dönünce say.' },
     { id: 'path', area: 'sozel', name: 'Ok Yolu', desc: 'Okları takip et', tip: 'Parmağını başlangıç karesine koy ve her ok için bir kare ilerle.' },
     { id: 'balance', area: 'sozel', name: 'Terazi', desc: 'Hangisi daha ağır?', tip: 'Terazinin aşağı inen kefesi daha ağırdır. Şekilleri ağırdan hafife doğru sıraya diz.' },
@@ -305,7 +305,12 @@
        pattern: iki örüntü iç içe (tek ve çift sıralar ayrı şekil, ayrı kural; boşluk iki önceki şekilden çıkar),
        fillgap: 8×8 iki eksenli ayna ya da iki desen üst üste (çapraz şerit + kalıp, çakışan karede üçüncü renk); dönme simetrisi yok,
        cubes: boyu sorulan kutuya tamamlama (kutunun hacmi önce hesaplanır; Zor'daki 27'lik küp ezberden gelir), cevap sayı şeridi,
-       fold: her zaman iki katlama ve üç yönlü delik, cipher: gizli ters sıra (istem uyarır) ve geniş şık satırı (S-02). */
+       fold: her zaman iki katlama ve üç yönlü delik, cipher: gizli ters sıra (2026-12-16'da kalktı, aşağıya bak).
+     2026-12-16 (Sinan: "zorluk işlem kalabalığından değil başka bir şeyden gelmeli"; rapor proje dosyalarında usta-zorluk-kaynagi/rapor.md):
+       cipher ve code Usta dalları yukarıdaki ilkeyi çiğniyordu (5 şekil + gizli ters yazma; iki basamaklı eldeli işlem). İkisi de küçüldü
+       ve birer çıkarım adımı aldı. cipher: geri çöz, eksik eşleşme, özellik şifresi (4 şekil, 3-4 kutu). code: tabloyu örnekten çıkar,
+       kapalı kart (hesap yok, üç basamaklı cevap). Yeni Usta dalı yazarken: Zor'dan uzun dizi, büyük ızgara ya da büyük sayı yok;
+       ek kural yazıyla değil resimle anlaşılır; her yanlış şık adı konmuş bir düşünme hatasıdır (meta.tuzak). */
   Bilsem.USTA_ZOR = ['matrix', 'overlay'];
   Bilsem.USTA_BEKLE = ['memory'];
   Bilsem.USTA = Bilsem.USTA_ZOR.concat(['stack', 'parts', 'diff', 'code', 'path', 'span', 'sudoku', 'same', 'balance', 'sym', 'analogy', 'pattern', 'fillgap', 'cubes', 'fold', 'cipher']);

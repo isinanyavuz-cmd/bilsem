@@ -268,7 +268,72 @@
     return seq.map((k, i) => S.tile(x0 + i * (s + 6), y0, s) + S.figAt(syms[k], x0 + i * (s + 6) + 4, y0 + 4, s - 8)).join('');
   }
 
+  /* ---------- Şifre Çözme, Usta (4. kademe; 2026-12-16'da yeniden yazıldı) ----------
+     Eskiden iki basamaklı iki şifreli sayıyla toplama/çıkarma idi (yarısı eldeli): zorluk şifreden değil okul aritmetiğinden
+     geliyordu. Şimdi hesap yok, bir çıkarım adımı var; cevap üç basamaklı sayıdır (Usta'da sayı şeridiyle yazılır).
+       cikar : tablo yok. Çözülmüş iki örnekten (üç şekil = üç basamaklı sayı) dört şeklin rakamı çıkarılır; son satır iki
+               örneğin bilgisini birlikte ister (ikinci örnekte ilk kez görülen şekil ile ikinci örnekte olmayan şekil).
+       kart  : tabloda bir kartın rakamı kapalı. O şekli içeren çözülmüş örnekten rakam bulunur, sonra son satır çevrilir.
+     meta.tuzak: şık değeri -> hata adı. */
+  function codeUsta(rng) {
+    const kind = rng.pick(['cikar', 'kart']), s = 54, q = {};
+    const sayi = (sq, dg) => Number(sq.map((k) => dg[k]).join(''));
+    // satır: şekiller = sayı (ya da soru kutusu)
+    const satir = (syms, sq, y, yaz) => symRow(syms, sq, s, 0, y) + S.label(3 * (s + 6) + 12, y + s / 2, '=', 36) +
+      (yaz == null ? S.qtile(3 * (s + 6) + 36, y, s) : S.text(3 * (s + 6) + 36 + 44, y + s / 2, yaz, 40));
+    const RW = 3 * (s + 6) + 36 + 88;
+    let syms, digits, seq, tuzak, ans;
+    if (kind === 'cikar') {
+      const n = 4, sh = S.pickShapes(rng, S.SET.dedektif, n), co = rng.sample(COL, n);
+      syms = sh.map((x, i) => ({ shape: x, color: co[i] }));
+      digits = rng.sample([1, 2, 3, 4, 5, 6, 7, 8, 9], n);
+      const p = rng.shuffle([0, 1, 2, 3]), yeni = p[3], e1 = [p[0], p[1], p[2]], yok = rng.pick(e1);   // yeni: yalnız 2. örnekte; yok: 2. örnekte olmayan
+      let e2;
+      do { e2 = rng.shuffle(e1.filter((k) => k !== yok).concat([yeni])); } while (e2.every((k, i) => k === yeni || k === e1[i]));   // ortak şekiller yer değiştirsin
+      do { seq = rng.shuffle([yeni, yok, rng.int(0, n - 1)]); } while (seq.join() === e1.join() || seq.join() === e2.join());
+      ans = sayi(seq, digits);
+      q.prompt = 'İlk iki satırda şekillerin gösterdiği sayı yazıyor. Her şekil bir rakam. Son satırdaki şekiller hangi sayıyı gösterir?';
+      q.stem = S.svg(RW + 8, 3 * (s + 14) + 4, '<g transform="translate(4 0)">' + satir(syms, e1, 6, sayi(e1, digits)) + satir(syms, e2, 6 + s + 14, sayi(e2, digits)) + satir(syms, seq, 6 + 2 * (s + 14), null) + '</g>', { maxW: (RW + 8) * 1.1 });
+      q.meta = { kind: kind, digits: digits, e1: e1, e2: e2, seq: seq, ans: ans, syms: syms };
+      q.explain = 'Tablo yok, rakamları örneklerden sen çıkar: her şekil, sayının aynı sıradaki rakamıdır. ' +
+        [0, 1, 2, 3].map((k) => S.name(syms[k]) + ' ' + digits[k]).join(', ') + '. Son satır: ' + seq.map((k) => digits[k]).join(' - ') + '. Şifre ' + ans + '.';
+      tuzak = [['ters', sayi(seq.slice().reverse(), digits)]];                             // sondan başa okuyan
+      // yeni şeklin rakamını 2. örnekte yanlış sıradan alan
+      e2.forEach((k) => { if (k !== yeni) tuzak.push(['yanlisSira', sayi(seq.map((x) => x === yeni ? k : x), digits)]); });
+    } else {
+      const n = 5, sh = S.pickShapes(rng, S.SET.dedektif, 3), co = rng.sample(COL, 3), all = [], fl = rng.shuffle(['solid', 'empty', 'stripe']);
+      sh.forEach((x) => co.forEach((c, j) => all.push({ shape: x, color: c, fill: fl[j] })));
+      syms = rng.sample(all, n);
+      digits = rng.sample([1, 2, 3, 4, 5, 6, 7, 8, 9], n);
+      const kapali = rng.int(0, n - 1), acik = [0, 1, 2, 3, 4].filter((k) => k !== kapali);
+      const ex = rng.shuffle([kapali].concat(rng.sample(acik, 2)));
+      do { seq = rng.shuffle([kapali, rng.pick(acik), rng.int(0, n - 1)]); } while (seq.join() === ex.join() || new Set(seq).size < 2);
+      ans = sayi(seq, digits);
+      const t = codeTable(syms, digits.map((d, i) => (i === kapali ? '?' : d))), W = Math.max(t.w, RW + 8);
+      q.prompt = 'Bir kartın rakamı kapalı. Önce onu örnekten bul. En alttaki şekiller hangi sayıyı gösterir?';
+      q.stem = S.svg(W, t.h + 2 * (s + 14) + 8, '<g transform="translate(' + (W - t.w) / 2 + ' 0)">' + t.inner + '</g><g transform="translate(' + (W - RW) / 2 + ' ' + (t.h + 6) + ')">' +
+        satir(syms, ex, 0, sayi(ex, digits)) + satir(syms, seq, s + 14, null) + '</g>', { maxW: W * 1.05 });
+      q.meta = { kind: kind, digits: digits, kapali: kapali, ex: ex, seq: seq, ans: ans, syms: syms };
+      q.explain = 'Önce kapalı kartı bul: örnekte ' + ex.map((k) => digits[k]).join(' - ') + ' yazıyor; öbür iki şeklin rakamı tabloda var, geriye kalan ' + digits[kapali] + ' kapalı kartın (' + S.name(syms[kapali]) +
+        ') rakamıdır. Şimdi son satırı çevir: ' + seq.map((k) => digits[k]).join(' - ') + '. Şifre ' + ans + '.';
+      tuzak = [];
+      // kapalı kartın rakamını örnekte yanlış sıradan alan; kapalı kartı benzeyen komşu kartla karıştıran
+      ex.forEach((k) => { if (k !== kapali) tuzak.push(['yanlisSira', sayi(seq.map((x) => x === kapali ? k : x), digits)]); });
+      acik.filter((k) => ex.indexOf(k) < 0 && (syms[k].shape === syms[kapali].shape || syms[k].color === syms[kapali].color)).forEach((k) => tuzak.push(['benzer', sayi(seq.map((x) => x === kapali ? k : x), digits)]));
+      tuzak = rng.shuffle(tuzak);
+    }
+    const kar = [];
+    for (let i = 0; i < 2; i++) if (seq[i] !== seq[i + 1]) { const x = seq.slice(); x[i] = seq[i + 1]; x[i + 1] = seq[i]; kar.push(['takas', sayi(x, digits)]); }
+    for (let i = 0; i < 3; i++) digits.forEach((d, k) => { if (k !== seq[i]) { const x = seq.slice(); x[i] = k; kar.push(['karisik', sayi(x, digits)]); } });
+    const ad = {}, sira = [];
+    tuzak.concat(rng.shuffle(kar)).forEach((z) => { if (z[1] !== ans && ad[z[1]] == null) { ad[z[1]] = z[0]; sira.push(z[1]); } });
+    q.meta.tuzak = ad;
+    const mk = (v) => ({ html: '<span class="opt-num opt-num-sm">' + v + '</span>', key: 'n' + v, value: v });
+    return Q.finish(rng, q, mk(ans), sira.map(mk), 4, { need: { ok: (d) => ad[d.value] !== 'takas' && ad[d.value] !== 'karisik', count: 1 } });
+  }
+
   B.GEN.code = function (rng, level) {
+    if (level >= 4) return codeUsta(rng);
     const n = level === 1 ? 4 : level === 2 ? 5 : 6;
     let syms;
     if (level === 1) {   // eskiden Kolay'da kil meyve ve doğa resimleri de vardı; 2026-12-12'den beri yalnız oyunun grubu (dedektif)
@@ -288,21 +353,7 @@
     const numOf = (sq) => sq.map((k) => digits[k]).join('');
     const randSeq = (len) => { let s; do { s = Array.from({ length: len }, () => rng.int(0, n - 1)); } while (new Set(s).size < 2); return s; };
     const under = (inner, w, h) => { const W = Math.max(t.w, w + 12); return S.svg(W, t.h + h, '<g transform="translate(' + (W - t.w) / 2 + ' 0)">' + t.inner + '</g><g transform="translate(' + (W - w) / 2 + ' ' + t.h + ')">' + inner + '</g>', { maxW: W * 1.05 }); };
-    const kind = rng.pick([null, ['decode', 'decode', 'encode'], ['decode', 'encode'], ['digitsum', 'decode', 'encode'], ['add', 'add', 'sub']][level]);
-
-    if (kind === 'add' || kind === 'sub') {
-      // iki basamaklı iki şifreli sayı ile işlem
-      let x, y;
-      do { x = randSeq(2); y = randSeq(2); } while (kind === 'add' ? Number(numOf(x)) + Number(numOf(y)) > 99 : Number(numOf(x)) - Number(numOf(y)) < 3);
-      const X = Number(numOf(x)), Y = Number(numOf(y)), ans = kind === 'add' ? X + Y : X - Y, s = 54;
-      const row = symRow(syms, x, s, 0, 14) + S.label(2 * s + 30, 14 + s / 2, kind === 'add' ? '+' : '−', 40) +
-        symRow(syms, y, s, 2 * s + 54, 14) + S.label(4 * s + 84, 14 + s / 2, '=', 40) + S.qtile(4 * s + 108, 14, s);
-      q.prompt = 'Şifre tablosuna göre alttaki işlemin sonucu kaç?';
-      q.stem = under(row, 5 * s + 108, s + 20);
-      q.meta = { digits: digits, kind: kind, x: x, y: y, ans: ans };
-      q.explain = 'Şekilleri sayıya çevir: ' + X + (kind === 'add' ? ' + ' : ' − ') + Y + ' = ' + ans + '.';
-      return Q.finishNum(rng, q, ans, { min: 0, prefer: [ans + 10, ans - 10, kind === 'add' ? ans - 1 : ans + 1] });
-    }
+    const kind = rng.pick([null, ['decode', 'decode', 'encode'], ['decode', 'encode'], ['digitsum', 'decode', 'encode']][level]);
 
     const len = level === 1 ? 4 : (level === 2 || kind === 'digitsum') ? rng.int(4, 5) : 6, seq = randSeq(len);
     q.meta = { digits: digits, kind: kind, seq: seq };

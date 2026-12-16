@@ -20,6 +20,20 @@
 
   const NOTLAR = [
     {
+      no: '2.6', tarih: '2026-12-16', baslik: 'Usta şifre soruları: daha az şekil, daha çok düşünme', pr: [112],
+      cocuk: [
+        'Şekil Şifresi Usta soruları kısaldı ama kurnazlaştı: bazen şifreli satırdan geriye gideceksin, bazen örnekte olmayan şekli sen bulacaksın.',
+        'Bazı şifrelerde yalnız renk ya da yalnız şekil değişiyor. Neyin değiştiğine iyi bak!',
+        'Şifre Çözme Usta\'da artık toplama çıkarma yok. Tabloyu ya da kapalı kartı örnekten sen çözeceksin.'
+      ],
+      veli: [
+        'Usta turunda zorluk işlem kalabalığından değil düşünme adımından gelsin diye iki tür yeniden yazıldı. Bölüm turları, Günün Görevi ve deneme değişmedi.',
+        'Şekil Şifresi Usta: beş şekilli şifre ve gizli ters yazma kalktı. Şimdi dört şekil, üç ya da dört kutu ve üç soru biçimi var: şifreli satırdan aslını bulma, örnekte görünmeyen şeklin karşılığını elemeyle bulma, şekle değil renge (ya da renge değil şekle) bakan şifre.',
+        'Şifre Çözme Usta: iki basamaklı toplama ve çıkarma kalktı. Şimdi ya tablo verilmez ve rakamlar çözülmüş iki örnekten çıkarılır, ya da tabloda bir kartın rakamı kapalıdır ve örnekten bulunur. Cevap üç basamaklı sayıdır.',
+        'Her yanlış şık belirli bir düşünme hatasına karşılık gelir (örneğin şifreyi ters yönde uygulamak); rastgele tek kutu farkı olan şıklar azaldı.'
+      ]
+    },
+    {
       no: '2.5', tarih: '2026-12-16', baslik: 'Sürüm notları ve "Neler yeni?" penceresi', pr: [111],
       cocuk: [
         'Uygulama yenilenince sana neyin değiştiğini bu pencerede anlatacağım.',

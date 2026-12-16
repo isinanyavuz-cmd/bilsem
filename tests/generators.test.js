@@ -416,6 +416,12 @@ test('şekil şifresi: örnek tek yöne uyar, cevap kuralla üretilir', () => {
   });
 });
 
+// örnek satırı (ex) ile şifreli satır, düz ya da ters okumada tek bir eşlemeye uyuyor mu
+function cipherUyar(ex, coded, ters) {
+  const m = {};
+  return ex.every((k, i) => { const c = coded[ters ? ex.length - 1 - i : i]; if (m[k] != null && m[k] !== c) return false; m[k] = c; return true; });
+}
+
 test('şekil şifresi: örnekten çıkarılan kuralla cevap şıklarda tek ve eşleme tutarlı', () => {
   const sig = (o) => o.html.replace(/\s+/g, '');
   const run = (lv, seed) => {
@@ -430,10 +436,10 @@ test('şekil şifresi: örnekten çıkarılan kuralla cevap şıklarda tek ve e�
     assert.deepStrictEqual(m.rev ? out.reverse() : out, m.answer, w);
     assert.strictEqual(q.options.filter((o) => o.key === q.options[q.answer].key).length, 1, w);
     assert.strictEqual(new Set(q.options.map(sig)).size, q.options.length, w + ' aynı görünen şık');
-    if (m.rev) assert.ok(/sıra da değişmiş/.test(q.prompt), w);
-    else assert.ok(!/tersten/.test(q.prompt), w);
+    assert.ok(!m.rev && !/tersten|sıra da değişmiş/.test(q.prompt), w);   // gizli ters yazma 2026-12-16'da kalktı
+    assert.ok(!cipherUyar(m.ex, m.exCode, true), w + ' örnek tersten okununca da tutarlı');
   };
-  for (const lv of [1, 2, 3, 4]) for (let seed = 1; seed <= 1500; seed++) run(lv, seed);
+  for (const lv of [1, 2, 3]) for (let seed = 1; seed <= 1500; seed++) run(lv, seed);
 });
 
 test('sayısal türlerde sayılar küçük kalır (kâğıt kalem gerekmez)', () => {
@@ -949,7 +955,7 @@ test('şekil benzetmesi: nokta düzeni kuralı örnekten aranınca tek şık; ke
 });
 
 /* ---------- Usta dalga 2 (2026-12-15): pattern, fillgap, cubes, fold, cipher ---------- */
-const DALGA2 = { pattern: ['icice'], fillgap: ['mirror8', 'ust'], cubes: ['kutu'], fold: ['yonlu3'], cipher: ['ters'] };
+const DALGA2 = { pattern: ['icice'], fillgap: ['mirror8', 'ust'], cubes: ['kutu'], fold: ['yonlu3'], cipher: ['geri', 'eksik', 'ozellik'] };
 
 test('usta dalga 2: listede; doğrudan çağrıda hata yok; yalnız Usta ailesi; Zor\'la kesişim yok; doğru şık dengeli; turda tekrar yok', () => {
   Object.keys(DALGA2).forEach((t) => {
@@ -1025,12 +1031,162 @@ test('küp sayma Usta: kutu 3×3×3 değil; cevap kutunun hacmi eksi yapıdaki k
   }
 });
 
-test('katlama Usta: iki katlama, üç yönlü delik, açılınca 12 delik; şifre Usta: gizli ters sıra, geniş şık satırı', () => {
+test('katlama Usta: iki katlama, üç yönlü delik, açılınca 12 delik', () => {
   for (let i = 0; i < 300; i++) {
     const q = B.generate('fold', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta;
     assert.ok(m.vf && m.hf && m.shaped && m.folded.length === 3 && m.holes.length === 12);
-    const c = B.generate('cipher', 4, new B.RNG(ustaSeed(i)), { usta: true });
-    assert.ok(c.meta.rev && c.layout === 'wide');
-    assert.strictEqual(B.generate('cipher', 3, new B.RNG(ustaSeed(i))).layout, undefined);
   }
+});
+
+/* ---------- Usta'da zorluk kalabalıktan değil düşünme adımından (2026-12-16): Şekil Şifresi ve Şifre Çözme ---------- */
+const anahtar = (seq) => 'c' + seq.map((k) => String.fromCharCode(97 + k)).join('');
+const sikVar = (q, seq) => q.options.some((o) => o.key === anahtar(seq));
+const yazisiz = (q) => !/[A-ZÇĞİÖŞÜ]{2}/.test(q.stem.replace(/<[^>]*>/g, ''));
+
+test('şekil şifresi Usta: Zor\'dan kalabalık değil (en çok 4 kutu), ters yazma yok, her yanlış şık adı konmuş bir hata', () => {
+  const say = {};
+  for (let i = 0; i < 1500; i++) {
+    const q = B.generate('cipher', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, w = m.kind + ' ' + i;
+    const zor = B.generate('cipher', 3, new B.RNG(ustaSeed(i))).meta;
+    say[m.kind] = (say[m.kind] || 0) + 1;
+    assert.ok(m.target.length <= 4 && m.target.length < zor.target.length && m.ex.length < zor.ex.length, w + ' Zor\'dan uzun');
+    assert.ok(!/tersten|sıra da değişmiş/.test(q.prompt) && q.layout !== 'wide' && yazisiz(q), w);
+    assert.strictEqual(q.options[q.answer].key, anahtar(m.answer), w);
+    assert.strictEqual(new Set(m.all.map((a) => B.Shapes.key(a))).size, m.all.length, w);
+    assert.strictEqual(new Set(q.options.map((o) => o.html.replace(/\s+/g, ''))).size, 4, w + ' aynı görünen şık');
+    q.options.forEach((o, k) => { if (k !== q.answer) assert.ok(m.tuzak[o.key], w + ' adsız çeldirici ' + o.key); });
+  }
+  ['geri', 'eksik', 'ozellik'].forEach((k) => assert.ok(say[k] > 350, k + ' ' + say[k]));
+});
+
+test('şekil şifresi Usta, geri çöz: şifreli satır verilir, aslı sorulur; ileri uygulayan şık hep var ve hiçbir kutuda doğruyla çakışmaz', () => {
+  let n = 0;
+  for (let i = 0; n < 300; i++) {
+    const q = B.generate('cipher', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, w = 'geri ' + i;
+    if (m.kind !== 'geri') continue;
+    n++;
+    assert.strictEqual(m.all.length, 4);
+    assert.deepStrictEqual(m.ex.map((k) => m.f[k]), m.exCode, w);
+    assert.ok(cipherUyar(m.ex, m.exCode, false) && !cipherUyar(m.ex, m.exCode, true), w + ' örnek tek yöne uymalı');
+    assert.strictEqual(new Set(m.ex).size, 4, w + ' dört eşleşme de örnekte');
+    // örnekten çıkarılan ters tabloyla şifreli satır çözülür
+    const geri = {};
+    m.ex.forEach((k, j) => { geri[m.exCode[j]] = k; });
+    assert.deepStrictEqual(m.coded.map((c) => geri[c]), m.answer, w);
+    assert.deepStrictEqual(m.answer.map((k) => m.f[k]), m.coded, w);
+    assert.ok(m.ileri.every((k, j) => k !== m.answer[j]), w + ' şifre tek halka olmalı');
+    assert.ok(sikVar(q, m.ileri) && m.tuzak[anahtar(m.ileri)] === 'ileri', w + ' ileri tuzağı şıklarda');
+    assert.ok(/şifreli satır verildi/.test(q.prompt), w);
+  }
+});
+
+test('şekil şifresi Usta, eksik eşleşme: bir şeklin karşılığı örnekte yok, elemeyle tek; kimlik ve kullanılmış tuzakları şıklarda', () => {
+  let n = 0;
+  for (let i = 0; n < 300; i++) {
+    const q = B.generate('cipher', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, w = 'eksik ' + i, u = m.eksik;
+    if (m.kind !== 'eksik') continue;
+    n++;
+    assert.ok(m.f.every((v, k) => v !== k) && new Set(m.f).size === 4, w + ' dört şekil kendi arasında, yerinde kalan yok');
+    assert.ok(!m.ex.includes(u) && new Set(m.ex).size === 3, w + ' örnekte tam üç şeklin karşılığı var');
+    assert.ok(cipherUyar(m.ex, m.exCode, false) && !cipherUyar(m.ex, m.exCode, true), w);
+    // eleme: alt satırda hiç kullanılmamış tek şekil vardır ve görünmeyen şeklin karşılığı odur
+    const bos = [0, 1, 2, 3].filter((k) => !m.exCode.includes(k));
+    assert.deepStrictEqual(bos, [m.f[u]], w);
+    assert.strictEqual(m.target.filter((k) => k === u).length, 1, w);
+    assert.strictEqual(m.target[m.yer], u, w);
+    const harita = {};
+    m.ex.forEach((k, j) => { harita[k] = m.exCode[j]; });
+    harita[u] = bos[0];
+    assert.deepStrictEqual(m.target.map((k) => harita[k]), m.answer, w);
+    const kimlik = m.answer.slice(); kimlik[m.yer] = u;
+    assert.ok(sikVar(q, kimlik), w + ' görünmeyen şekli olduğu gibi bırakan şık');
+    const adlar = q.options.filter((o, k) => k !== q.answer).map((o) => m.tuzak[o.key]);
+    assert.ok(adlar.filter((a) => a === 'kimlik' || a === 'kullanilmis').length >= 2, w + ' ' + adlar);
+    assert.ok(/aynı şekle dönüşmez/.test(q.prompt), w);
+  }
+});
+
+test('şekil şifresi Usta, özellik şifresi: sorudaki birleşimler örnekte yok, kural tek özelliği döndürür, şıklar iki özellikte dengeli', () => {
+  let n = 0;
+  const gor = { renk: 0, sekil: 0, kare: 0, ikili: 0 };
+  for (let i = 0; n < 400; i++) {
+    const q = B.generate('cipher', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, w = 'ozellik ' + i;
+    if (m.kind !== 'ozellik') continue;
+    n++; gor[m.donen]++; gor[m.duzen]++;
+    assert.strictEqual(m.all.length, 9);
+    const sek = (k) => Math.floor(k / 3), ren = (k) => k % 3;
+    assert.ok(m.all.every((a, k) => a.shape === m.all[sek(k) * 3].shape && a.color === m.all[ren(k)].color), w);
+    assert.ok(m.target.every((k) => !m.ex.includes(k)), w + ' sorudaki birleşim örnekte görülmüş');
+    assert.ok(new Set(m.ex.map(sek)).size === 3 && new Set(m.ex.map(ren)).size === 3, w + ' örnek üç şekli ve üç rengi göstermeli');
+    // örnekten kural: duran özellik hep aynı, dönen özellik tek bir eşleme
+    const don = m.donen === 'renk' ? ren : sek, dur = m.donen === 'renk' ? sek : ren, es = {};
+    m.ex.forEach((k, j) => { const c = m.exCode[j]; assert.strictEqual(dur(c), dur(k), w); assert.ok(don(c) !== don(k), w); assert.ok(es[don(k)] == null || es[don(k)] === don(c), w); es[don(k)] = don(c); });
+    assert.strictEqual(Object.keys(es).length, 3, w);
+    const uygula = (k) => m.donen === 'renk' ? sek(k) * 3 + es[ren(k)] : es[sek(k)] * 3 + ren(k);
+    assert.deepStrictEqual(m.target.map(uygula), m.answer, w);
+    // denge: şekil sırası ya da renk sırası ortaklığına bakan kör tahmin tek aday bulamaz
+    const ks = q.options.map((o) => o.key.slice(1).split('').map((c) => c.charCodeAt(0) - 97));
+    const puan = ks.map((a, x) => ks.filter((b, y) => y !== x && (b.map(sek).join() === a.map(sek).join() || b.map(ren).join() === a.map(ren).join())).length);
+    assert.strictEqual(new Set(puan).size, 1, w + ' şıklar dengesiz ' + puan);
+    assert.ok(sikVar(q, m.target.map((k) => m.donen === 'renk' ? sek(k) * 3 + (ren(k) + 3 - m.yon) % 3 : ((sek(k) + 3 - m.yon) % 3) * 3 + ren(k))), w + ' ters yön tuzağı');
+  }
+  Object.keys(gor).forEach((k) => assert.ok(gor[k] > 120, k + ' ' + gor[k]));
+});
+
+test('şifre çözme Usta: hesap yok, üç basamaklı cevap sayı şeridiyle; rakamlar örnekten tek çıkar; adı konmuş tuzak şıklarda', () => {
+  const say = { cikar: 0, kart: 0 };
+  for (let i = 0; i < 1200; i++) {
+    const q = B.generate('code', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, w = m.kind + ' ' + i;
+    say[m.kind]++;
+    const num = (sq) => Number(sq.map((k) => m.digits[k]).join(''));
+    assert.ok(B.seritMi(q) && !/[+−]/.test(q.stem.replace(/<[^>]*>/g, '')) && !/işlem|topla/.test(q.prompt), w);
+    assert.strictEqual(new Set(m.digits).size, m.digits.length, w);
+    assert.strictEqual(m.seq.length, 3, w);
+    assert.strictEqual(value(q), num(m.seq), w);
+    const bil = {};   // çocuğun örneklerden ve tablodan öğrenebildiği rakamlar
+    if (m.kind === 'cikar') {
+      assert.strictEqual(m.digits.length, 4, w);
+      assert.ok(!/board|tahta/.test(q.prompt) && q.stem.includes('>' + num(m.e1) + '<') && q.stem.includes('>' + num(m.e2) + '<'), w + ' iki çözülmüş örnek');
+      [m.e1, m.e2].forEach((e) => { assert.strictEqual(new Set(e).size, 3, w); e.forEach((k) => { bil[k] = m.digits[k]; }); });
+      // son satır iki örneği de ister: biri yalnız 1. örnekte, biri yalnız 2. örnekte olan şekil
+      assert.ok(m.seq.some((k) => !m.e2.includes(k)) && m.seq.some((k) => !m.e1.includes(k)), w);
+      assert.ok(m.seq.join() !== m.e1.join() && m.seq.join() !== m.e2.join(), w);
+    } else {
+      assert.strictEqual(m.digits.length, 5, w);
+      m.digits.forEach((d, k) => { if (k !== m.kapali) bil[k] = d; });
+      assert.ok(m.ex.filter((k) => k === m.kapali).length === 1 && new Set(m.ex).size === 3, w);
+      bil[m.kapali] = m.digits[m.kapali];   // örnekte öbür iki şekil tabloda açık, kalan rakam kapalı kartın
+      assert.ok(m.seq.includes(m.kapali) && m.seq.join() !== m.ex.join(), w);
+      // kapalı kartın rakamı tabloda yazmaz: tabloda dört rakam ve bir soru işareti
+      const kartlar = [...q.stem.matchAll(/font-size="36\.7"[^>]*>([^<]+)</g)].map((x) => x[1]);
+      assert.deepStrictEqual(kartlar, m.digits.map((d, k) => (k === m.kapali ? '?' : String(d))), w);
+    }
+    assert.ok(m.seq.every((k) => bil[k] != null), w + ' bilinmeyen şekil soruldu');
+    const adlar = q.options.filter((o, k) => k !== q.answer).map((o) => m.tuzak[o.value]);
+    assert.ok(adlar.every(Boolean) && adlar.some((a) => a !== 'takas' && a !== 'karisik'), w + ' ' + adlar);
+  }
+  assert.ok(say.cikar > 450 && say.kart > 450, JSON.stringify(say));
+});
+
+test('Usta şifre soruları: şıkların biçiminden (merkez, uç, sütun çoğunluğu) kör tahmin şansa yakın; doğru şık konumu dengeli', () => {
+  const fark = (a, b) => { let d = 0; for (let j = 0; j < Math.max(a.length, b.length); j++) if (a[j] !== b[j]) d++; return d; };
+  ['cipher', 'code'].forEach((t) => {
+    const R = {};
+    for (let i = 0; i < 2400; i++) {
+      const q = B.generate(t, 4, new B.RNG(ustaSeed(i)), { usta: true }), r = R[q.meta.kind] = R[q.meta.kind] || { n: 0, merkez: 0, uc: 0, cogun: 0, pos: [0, 0, 0, 0] };
+      const ks = q.options.map((o) => o.key.slice(1)), top = ks.map((a, x) => ks.reduce((s, b, y) => s + (x === y ? 0 : fark(a, b)), 0));
+      const lo = Math.min(...top), hi = Math.max(...top);
+      r.n++; r.pos[q.answer]++;
+      if (top[q.answer] === lo && top.filter((v) => v === lo).length === 1) r.merkez++;
+      if (top[q.answer] === hi && top.filter((v) => v === hi).length === 1) r.uc++;
+      let cog = '';
+      for (let j = 0; j < ks[0].length; j++) { const c = {}; ks.forEach((k) => { c[k[j]] = (c[k[j]] || 0) + 1; }); const e = Object.entries(c).sort((a, b) => b[1] - a[1]); cog += e.length > 1 && e[0][1] === e[1][1] ? '?' : e[0][0]; }
+      if (ks.indexOf(cog) === q.answer) r.cogun++;
+    }
+    Object.keys(R).forEach((k) => {
+      const r = R[k];
+      ['merkez', 'uc', 'cogun'].forEach((y) => assert.ok(r[y] / r.n < 0.4, t + ' ' + k + ' ' + y + ' %' + Math.round(100 * r[y] / r.n)));
+      r.pos.forEach((v, j) => assert.ok(v / r.n > 0.18 && v / r.n < 0.33, t + ' ' + k + ' ' + 'ABCD'[j] + ' %' + Math.round(100 * v / r.n)));
+    });
+  });
 });

@@ -15,7 +15,7 @@ test('sayı şeridi: yalnız Usta sorularında ve bütün şıklar sayıysa; yaz
       assert.strictEqual(new Set(v).size, v.length, t + ' şık değerleri farklı olmalı');
       assert.ok(String(q.options[q.answer].value).length <= B.SERIT_MAX);
       assert.strictEqual(B.seritCevap(q, q.options[q.answer].value), q.answer);
-      assert.strictEqual(B.seritCevap(q, 999), -1);
+      assert.strictEqual(B.seritCevap(q, 1000), -1);   // şeritte olamayacak değer (Şifre Çözme Usta'da 999 gerçek bir şık olabilir)
     }
     pay[t] = n / 200;
   });
