@@ -269,18 +269,32 @@
   B.GEN.cubes = function (rng, level) {
     const tone = rng.pick(S.CUBE_TONES), q = {};
     if (level === 4) {
-      /* Usta (dalga 2, 2026-12-15): kesik çizgili kutu artık 3×3×3 değil; boyu sorudan okunur (ör. 4 sıra, 3 sıra, 2 kat).
-         Önce kutunun kaç küp alacağı bulunur (kat başına sıra × sıra, sonra kat sayısıyla), sonra yapıdaki küpler (gizliler dahil)
-         sayılıp çıkarılır. Zor'daki 27'lik küpte bu ilk adım ezberden geliyordu. Cevap sayı şeridiyle. */
-      const dim = rng.pick([[4, 3, 2], [3, 4, 2], [4, 2, 3], [2, 4, 3], [4, 4, 2], [3, 2, 4], [2, 3, 4], [3, 3, 2]]), W = dim[0], D = dim[1], H = dim[2];
-      const vol = W * D * H, kat = W * D, st = heights(rng, W, D, H, [vol - 14, vol - 6]), need = vol - st.total, c = S.cubes(st.h, 40, tone, dim, true);
-      q.prompt = 'Kesik çizgili kutunun tabanı ' + W + ' küp × ' + D + ' küp, yüksekliği ' + H + ' kat. Bu yapıyı kutuya tamamlamak için kaç küp daha gerekir?';
-      q.stem = S.svg(c.w, c.h, c.inner, { maxW: Math.min(340, c.w * 1.2) });
-      q.meta = { kind: 'kutu', heights: st.h, box: dim, answer: need };
-      q.sim = 'kutu:' + dim.join('');
-      q.explain = 'Kutunun tabanında ' + W + ' × ' + D + ' = ' + kat + ' küp var, ' + H + ' kat: ' + kat + ' × ' + H + ' = ' + vol + ' küp alır. ' + layerText(st.h, H).text +
-        ' Yapıda toplam ' + st.total + ' küp var. ' + vol + ' − ' + st.total + ' = ' + need + ' küp daha gerekir.';
-      return Q.finishNum(rng, q, need, { min: 1, prefer: [27 - st.total, need + kat, need - kat, st.total] });
+      /* Usta (2026-12-16'da yeniden yazıldı): "hiç görünmeyen kaç küp var?" Eski dal kutunun hacmini çarpımla bulup yapıyı
+         çıkarmayı istiyordu (ör. 4 × 3 × 2 = 24, 24 − 11): zorluk hesaptan geliyordu. Yeni dalda hesap yok; resimde olmayan
+         küpleri akıl yürüterek bulmak gerekir: bir küp, üstünde küp varsa ve izleyiciye bakan iki yanı da kapalıysa görünmez.
+         (h[x][y] izleyiciye yaklaştıkça artmaz; o yüzden üstü ya da ön yanlarından biri açık olan her küpün en az bir yüzü çizilir.)
+         Cevap sayı şeridiyle. */
+      const gizliMi = (h, x, y, z) => z < h[x][y] - 1 && ((h[x + 1] || [])[y] || 0) > z && (h[x][y + 1] || 0) > z;
+      let st, dim, kat, gizli;
+      for (let t = 0; ; t++) {
+        if (t > 400) throw new Error('küp yapısı (gizli) üretilemedi');
+        dim = rng.pick([[3, 3], [4, 3], [3, 4]]);
+        st = heights(rng, dim[0], dim[1], 3, [12, 24]);
+        kat = [0, 0, 0];
+        st.h.forEach((col, x) => col.forEach((v, y) => { for (let z = 0; z < v; z++) if (gizliMi(st.h, x, y, z)) kat[z]++; }));
+        gizli = kat[0] + kat[1] + kat[2];
+        if (gizli >= 2 && gizli <= 9) break;
+      }
+      const ustuKapali = st.h.reduce((a, col) => a + col.reduce((u, v) => u + Math.max(0, v - 1), 0), 0);   // yalnız "üstünde küp var" diye sayan
+      const c = S.cubes(st.h, 44, tone, null, true);
+      q.prompt = 'Bu yapıda bazı küpler öbürlerinin arkasında ve altında kalıyor. Hiçbir yüzü görünmeyen kaç küp var?';
+      q.stem = S.svg(c.w, c.h, c.inner, { maxW: Math.min(360, c.w * 1.25) });
+      q.meta = { kind: 'gizli', heights: st.h, total: st.total, katlar: kat, ustuKapali: ustuKapali, answer: gizli };
+      q.sim = 'gizli:' + st.h.map((col) => col.join('')).join('-');
+      q.explain = 'Bir küpün hiç görünmemesi için üstünde küp olmalı, bize bakan iki yanı da başka küplerle kapanmalı. Kat kat bak: ' +
+        kat.map((n, i) => (n ? (i === 0 ? 'en alt katta ' : (i + 1) + '. katta ') + n : '')).filter(Boolean).join(', ') + ' küp böyle saklanıyor. En üstteki ve kenardaki küplerin hep bir yüzü görünür. ' +
+        'Yapıda ' + st.total + ' küp var, ' + (st.total - gizli) + ' tanesi görünüyor, ' + gizli + ' tanesi hiç görünmüyor.';
+      return Q.finishNum(rng, q, gizli, { min: 0, prefer: [ustuKapali, kat[0], gizli + 1, gizli - 1] });
     }
     if (level >= 2 && rng.chance(0.3)) {
       // eksik küpler: 3x3x3'lük büyük küpe tamamlama

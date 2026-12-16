@@ -955,7 +955,7 @@ test('şekil benzetmesi: nokta düzeni kuralı örnekten aranınca tek şık; ke
 });
 
 /* ---------- Usta dalga 2 (2026-12-15): pattern, fillgap, cubes, fold, cipher ---------- */
-const DALGA2 = { pattern: ['icice'], fillgap: ['mirror8', 'ust'], cubes: ['kutu'], fold: ['yonlu3'], cipher: ['geri', 'eksik', 'ozellik'] };
+const DALGA2 = { pattern: ['icice'], fillgap: ['mirror8', 'ust'], cubes: ['gizli'], fold: ['yonlu3'], cipher: ['geri', 'eksik', 'ozellik'] };
 
 test('usta dalga 2: listede; doğrudan çağrıda hata yok; yalnız Usta ailesi; Zor\'la kesişim yok; doğru şık dengeli; turda tekrar yok', () => {
   Object.keys(DALGA2).forEach((t) => {
@@ -1019,16 +1019,34 @@ test('desen tamamlama Usta: iki desen üst üste; her kare şerit ve kalıptan h
   assert.ok(ust > 100, 'ust ' + ust);
 });
 
-test('küp sayma Usta: kutu 3×3×3 değil; cevap kutunun hacmi eksi yapıdaki küp; istem kutunun boyunu söyler', () => {
-  for (let i = 0; i < 300; i++) {
-    const q = B.generate('cubes', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, b = m.box;
-    assert.ok(!(b[0] === 3 && b[1] === 3 && b[2] === 3));
-    const top = m.heights.reduce((a, col) => a + col.reduce((x, y) => x + y, 0), 0);
-    assert.ok(m.heights.every((col) => col.every((v) => v <= b[2])) && m.heights.length === b[0] && m.heights[0].length === b[1]);
-    assert.strictEqual(q.options[q.answer].value, b[0] * b[1] * b[2] - top);
-    assert.ok(q.prompt.includes(b[0] + ' küp × ' + b[1] + ' küp') && q.prompt.includes(b[2] + ' kat'));
+test('küp sayma Usta: görünmeyen küpler; hesap yok; cevap, hiçbir yüzü açık olmayan küplerin sayısı; görünen her küp gerçekten çizilir', () => {
+  const dag = {};
+  for (let i = 0; i < 400; i++) {
+    const q = B.generate('cubes', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, h = m.heights, w = 'tohum ' + i;
+    const var_ = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && h[x] != null && (h[x][y] || 0) > z;
+    let gizli = 0, toplam = 0;
+    h.forEach((col, x) => col.forEach((v, y) => {
+      // izleyiciye yaklaştıkça yükseklik artmaz
+      if (x) assert.ok(v <= h[x - 1][y], w);
+      if (y) assert.ok(v <= h[x][y - 1], w);
+      for (let z = 0; z < v; z++) {
+        toplam++;
+        const acik = !var_(x, y, z + 1) || !var_(x + 1, y, z) || !var_(x, y + 1, z);   // üst, sağ ön, sol ön yüzden biri açık
+        if (!acik) gizli++;
+        // açık yüzü olan küpün önünü (aynı bakış doğrusunda) başka küp tümüyle kapatmaz
+        else for (let k = 1; k <= 4; k++) assert.ok(!var_(x + k, y + k, z + k), w + ' görünen küp kapanmış');
+      }
+    }));
+    assert.strictEqual(m.total, toplam, w);
+    assert.strictEqual(q.options[q.answer].value, gizli, w);
+    assert.ok(gizli >= 2 && gizli <= 9, w);
+    assert.ok(!/[×x] ?\d|kat\b/.test(q.prompt) && /görünmeyen/.test(q.prompt), w + ' istemde ölçü ya da hesap yok');
+    assert.ok(!/stroke-dasharray/.test(q.stem), w + ' kutu çizgisi yok');
     assert.ok(B.seritMi(q), 'sayı şeridi');
+    dag[gizli] = (dag[gizli] || 0) + 1;
   }
+  assert.ok(Object.keys(dag).length >= 5, JSON.stringify(dag));
+  Object.keys(dag).forEach((k) => assert.ok(dag[k] / 400 < 0.4, 'cevap ' + k + ' çok sık'));
 });
 
 test('katlama Usta: iki katlama, üç yönlü delik, açılınca 12 delik', () => {

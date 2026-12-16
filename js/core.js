@@ -310,7 +310,9 @@
        cipher ve code Usta dalları yukarıdaki ilkeyi çiğniyordu (5 şekil + gizli ters yazma; iki basamaklı eldeli işlem). İkisi de küçüldü
        ve birer çıkarım adımı aldı. cipher: geri çöz, eksik eşleşme, özellik şifresi (4 şekil, 3-4 kutu). code: tabloyu örnekten çıkar,
        kapalı kart (hesap yok, üç basamaklı cevap). Yeni Usta dalı yazarken: Zor'dan uzun dizi, büyük ızgara ya da büyük sayı yok;
-       ek kural yazıyla değil resimle anlaşılır; her yanlış şık adı konmuş bir düşünme hatasıdır (meta.tuzak). */
+       ek kural yazıyla değil resimle anlaşılır; her yanlış şık adı konmuş bir düşünme hatasıdır (meta.tuzak).
+       cubes: kutu hacmi çarpımı (4 × 3 × 2 = 24, 24 − 11) kalktı, yerine "hiçbir yüzü görünmeyen kaç küp var?" geldi (hesap yok).
+       path dokunulmadı: Usta yolu Zor'dan kısa (3-4 parça), zorluk robotun baktığı yöne göre sağ/sol düşünmekten geliyor. */
   Bilsem.USTA_ZOR = ['matrix', 'overlay'];
   Bilsem.USTA_BEKLE = ['memory'];
   Bilsem.USTA = Bilsem.USTA_ZOR.concat(['stack', 'parts', 'diff', 'code', 'path', 'span', 'sudoku', 'same', 'balance', 'sym', 'analogy', 'pattern', 'fillgap', 'cubes', 'fold', 'cipher']);
