@@ -20,6 +20,15 @@
 
   const NOTLAR = [
     {
+      no: '2.9', tarih: '2026-12-17', baslik: 'Telefonda üst çubuk saat çubuğunun altında kalmıyor', pr: [],
+      cocuk: [
+      ],
+      veli: [
+        'Telefonda ana ekrana eklenen uygulamada üst çubuk (avatar, Veli paneli düğmesi) saat ve pil çubuğunun altında kalıyordu, dokunulamıyordu. Sayfa artık telefonun üst boşluğu kadar aşağıdan başlıyor.',
+        'Uzun pencereler (ör. "Neler yeni?") küçük ekranda üstten kesilmiyor; kapat düğmesine her zaman ulaşılır.'
+      ]
+    },
+    {
       no: '2.8', tarih: '2026-12-17', baslik: 'Sınava kadar her gün tam deneme', pr: [114],
       cocuk: [
         'Sınava kadar her gün bir tam deneme çözeceksin: 60 soru, her soruya 60 saniye. Gerçek sınav gibi!',

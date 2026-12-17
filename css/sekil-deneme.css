@@ -1,5 +1,5 @@
 /* Şekil deneme paneli (sekil-deneme.html). Deneme modu şeridinin biçimi js/deneme-modu.js içinde. */
-#sd { max-width: 1100px; margin: 0 auto; padding: 16px max(14px, env(safe-area-inset-left, 0px)) 40px; font-family: var(--font-body); color: var(--ink); }
+#sd { max-width: 1100px; margin: 0 auto; padding: max(16px, calc(env(safe-area-inset-top, 0px) + 8px)) max(14px, env(safe-area-inset-left, 0px)) 40px; font-family: var(--font-body); color: var(--ink); }
 .sd-nav { display: flex; flex-wrap: wrap; gap: 8px 16px; font-weight: 800; margin-bottom: 10px; }
 .sd-nav a { color: var(--a-gorsel); }
 #sd h1 { font: 800 28px/1.2 var(--font-display); margin: 0 0 6px; }
