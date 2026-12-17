@@ -6,7 +6,7 @@
      Sinan 2026-12-12: önce "ana sayfa şekil gruplarını kil olarak değiştir" (PR 98), sonra deneme panelinde Enes Kâğıt kesmeyi seçti.
      Çizimi olan şekil assets/stil/<stil>/ altından gelir, olmayan (kâğıtta sarmal, tırmıklar) düz görünümde kalır (js/shapes.js RESIM.stil).
      Deneme modu üreteçleri kendi seçimiyle sarar (js/deneme-modu.js), tek dosya önizlemede gömülü düz resimler kullanılır. */
-  const VARSAYILAN_STIL = 'ahsap';   // Sinan 2026-12-13: "stilimiz ahşap oyuncak olacak" (önceki kagit)
+  const VARSAYILAN_STIL = 'kagit';   // Sinan 2026-12-17: "Şekilleri kâğıt stiline dönüştür" (önceki ahsap, ondan önce kagit)
   S.RESIM.stil = S.RESIM.stil || VARSAYILAN_STIL;
   /* Vektör şekiller (Örüntü, Tablo, Benzetme, Desen, ızgara kareleri) de stilin dokusuyla boyanır: Enes stili deneme panelinde böyle gördü,
      Sinan stilin her bölümde görünmesini istiyor. Deneme modu (js/deneme-modu.js) kendi seçimini ve desenlerini yönetir. */

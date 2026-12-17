@@ -20,6 +20,16 @@
 
   const NOTLAR = [
     {
+      no: '2.9', tarih: '2026-12-17', baslik: 'Şekiller kâğıt kesme stilinde', pr: [],
+      cocuk: [
+        'Şekiller artık renkli kâğıttan kesilmiş gibi görünüyor. Bakalım beğenecek misin!'
+      ],
+      veli: [
+        'Enes\'in ekranındaki bütün soru ve şık şekilleri ahşap oyuncak stilinden kâğıt kesme stiline döndü. Resimli şekiller kâğıt çizimleriyle, Örüntü, Tablo, Benzetme gibi vektör bölümler kâğıt dokusuyla boyanır.',
+        'Kâğıt çizimi olmayan birkaç şekil (sarmal, tırmıklar) ve küpler düz görünümde kalır.'
+      ]
+    },
+    {
       no: '2.8', tarih: '2026-12-17', baslik: 'Sınava kadar her gün tam deneme', pr: [114],
       cocuk: [
         'Sınava kadar her gün bir tam deneme çözeceksin: 60 soru, her soruya 60 saniye. Gerçek sınav gibi!',
