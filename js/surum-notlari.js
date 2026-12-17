@@ -20,13 +20,22 @@
 
   const NOTLAR = [
     {
-      no: '2.9', tarih: '2026-12-17', baslik: 'Şekiller kâğıt kesme stilinde', pr: [],
+      no: '3.0', tarih: '2026-12-17', baslik: 'Şekiller kâğıt kesme stilinde', pr: [116],
       cocuk: [
         'Şekiller artık renkli kâğıttan kesilmiş gibi görünüyor. Bakalım beğenecek misin!'
       ],
       veli: [
         'Enes\'in ekranındaki bütün soru ve şık şekilleri ahşap oyuncak stilinden kâğıt kesme stiline döndü. Resimli şekiller kâğıt çizimleriyle, Örüntü, Tablo, Benzetme gibi vektör bölümler kâğıt dokusuyla boyanır.',
         'Kâğıt çizimi olmayan birkaç şekil (sarmal, tırmıklar) ve küpler düz görünümde kalır.'
+      ]
+    },
+    {
+      no: '2.9', tarih: '2026-12-17', baslik: 'Telefonda üst çubuk saat çubuğunun altında kalmıyor', pr: [],
+      cocuk: [
+      ],
+      veli: [
+        'Telefonda ana ekrana eklenen uygulamada üst çubuk (avatar, Veli paneli düğmesi) saat ve pil çubuğunun altında kalıyordu, dokunulamıyordu. Sayfa artık telefonun üst boşluğu kadar aşağıdan başlıyor.',
+        'Uzun pencereler (ör. "Neler yeni?") küçük ekranda üstten kesilmiyor; kapat düğmesine her zaman ulaşılır.'
       ]
     },
     {

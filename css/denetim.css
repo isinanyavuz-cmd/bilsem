@@ -1,5 +1,5 @@
 /* Soru denetim paneli (denetim.html). Soru ve şıklar uygulamanın style.css sınıflarıyla çizilir. */
-.dn { max-width: 900px; margin: 0 auto; padding: 16px max(14px, env(safe-area-inset-left, 0px)) 48px; display: flex; flex-direction: column; gap: 16px; }
+.dn { max-width: 900px; margin: 0 auto; padding: max(16px, calc(env(safe-area-inset-top, 0px) + 8px)) max(14px, env(safe-area-inset-left, 0px)) 48px; display: flex; flex-direction: column; gap: 16px; }
 .dn h1 { font: 800 28px/1.2 var(--font-display); }
 .dn h2 { font: 800 20px/1.2 var(--font-display); margin-bottom: 10px; }
 .dn h3 { font: 800 17px/1.2 var(--font-display); margin: 16px 0 8px; }
