@@ -107,11 +107,13 @@
      dahil) deneme yok. Tarih girilmemişse ya da geçmişse DENEME_ARA.
      2026-12-10 (Sinan onayı): son 21 günde aralık 3 günden 6 güne çıktı; 3 günde bir, sınava kadar 6 deneme demekti.
      2026-12-12 (Sinan: "Denemeyi her iki günde bir yapsın"): bütün dönemlerde iki günde bir; yalnız son 3 gün deneme yok.
-     2026-12-13 (Sinan: "deneme sınavı her gün olsun, sınav yaklaşıyor"): her gün, açılış beklemesi yok; son 3 gün yine yok. */
-  const DENEME_UZAK = 1;   // 2026-12-13: her gün (son SON_GUN gün yine deneme yok)
+     2026-12-13 (Sinan: "deneme sınavı her gün olsun, sınav yaklaşıyor"): her gün, açılış beklemesi yok; son 3 gün yine yok.
+     2026-12-17 (Sinan: "Her gün tam deneme olacak, sınava 11 gün var"): günlük deneme tam deneme (60 soru); son 3 gün
+     arası kalktı, sınav gününe kadar her gün. Yalnız sınav günü (SON_GUN = 0) deneme yok. */
+  const DENEME_UZAK = 1;   // 2026-12-13: her gün
   const PROVA_ARA = 1;
   const PROVA_GUN = 21;
-  const SON_GUN = 3;
+  const SON_GUN = 0;            // 2026-12-17: yalnız sınav günü deneme yok (önce son 3 gün)
   const GUN_DK = 30;            // zorunlu günlük çalışma süresi, dakika (Sinan 2026-12-12: yol erken biterse süre dolana kadar ek görev)
   const KARISIK_TAC = 3, KARISIK_USTA = 4;   // Karışık Usta: açılması için en az 3 taçlı tür; turda 4 Usta + 1 Zor soru
   function normTekrar(t) {
@@ -607,8 +609,8 @@
       return G <= SON_GUN ? 0 : G > PROVA_GUN ? DENEME_UZAK : PROVA_ARA;
     },
     /* Deneme sıklığı: ilk çalışma gününden 14 gün sonra ya da bütün bölümler geçilince açılır (sınava 21 gün ya da daha az
-       kaldıysa beklenmez), sonra denemeAra günde bir kısa deneme. Veli panelinden kapatılabilir (settings.denemeSinir = false).
-       Dönen: { ok, kisa: yalnız kısa mı, acilis: gün, sonraki: gün, sonGunler: sınava son 3 gün (deneme yok) } */
+       kaldıysa beklenmez), sonra denemeAra günde bir tam deneme (2026-12-17'den beri her gün, 60 soru). Veli panelinden kapatılabilir (settings.denemeSinir = false).
+       Dönen: { ok, kisa: yalnız kısa mı, acilis: gün, sonraki: gün, sonGunler: sınav günü (deneme yok) } */
     allPassed() { return Bilsem.SEQ.every((id) => Bilsem.catPassed(this.data.cats, id)); },
     denemeDurum(today) {
       today = today || dayKey();
@@ -646,7 +648,7 @@
       return d && d.daily ? null : 'gorev';
     },
     /* Bugünün yolu (araştırma raporu Y-01): üç durak. 1 Isınma (Günün Görevi), 2 Bugünün işi, 3 Sen seç (üç seçenek).
-       Deneme gününde yol tek duraklı: kısa deneme (2026-12-10). Yol bir öneridir; kilitler gunIsi'de, eskisi gibi.
+       Deneme gününde yol tek duraklı: tam deneme (2026-12-10; 2026-12-17'den beri 60 soru). Yol bir öneridir; kilitler gunIsi'de, eskisi gibi.
        Durak 2 gün içinde değişmesin diye seçilen iş bitince gün kaydına yazılır (days[gün].y2 = anahtar); durak 3
        biterse days[gün].y3 = 'tür:kimlik' (seçilen tur). Anahtar: 'tür:kimlik:amaç' (ör. 'usta:parts:usta', 'cat:span:span', 'karisik::karisik'; Karışık Usta bitince y3 = 'karisik:').
        Dönen: { duraklar: [{ id, is | secenek, tamam }], sira: ilk bitmemiş durak (yoksa -1), bitti } */

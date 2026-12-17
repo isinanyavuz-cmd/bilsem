@@ -20,6 +20,19 @@
 
   const NOTLAR = [
     {
+      no: '2.8', tarih: '2026-12-17', baslik: 'Sınava kadar her gün tam deneme', pr: [114],
+      cocuk: [
+        'Sınava kadar her gün bir tam deneme çözeceksin: 60 soru, her soruya 60 saniye. Gerçek sınav gibi!',
+        'Denemeyi bitirince süren dolmadıysa ek görevlerle devam edersin.'
+      ],
+      veli: [
+        'Günlük deneme kısa denemeden (20 soru) tam denemeye (60 soru, en fazla 60 dakika) çıktı. Deneme günü tek iş denemedir; bitince günlük 30 dakika genelde dolar.',
+        'Sınavdan önceki son 3 gün deneme yapılmıyordu; bu kural kalktı. Artık sınav gününe kadar her gün deneme var, yalnız sınav günü yok.',
+        'Sınav tarihini veli panelindeki "Sınav günü" satırına girin; uygulama sınav günü denemeyi kendiliğinden kapatır.',
+        'Kısa ve orta deneme, "Deneme sınırı" kapatılırsa seçilebilir.'
+      ]
+    },
+    {
       no: '2.7', tarih: '2026-12-16', baslik: 'Küp Sayma Usta: görünmeyen küpler', pr: [113],
       cocuk: [
         'Küp Sayma Usta\'da yeni soru: arkada ve altta saklanan, hiçbir yüzü görünmeyen küpleri bulacaksın.'
