@@ -132,7 +132,9 @@ svg { display: block; }
 .page {
   max-width: 1040px;
   margin: 0 auto;
-  padding-block: 16px 40px;
+  /* Ana ekrana eklenen uygulamada (viewport-fit=cover) üst çubuk saat/çentik altında kalmasın. */
+  padding-top: max(16px, calc(env(safe-area-inset-top, 0px) + 8px));
+  padding-bottom: max(40px, calc(env(safe-area-inset-bottom, 0px) + 16px));
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   display: flex;
@@ -372,13 +374,15 @@ svg { display: block; }
 /* ---------- pencere ---------- */
 .scrim {
   position: fixed; inset: 0; z-index: 20;
-  display: grid; place-items: center;
+  /* Uzun pencere ekrandan taşınca üstü (kapat düğmesi) kesilmesin: flex + margin:auto taşmada üste yaslanır. */
+  display: flex;
   padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   background: var(--scrim);
   overflow-y: auto;
 }
 .sheet {
   width: min(100%, 520px);
+  margin: auto; flex: none;
   padding: 22px; border-radius: 26px;
   background: var(--surface); box-shadow: var(--shadow);
   display: flex; flex-direction: column; gap: 14px;
