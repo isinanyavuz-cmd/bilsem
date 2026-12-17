@@ -113,10 +113,10 @@ test('deneme modu kaplamayı açar, açılan bölümün stilini sonraki bölüml
   assert.match(src, /S\.kaplamaDefs\(\)/, 'doku desenleri sayfaya konmalı');
 });
 
-/* Enes'in ekranı (Sinan 2026-12-13: ahşap oyuncak; önce kâğıt kesmeydi): stil tek sabitten, vektörler de kaplanır. */
+/* Enes'in ekranı (Sinan 2026-12-17: kâğıt kesme; 12-13'te ahşap oyuncaktı): stil tek sabitten, vektörler de kaplanır. */
 test('Enes\'in ekranı ahşap oyuncak stilinde, kaplama açık, desenler yalnız kendi stilinden', () => {
   const src = oku('js/app.js');
-  assert.match(src, /const VARSAYILAN_STIL = 'ahsap';/, 'varsayılan stil tek sabitte');
+  assert.match(src, /const VARSAYILAN_STIL = 'kagit';/, 'varsayılan stil tek sabitte');
   assert.match(src, /S\.RESIM\.stil = S\.RESIM\.stil \|\| VARSAYILAN_STIL;/);
   assert.match(src, /if \(!window\.BILSEM_DENEME\) \{\s*S\.RESIM\.kaplama = true;/, 'deneme modu dışında kaplama açık');
   assert.match(src, /S\.kaplamaDefs\(S\.RESIM\.stil\)/, 'yalnız etkin stilin desenleri');
