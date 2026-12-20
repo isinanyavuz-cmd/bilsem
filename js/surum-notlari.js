@@ -20,7 +20,7 @@
 
   const NOTLAR = [
     {
-      no: '3.1', tarih: '2026-12-20', baslik: 'Usta turlarında ters sorular', pr: [118],
+      no: '3.2', tarih: '2026-12-20', baslik: 'Usta turlarında ters sorular', pr: [118],
       cocuk: [
         'Şeffaf Kâğıt ve Kâğıt Katlama\'nın Usta turları değişti: artık sonucu sana gösteriyoruz, başını sen buluyorsun.',
         'Şekil Şifresi\'nin Zor turunda şekil sayısı azaldı.'
@@ -30,6 +30,17 @@
         'Kâğıt Katlama Usta: yönlü delikler kalktı. Açılmış kâğıt gösterilir, katlıyken nasıl göründüğü sorulur; yanlış şıklar aynadan yanlış çevirmelerdir.',
         'Şekil Şifresi Zor: tablo 5 şekilden 4 şekle indi, sınav hazırlık kaynaklarındaki boyuta yaklaştı.',
         'Amaç aynı: Usta\'da zorluk kalabalıktan değil düşünme adımından gelsin. Yeni soruların Enes\'teki gerçek zorluğu henüz ölçülmedi.'
+      ]
+    },
+    {
+      no: '3.1', tarih: '2026-12-20', baslik: 'Deneme sınırı kalktı', pr: [117],
+      cocuk: [
+        'Artık istediğin kadar deneme çözebilirsin. Deneme düğmesi hep açık!'
+      ],
+      veli: [
+        'Deneme sınırı kaldırıldı: Enes günde istediği kadar deneme çözebilir, Deneme Sınavı düğmesi her zaman açık. Veli panelindeki "Deneme sınırı" ayarı kalktı.',
+        'Bugünün yolunda her gün bir tam deneme durağı var (sınav günü hariç). Günün denemesi bitince durak yoldan kalkar; sonraki denemeler serbesttir.',
+        'Günün denemesi bitene kadar deneme sayfasında yalnız tam deneme çıkar; sonra kısa, orta ve kademe seçimi de açılır. Bütün denemeler veli panelindeki deneme listesine yazılır.'
       ]
     },
     {

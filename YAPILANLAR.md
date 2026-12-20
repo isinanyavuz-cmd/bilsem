@@ -5,7 +5,7 @@ Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanın
 
 ## 2026-12-20
 
-Usta'da kalan üç öneri (Sürüm 3.1). Sinan: "son önerine göre usta turlarını değiştir". Rapor: `bilsem/usta-zorluk-kaynagi/rapor.md`.
+Usta'da kalan üç öneri (Sürüm 3.2). Sinan: "son önerine göre usta turlarını değiştir". Rapor: `bilsem/usta-zorluk-kaynagi/rapor.md`.
 
 - **Şeffaf Kâğıt Usta** (`js/gen-sinif3.js`, `eksikKagit`): üç kâğıtlı 5x5 kalktı. 3x3, iki kâğıt: biri ve üst üste sonuç
   gösterilir, eksik kâğıt sorulur. Tuzaklar: sonuçtan bilineni silmek (`fark`), aynı üçgeni koymak, bir kareyi unutmak.
