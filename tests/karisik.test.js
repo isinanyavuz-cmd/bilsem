@@ -3,11 +3,13 @@ const test = require('node:test');
 const assert = require('node:assert');
 const B = require('./load.js');
 const U = B.StoreUtil, S = B.Store;
+const DD = S.denemeDurum;   // deneme sınırı ayarı kalktı (2026-12-20); deneme günü olmayan yolu denemek için günün denemesi taklit edilir
+const denemeYok = (yok) => { S.denemeDurum = yok ? () => ({ ok: false, kisa: true, sonGunler: true }) : DD; };
 const T = '2026-12-09';   // çarşamba; hafta 2026-12-07 pazartesi başlar
 
 function fresh(tac) {
   S.data = U.blank();
-  S.data.settings.denemeSinir = false;                            // deneme günü kuralı bu testlerde karışmasın
+  denemeYok(true);                            // deneme günü kuralı bu testlerde karışmasın
   S.data.days = { '2026-12-08': { n: 5, ok: 5, daily: true } };
   S.data.exams = [{ date: '2026-12-08', n: 20, ok: 15 }];
   B.SEQ.forEach((id) => S.setStar(id, 3));
@@ -50,7 +52,7 @@ test('karışık usta: bölümler bitmemişse ve deneme gününde yok', () => {
   assert.strictEqual(S.karisikAcik(T), false);
   assert.ok(!sec().includes(keyK));
   fresh(TAC4);
-  S.data.settings.denemeSinir = true;
+  denemeYok(false);
   S.data.days = { '2026-11-20': { n: 5 }, '2026-12-08': { n: 5, daily: true } };
   S.data.exams = [{ date: '2026-12-05', n: 20, ok: 15 }];
   assert.strictEqual(S.gunIsi(T), 'deneme');

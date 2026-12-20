@@ -537,11 +537,10 @@
   }
   /* Deneme sıklığı (önerisi 8): Store.denemeDurum */
   function examCardText() {
-    const d = Store.denemeDurum();
-    if (d.acilis) return 'Açılış: ' + fmtGun(d.acilis);
-    if (d.sonraki) return 'Sıradaki deneme ' + fmtGun(d.sonraki);
-    if (d.sonGunler) return 'Sınav günü deneme yok';
-    return d.kisa ? (Store.gunIsi() === 'deneme' ? 'Bugün tam deneme: ' + EXAMS[TAM].n + ' soru' : 'Tam deneme hazır') : 'Süreli ve karışık sorular';
+    const d = Store.denemeDurum(), bugun = (Store.data.exams || []).some((e) => e.date === U.dayKey());
+    if (bugun) return 'Bugünkü denemen tamam · istediğin kadar çöz';
+    if (d.sonGunler && Store.sinavKalan() === 0) return 'Bugün sınav günü · istersen çöz';
+    return 'İstediğin kadar çöz';
   }
   function weekText() {
     const n = Store.weekCount(), t = U.HAFTA_HEDEF;
@@ -610,9 +609,9 @@
     /* 2026-12-13 öğle (Sinan: "Günün Görevi ve Bugünün yolu aynı şeyi yapıyor, birleştirelim"): ayrı Günün Görevi kartı kalktı;
        yol, uzay sahneli tek büyük kart. */
     /* Tek olay (Sinan: "iki olay olmasın"): Günün Görevi ayrıca gösterilmez, yalnız yolun ısınma durağıdır. Deneme yolda
-       değilse (sınav günü, veli kapattı) seçmeli denemeye küçük bağlantı kalır. */
-    const denemeYolda = y.duraklar.some((x) => x.is && x.is.kind === 'exam');
-    const denemeBag = denemeYolda ? '' : '<button type="button" class="yol-deneme" data-act="exam-pick">' + I.exam + '<span>Deneme Sınavı · ' + examCardText() + '</span></button>';
+       değilse (sınav günü, günün denemesi bitti) seçmeli denemeye küçük bağlantı kalır. 2026-12-20 (Sinan: "deneme butonu sürekli
+       aktif olsun"): bağlantı her zaman görünür, deneme sayısına sınır yok. */
+    const denemeBag = '<button type="button" class="yol-deneme" data-act="exam-pick">' + I.exam + '<span>Deneme Sınavı · ' + examCardText() + '</span></button>';
     return '<section class="yol yol-kart hero-yol' + (y.bitti ? ' yol-bitti' : '') + '" aria-label="Bugünün yolu"><h2 class="yol-baslik">Bugünün yolu</h2>' + sureCubuk(y) + '<ol class="duraklar duraklar-dik">' + durak + '</ol>' + ekHtml +
       '<p class="yol-not">' + (bv ? '<span class="hedef-bilet">' + BILET + bv + ' keşif bileti</span>' : '') + '<span>' + not + '</span>' +
       denemeBag + '</p></section>';
@@ -1163,7 +1162,6 @@
       '<div class="set-row"><label for="sinav-gunu">Sınav günü <small class="set-not" data-sinav-not>' + sinavNotu() + '</small></label>' +
         '<span class="sinav-gir"><input type="date" id="sinav-gunu" class="pin-input login-input sinav-input" data-sinav value="' + (set.sinav || '') + '" min="' + U.dayKey() + '">' +
         (set.sinav ? '<button type="button" class="btn btn-ghost btn-sm" data-act="sinav-sil">Sil</button>' : '') + '</span></div>' +
-      '<div class="set-row"><span>Deneme sınırı <small class="set-not">sınav gününe kadar her gün 1 tam deneme (' + EXAMS[TAM].n + ' soru); sınav günü yok; deneme günü tek iş denemedir</small></span>' + seg('denemeSinir', [[true, 'Açık'], [false, 'Kapalı']], set.denemeSinir !== false) + '</div>' +
       '<div class="set-row"><span>Bütün ilerlemeyi sil</span><button type="button" class="btn btn-ghost btn-sm" data-act="reset-ask">Sıfırla</button></div>' +
       '</div>' +
       '<div class="card"><h2>Sınav hakkında</h2>' +
@@ -1238,20 +1236,16 @@
         '<button type="button" class="level rec" data-act="daily-go" data-level="0"><span>Bana uygun<small>Her konuda kendi kademen</small></span></button>' +
         B.LEVELS.map((lv) => '<button type="button" class="level" data-act="daily-go" data-level="' + lv + '"><span>' + B.LEVEL_NAMES[lv] + '</span></button>').join('') + '</div>';
     } else if (sheet.kind === 'exam') {
-      const dn = Store.gunIsi() === 'deneme', lv = dn ? 0 : sheet.level || 0, dd = Store.denemeDurum();
-      if (!dd.ok) {
-        body = '<div class="sheet-head"><span class="cat-ico">' + I.exam + '</span><div><h2>Deneme Sınavı</h2><p>' +
-          (dd.acilis ? 'Deneme sınavı ' + fmtGun(dd.acilis) + ' tarihinde açılır. İlk iki hafta soru türlerini alıştırmalarla tanımak daha faydalı.'
-            : dd.sonraki ? 'Son denemeni çözdün. Sıradaki deneme ' + fmtGun(dd.sonraki) + ' tarihinde açılır. ' + denemeSiklik() + ' deneme yeterli.'
-              : (Store.sinavKalan() === 0 ? 'Bugün sınav günü. Deneme yok; dinlen, başarılar!' : 'Bugünkü denemeni çözdün. Yarın sınav günü; deneme yok, dinlen, başarılar!')) + '</p></div>' + closeBtn + '</div>' +
-          '<p class="tip">' + (dd.sonGunler ? 'İstersen kısa bir Günün Görevi ile ısın.' : 'O zamana kadar Günün Görevi ve bölümlerle devam et.') + '</p><p class="note">Veli, isterse bu sınırı veli panelindeki ayarlardan kapatabilir.</p>';
-      } else body = '<div class="sheet-head"><div><h2>Deneme Sınavı</h2><p>' + (dn ? 'Bugün deneme günü. Bütün konulardan, kolaydan zora sorular.' : 'Bütün konulardan sorular. Önce kademeyi, sonra uzunluğu seç.') + '</p></div>' + closeBtn + '</div>' +
+      /* 2026-12-20: deneme sınırı yok, sayfa her zaman açık. Günün denemesi henüz çözülmediyse (deneme günü) yalnız tam
+         deneme ve karışık kademe: yoldaki durak tam denemedir. Çözüldükten sonra bütün uzunluklar ve kademeler serbest. */
+      const dn = Store.gunIsi() === 'deneme', lv = dn ? 0 : sheet.level || 0;
+      body = '<div class="sheet-head"><div><h2>Deneme Sınavı</h2><p>' + (dn ? 'Bugünün denemesi: bütün konulardan, kolaydan zora sorular.' : 'Bütün konulardan sorular. Önce kademeyi, sonra uzunluğu seç.') + '</p></div>' + closeBtn + '</div>' +
         (dn ? '' : '<div class="set-row"><span>Kademe</span><span class="seg">' + [0].concat(B.LEVELS).map((l) =>
           '<button type="button" class="' + (l === lv ? 'on' : '') + '" data-act="exam-level" data-level="' + l + '" aria-pressed="' + (l === lv) + '">' + (l ? B.LEVEL_NAMES[l] : 'Karışık') + '</button>').join('') + '</span></div>' +
         '<p class="tip">' + (lv ? 'Bütün sorular <b>' + B.LEVEL_NAMES[lv] + '</b> kademesinden gelir.' : '<b>Karışık:</b> sorular kolaydan zora doğru sıralanır.') + '</p>') + '<div class="levels">' +
-        EXAMS.map((e, i) => (dd.kisa && i !== TAM ? '' : '<button type="button" class="level" data-act="exam" data-i="' + i + '"><span>' + e.name + '<small>' + e.n + ' soru · en fazla ' + e.n + ' dakika</small></span></button>')).join('') +
+        EXAMS.map((e, i) => (dn && i !== TAM ? '' : '<button type="button" class="level" data-act="exam" data-i="' + i + '"><span>' + e.name + '<small>' + e.n + ' soru · en fazla ' + e.n + ' dakika</small></span></button>')).join('') +
         '</div><p class="note">Her sorunun 60 saniyesi var. Süre bitince sıradaki soruya geçilir; geri dönülmez. Boş kalan soru yanlış sayılır. Doğru cevaplar sınav bitince gösterilir.' +
-        (dd.kisa ? ' Sınava kadar ' + denemeSiklik().toLowerCase() + ' bir tam deneme. Kısa ve orta deneme veli panelinden sınır kapatılınca açılır.' : '') + '</p>';
+        (dn ? ' Bugünün tam denemesini bitirince kısa ve orta denemeler de açılır; istediğin kadar deneme çözebilirsin.' : ' İstediğin kadar deneme çözebilirsin.') + '</p>';
     } else if (sheet.kind === 'span') {
       const set = Store.data.settings, st = set.spanStart, lv = Span.levelOf(set.spanLevel), rec = Store.data.span.best[lv.id], sec = fmtSec(Span.seconds(st, lv.id)), timed = set.spanTypeTimed !== false;
       body = '<div class="sheet-head"><span class="cat-ico">' + I.span + '</span><div><h2>Sayı Hafızası</h2><p>Sayı bir süre görünür ve kapanır. Sonra süre bitmeden klavyeyle yazarsın.</p></div>' + closeBtn + '</div>' +
@@ -1468,8 +1462,8 @@
     },
     daily() { if (Store.dailyDone()) { sheet = { kind: 'daily' }; render(); } else startDaily(0); },   // ilk oyun tek dokunuş; tekrarında kademe sorulur
     exam(el) {
-      const i = Number(el.dataset.i), dd = Store.denemeDurum();
-      if (!dd.ok || (dd.kisa && i !== TAM)) return;   // sıklık sınırı (veli panelinden kapatılabilir)
+      const i = Number(el.dataset.i);
+      if (Store.gunIsi() === 'deneme' && i !== TAM) return;   // günün denemesi tam deneme; sonra sınır yok (2026-12-20)
       startExam(i, sheet.level || 0);
     },
     pick(el) { pick(Number(el.dataset.i)); },

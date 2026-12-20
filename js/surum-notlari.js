@@ -20,6 +20,17 @@
 
   const NOTLAR = [
     {
+      no: '3.1', tarih: '2026-12-20', baslik: 'Deneme sınırı kalktı', pr: [117],
+      cocuk: [
+        'Artık istediğin kadar deneme çözebilirsin. Deneme düğmesi hep açık!'
+      ],
+      veli: [
+        'Deneme sınırı kaldırıldı: Enes günde istediği kadar deneme çözebilir, Deneme Sınavı düğmesi her zaman açık. Veli panelindeki "Deneme sınırı" ayarı kalktı.',
+        'Bugünün yolunda her gün bir tam deneme durağı var (sınav günü hariç). Günün denemesi bitince durak yoldan kalkar; sonraki denemeler serbesttir.',
+        'Günün denemesi bitene kadar deneme sayfasında yalnız tam deneme çıkar; sonra kısa, orta ve kademe seçimi de açılır. Bütün denemeler veli panelindeki deneme listesine yazılır.'
+      ]
+    },
+    {
       no: '3.0', tarih: '2026-12-17', baslik: 'Şekiller kâğıt kesme stilinde', pr: [116],
       cocuk: [
         'Şekiller artık renkli kâğıttan kesilmiş gibi görünüyor. Bakalım beğenecek misin!'
