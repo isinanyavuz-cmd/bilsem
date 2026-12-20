@@ -125,6 +125,12 @@ test('deneme günü: tek iş deneme, Günün Görevi\'nin yerine geçer; yol tek
   y = S.yol(T);
   assert.deepStrictEqual([y.bitti, y.duraklar.length], [true, 0]);
   S.addExam({ date: T, n: 10, ok: 8 });        // ek deneme serbest, yol değişmez
+  // günün denemesi bekliyor mu: yönlendirme kapalı ya da ilk gün olsa da yol durağıyla aynı (Codex PR 117)
+  { const g = U.addDays(T, 1); assert.strictEqual(S.gunDenemesiBekliyor(T), false);
+    assert.strictEqual(S.gunDenemesiBekliyor(g), true);
+    S.data.settings.yonlendir = false;
+    assert.deepStrictEqual([S.gunIsi(g), S.gunDenemesiBekliyor(g)], [null, true]);
+    S.data.settings.yonlendir = true; }
   assert.deepStrictEqual([S.yol(T).bitti, S.gunIsi(T)], [true, null]);
   // ertesi gün yine deneme (her gün); deneme kapalıyken olağan üç duraklı yol
   assert.deepStrictEqual(S.yol(U.addDays(T, 1)).duraklar.map((d) => d.id), ['is']);

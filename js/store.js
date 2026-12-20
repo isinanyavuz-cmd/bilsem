@@ -633,6 +633,14 @@
       }
       return { ok: false, kisa: true, sonGunler: true };
     },
+    /* Günün denemesi (yoldaki tam deneme durağı) bugün henüz çözülmedi mi? Yönlendirme ayarından ve ilk günden bağımsız:
+       bu doğruyken yalnız tam deneme başlatılır, kısa deneme durağı kapatamaz (Codex PR 117 bulgusu). */
+    gunDenemesiBekliyor(today) {
+      today = today || dayKey();
+      if ((this.data.exams || []).some((e) => e.date === today)) return false;
+      const dd = this.denemeDurum(today);
+      return !!(dd.ok && dd.kisa);
+    },
     /* Yönlendirme (Sinan 2026-12-09: "Günün Görevi ve deneme Enes'in keyfine kalmasın"): günün ilk işi.
        'deneme': deneme günü (sıra gelmiş, bugün çözülmemiş); 'gorev': Günün Görevi yapılmamış; null: bölümler serbest.
        İlk iş bitmeden bölüm turları başlamaz. Deneme günü deneme Günün Görevi'nin yerine geçer.
