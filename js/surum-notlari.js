@@ -33,14 +33,14 @@
       ]
     },
     {
-      no: '3.1', tarih: '2026-12-20', baslik: 'Deneme sınırı kalktı', pr: [117],
+      no: '3.1', tarih: '2026-12-20', baslik: 'Deneme sınırı kalktı', pr: [117, 119],
       cocuk: [
         'Artık istediğin kadar deneme çözebilirsin. Deneme düğmesi hep açık!'
       ],
       veli: [
         'Deneme sınırı kaldırıldı: Enes günde istediği kadar deneme çözebilir, Deneme Sınavı düğmesi her zaman açık. Veli panelindeki "Deneme sınırı" ayarı kalktı.',
         'Bugünün yolunda her gün bir tam deneme durağı var (sınav günü hariç). Günün denemesi bitince durak yoldan kalkar; sonraki denemeler serbesttir.',
-        'Günün denemesi bitene kadar deneme sayfasında yalnız tam deneme çıkar; sonra kısa, orta ve kademe seçimi de açılır. Bütün denemeler veli panelindeki deneme listesine yazılır.'
+        'Günün denemesi bitene kadar deneme sayfasında yalnız tam deneme çıkar (yönlendirme kapalı olsa da); sonra kısa, orta ve kademe seçimi de açılır. Bütün denemeler veli panelindeki deneme listesine yazılır.'
       ]
     },
     {

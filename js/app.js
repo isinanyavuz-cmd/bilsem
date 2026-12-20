@@ -1238,7 +1238,7 @@
     } else if (sheet.kind === 'exam') {
       /* 2026-12-20: deneme sınırı yok, sayfa her zaman açık. Günün denemesi henüz çözülmediyse (deneme günü) yalnız tam
          deneme ve karışık kademe: yoldaki durak tam denemedir. Çözüldükten sonra bütün uzunluklar ve kademeler serbest. */
-      const dn = Store.gunIsi() === 'deneme', lv = dn ? 0 : sheet.level || 0;
+      const dn = Store.gunDenemesiBekliyor(), lv = dn ? 0 : sheet.level || 0;
       body = '<div class="sheet-head"><div><h2>Deneme Sınavı</h2><p>' + (dn ? 'Bugünün denemesi: bütün konulardan, kolaydan zora sorular.' : 'Bütün konulardan sorular. Önce kademeyi, sonra uzunluğu seç.') + '</p></div>' + closeBtn + '</div>' +
         (dn ? '' : '<div class="set-row"><span>Kademe</span><span class="seg">' + [0].concat(B.LEVELS).map((l) =>
           '<button type="button" class="' + (l === lv ? 'on' : '') + '" data-act="exam-level" data-level="' + l + '" aria-pressed="' + (l === lv) + '">' + (l ? B.LEVEL_NAMES[l] : 'Karışık') + '</button>').join('') + '</span></div>' +
@@ -1463,8 +1463,8 @@
     daily() { if (Store.dailyDone()) { sheet = { kind: 'daily' }; render(); } else startDaily(0); },   // ilk oyun tek dokunuş; tekrarında kademe sorulur
     exam(el) {
       const i = Number(el.dataset.i);
-      if (Store.gunIsi() === 'deneme' && i !== TAM) return;   // günün denemesi tam deneme; sonra sınır yok (2026-12-20)
-      startExam(i, sheet.level || 0);
+      if (Store.gunDenemesiBekliyor() && i !== TAM) return;   // günün denemesi tam deneme; sonra sınır yok (2026-12-20)
+      startExam(i, Store.gunDenemesiBekliyor() ? 0 : sheet.level || 0);
     },
     pick(el) { pick(Number(el.dataset.i)); },
     rakam(el) { seritYaz(String(el.dataset.d).slice(0, 1)); },
