@@ -3,6 +3,18 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-20
+
+Usta'da kalan üç öneri (Sürüm 3.2). Sinan: "son önerine göre usta turlarını değiştir". Rapor: `bilsem/usta-zorluk-kaynagi/rapor.md`.
+
+- **Şeffaf Kâğıt Usta** (`js/gen-sinif3.js`, `eksikKagit`): üç kâğıtlı 5x5 kalktı. 3x3, iki kâğıt: biri ve üst üste sonuç
+  gösterilir, eksik kâğıt sorulur. Tuzaklar: sonuçtan bilineni silmek (`fark`), aynı üçgeni koymak, bir kareyi unutmak.
+  Sinan'ın 2026-12-05 "zorluk kalabalıktan gelsin" kararının yerini alır.
+- **Kâğıt Katlama Usta** (`js/gen-sinif3b.js`, `tersKat`): yönlü delikler kalktı. Açılmış kâğıt ve katlama okları verilir,
+  katlı hâli sorulur; yanlış şıklar öbür üç çeyreğin aynaları (`yanAyna`, `dikAyna`, `ikiAyna`).
+- **Şekil Şifresi Zor** (`js/gen-bilsem.js`): 5 şekil yerine 4 şekil.
+- Testler: `tests/generators.test.js` (eksik kâğıt tek çözümlü, hiçbir yanlış şık sonucu vermiyor; katlı hâl açılınca verilen kâğıdı veriyor).
+
 ## 2026-12-16 (3)
 
 Küp Sayma Usta: görünmeyen küpler (Sürüm 2.7). Aynı araştırmanın ikinci adımı.

@@ -312,7 +312,10 @@
        kapalı kart (hesap yok, üç basamaklı cevap). Yeni Usta dalı yazarken: Zor'dan uzun dizi, büyük ızgara ya da büyük sayı yok;
        ek kural yazıyla değil resimle anlaşılır; her yanlış şık adı konmuş bir düşünme hatasıdır (meta.tuzak).
        cubes: kutu hacmi çarpımı (4 × 3 × 2 = 24, 24 − 11) kalktı, yerine "hiçbir yüzü görünmeyen kaç küp var?" geldi (hesap yok).
-       path dokunulmadı: Usta yolu Zor'dan kısa (3-4 parça), zorluk robotun baktığı yöne göre sağ/sol düşünmekten geliyor. */
+       path dokunulmadı: Usta yolu Zor'dan kısa (3-4 parça), zorluk robotun baktığı yöne göre sağ/sol düşünmekten geliyor.
+     2026-12-20 (Sinan: "son önerine göre usta turlarını değiştir"): overlay Usta artık 3×3 iki kâğıtta eksik kâğıdı sorar (üç kâğıtlı
+       5×5 kalktı; 2026-12-05 "zorluk kalabalıktan gelsin" kararının yerini alır). fold Usta: yönlü delik kalktı, açılmış kâğıttan katlı
+       hâl sorulur (tersKat). cipher Zor 5 şekilden 4'e indi. */
   Bilsem.USTA_ZOR = ['matrix', 'overlay'];
   Bilsem.USTA_BEKLE = ['memory'];
   Bilsem.USTA = Bilsem.USTA_ZOR.concat(['stack', 'parts', 'diff', 'code', 'path', 'span', 'sudoku', 'same', 'balance', 'sym', 'analogy', 'pattern', 'fillgap', 'cubes', 'fold', 'cipher']);

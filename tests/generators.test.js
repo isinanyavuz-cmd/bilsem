@@ -640,9 +640,7 @@ test('usta turu: Şekil Tablosu ve Şeffaf Kâğıt\'ta sorular Zor\'un en zor a
   const mk = {};
   for (let seed = 1; seed <= 300; seed++) mk[B.generate('matrix', 3, new B.RNG(seed), { usta: true }).meta.kind] = 1;
   assert.deepStrictEqual(Object.keys(mk).sort(), ['ceyrekX', 'latin3', 'latin4', 'xor', 'yolX']);
-  const kinds = {};
-  for (let seed = 1; seed <= 200; seed++) { const q = B.generate('overlay', 3, new B.RNG(seed), { usta: true }); kinds[q.meta.n] = 1; if (q.meta.rots) assert.ok(q.meta.rots.every((v) => !v), 'usta turunda çevirme yok'); if (q.meta.n === 5) assert.strictEqual(q.meta.sheets.length, 3); }
-  assert.ok(kinds[5], '5x5 üç kâğıt çıkmalı');
+  // Şeffaf Kâğıt Usta 2026-12-20'de eksik kâğıt sorusu oldu; aşağıda ayrı sınanır
   // usta seçeneği verilmezse üreticiler eskisi gibi
   for (let seed = 1; seed <= 100; seed++) assert.ok(['latin3', 'sum', 'union', 'ceyrek', 'nokta', 'yol'].includes(gen('matrix', 3, seed).meta.kind));
 });
@@ -955,7 +953,7 @@ test('şekil benzetmesi: nokta düzeni kuralı örnekten aranınca tek şık; ke
 });
 
 /* ---------- Usta dalga 2 (2026-12-15): pattern, fillgap, cubes, fold, cipher ---------- */
-const DALGA2 = { pattern: ['icice'], fillgap: ['mirror8', 'ust'], cubes: ['gizli'], fold: ['yonlu3'], cipher: ['geri', 'eksik', 'ozellik'] };
+const DALGA2 = { pattern: ['icice'], fillgap: ['mirror8', 'ust'], cubes: ['gizli'], fold: ['tersKat'], cipher: ['geri', 'eksik', 'ozellik'] };
 
 test('usta dalga 2: listede; doğrudan çağrıda hata yok; yalnız Usta ailesi; Zor\'la kesişim yok; doğru şık dengeli; turda tekrar yok', () => {
   Object.keys(DALGA2).forEach((t) => {
@@ -1049,12 +1047,69 @@ test('küp sayma Usta: görünmeyen küpler; hesap yok; cevap, hiçbir yüzü a�
   Object.keys(dag).forEach((k) => assert.ok(dag[k] / 400 < 0.4, 'cevap ' + k + ' çok sık'));
 });
 
-test('katlama Usta: iki katlama, üç yönlü delik, açılınca 12 delik', () => {
-  for (let i = 0; i < 300; i++) {
-    const q = B.generate('fold', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta;
-    assert.ok(m.vf && m.hf && m.shaped && m.folded.length === 3 && m.holes.length === 12);
+test('katlama Usta: ters soru; iki katlama, düz 2-3 delik; cevap kalan çeyrek, yanlışlar üç ayna görüntüsü', () => {
+  const yer = {};
+  for (let i = 0; i < 400; i++) {
+    const q = B.generate('fold', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, w = 'tohum ' + i, h = m.N / 2;
+    assert.ok(m.vf && m.hf && !m.shaped && m.N === 6, w);
+    assert.ok(m.folded.length >= 2 && m.folded.length <= 3 && m.holes.length === 4 * m.folded.length, w + ' Zor\'dan çok delik yok');
+    assert.ok(/Katlıyken nasıl görünüyordu/.test(q.prompt) && /Açılınca/.test(q.stem), w);
+    // kalan çeyrek ok yönlerinden: 1. ok yan katlama (vside kalan yan), 2. ok dikey katlama (hside kalan yan)
+    assert.strictEqual(m.C0, m.vside === 'R' ? h : 0, w);
+    assert.strictEqual(m.R0, m.hside === 'B' ? h : 0, w);
+    // açılmış kâğıdın o çeyreğindeki delikler, katlıyken delinenlerdir
+    const ceyrek = m.holes.filter((c) => c[0] >= m.R0 && c[0] < m.R0 + h && c[1] >= m.C0 && c[1] < m.C0 + h).map((c) => (c[0] - m.R0) + ',' + (c[1] - m.C0)).sort().join(';');
+    assert.strictEqual(q.options[q.answer].key, 'f' + ceyrek, w);
+    assert.strictEqual(m.folded.map((c) => c[0] + ',' + c[1]).sort().join(';'), ceyrek, w);
+    // açılmış kâğıt iki eksende de simetrik
+    const var_ = new Set(m.holes.map((c) => c[0] + ',' + c[1]));
+    m.holes.forEach((c) => assert.ok(var_.has(c[0] + ',' + (m.N - 1 - c[1])) && var_.has((m.N - 1 - c[0]) + ',' + c[1]), w));
+    // öbür üç şık cevabın ayna görüntüleri ve dördü de ayrı
+    const ayna = (v, d) => 'f' + m.folded.map((c) => (d ? h - 1 - c[0] : c[0]) + ',' + (v ? h - 1 - c[1] : c[1])).sort().join(';');
+    assert.deepStrictEqual(q.options.map((o) => o.key).sort(), [ayna(0, 0), ayna(1, 0), ayna(0, 1), ayna(1, 1)].sort(), w);
+    assert.strictEqual(new Set(q.options.map((o) => o.key)).size, 4, w);
+    q.options.forEach((o, k) => { if (k !== q.answer) assert.ok(m.tuzak[o.key], w); });
+    yer[m.vside + m.hside] = (yer[m.vside + m.hside] || 0) + 1;
+  }
+  ['LT', 'LB', 'RT', 'RB'].forEach((k) => assert.ok(yer[k] > 60, 'kalan çeyrek ' + k + ' ' + yer[k]));
+});
+
+test('şeffaf kâğıt Usta: eksik kâğıt; 3×3 iki kâğıt; doğru şık bilinen kâğıtla sonucu veren tek şık; yanlışların adı var', () => {
+  const ust = (a, b) => JSON.stringify(a.map((row, r) => row.map((v, c) => v | b[r][c])));
+  const coz = (key) => key.slice(1).split('/').map((row) => row.split('').map((ch) => parseInt(ch, 16)));
+  const adSay = {};
+  for (let i = 0; i < 500; i++) {
+    const sp = B.ustaSpecs('overlay', 1)[0], q = B.generate('overlay', sp.level, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, w = 'tohum ' + i;
+    assert.strictEqual(sp.level, 3);
+    assert.ok(m.kind === 'eksikKagit' && m.n === 3 && m.sheets.length === 2, w + ' Zor\'dan büyük ızgara ya da çok kâğıt yok');
+    assert.strictEqual(ust(m.bilinen, m.eksik), JSON.stringify(m.result), w);
+    assert.ok(m.result.every((row) => row.every((v) => [0, 3, 6, 9, 12, 15].includes(v))), w + ' üç çeyrekli kare');
+    assert.ok(m.joins >= 2 && m.joins <= 3, w);
+    const uyan = q.options.filter((o) => ust(m.bilinen, coz(o.key)) === JSON.stringify(m.result));
+    assert.strictEqual(uyan.length, 1, w + ' sonucu veren şık tek olmalı');
+    assert.strictEqual(uyan[0].key, q.options[q.answer].key, w);
+    assert.deepStrictEqual(coz(q.options[q.answer].key), m.eksik, w);
+    const adlar = q.options.filter((o, k) => k !== q.answer).map((o) => m.tuzak[o.key]);
+    assert.ok(adlar.every(Boolean), w + ' adsız çeldirici');
+    assert.ok(adlar.filter((a) => a === 'fark' || a === 'ayniUcgen' || a === 'unutur').length >= 2, w + ' ' + adlar);
+    adlar.forEach((a) => { adSay[a] = (adSay[a] || 0) + 1; });
+    assert.ok(/Eksik kâğıt hangisi/.test(q.prompt) && (q.stem.match(/Kâğıt [12]/g) || []).length === 2, w);
+  }
+  ['fark', 'ayniUcgen', 'unutur'].forEach((a) => assert.ok(adSay[a] > 100, a + ' ' + adSay[a]));
+  // Usta seçeneği yoksa Zor eskisi gibi: üç kâğıt üst üste
+  for (let seed = 1; seed <= 60; seed++) { const z = gen('overlay', 3, seed).meta; assert.ok(z.mode === 'yarim' && z.sheets.length === 3 && z.n === 3); }
+  for (let seed = 1; seed <= 40; seed++) assert.strictEqual(new Set(B.makeRound(B.ustaSpecs('overlay', 5), new B.RNG(seed)).map(B.qKey)).size, 5);
+});
+
+test('şekil şifresi Zor: dört şekil kendi aralarında (2026-12-20: beşten dörde); Orta ile aynı boyda, farkı karışma', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const z = gen('cipher', 3, seed).meta, o = gen('cipher', 2, seed).meta;
+    assert.ok(z.kind === 'icinde' && z.all.length === 4 && z.target.length === 4 && z.ex.length === 5, 'tohum ' + seed);
+    assert.ok(z.f.every((v, k) => v !== k && v < 4), 'tohum ' + seed);
+    assert.ok(o.kind === 'iki' && o.all.length === 8 && o.target.length === 4, 'tohum ' + seed);
   }
 });
+
 
 /* ---------- Usta'da zorluk kalabalıktan değil düşünme adımından (2026-12-16): Şekil Şifresi ve Şifre Çözme ---------- */
 const anahtar = (seq) => 'c' + seq.map((k) => String.fromCharCode(97 + k)).join('');
@@ -1067,7 +1122,7 @@ test('şekil şifresi Usta: Zor\'dan kalabalık değil (en çok 4 kutu), ters ya
     const q = B.generate('cipher', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, w = m.kind + ' ' + i;
     const zor = B.generate('cipher', 3, new B.RNG(ustaSeed(i))).meta;
     say[m.kind] = (say[m.kind] || 0) + 1;
-    assert.ok(m.target.length <= 4 && m.target.length < zor.target.length && m.ex.length < zor.ex.length, w + ' Zor\'dan uzun');
+    assert.ok(m.target.length <= 4 && m.target.length <= zor.target.length && m.ex.length <= zor.ex.length, w + ' Zor\'dan uzun');
     assert.ok(!/tersten|sıra da değişmiş/.test(q.prompt) && q.layout !== 'wide' && yazisiz(q), w);
     assert.strictEqual(q.options[q.answer].key, anahtar(m.answer), w);
     assert.strictEqual(new Set(m.all.map((a) => B.Shapes.key(a))).size, m.all.length, w);

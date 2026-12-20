@@ -204,7 +204,7 @@ Ayrıca ayrı bir oyun olarak **Sayı Hafızası** (`js/span.js`).
   Şekil Sayma'da sayılan en az 4 (doğru şık D'ye de gelebilsin). Denetim panelinde bu beş türün soru numaraları kaydı.
 - Usta turu (2026-12-09, pilot; Sinan onayladı): `B.USTA = ['matrix', 'overlay']`. Bölümde 3 yıldız alınınca bölüm sayfasında "Usta turu" düğmesi açılır
   (`startPractice(id, false, true)`, `B.ustaSpecs`). Sorular Zor kademesi sayılır (seviye modeli 1-3 ölçeğinde kalır) ama üreticiye `{usta:true}` gider:
-  Şekil Tablosu'nda xor / latin4 / latin3 (ilk ikisi başka yerde çıkmaz), Şeffaf Kâğıt'ta 5x5 üç kâğıt ya da yarım kareli üç kâğıt; çevirme yok.
+  Şekil Tablosu'nda xor / latin4 / latin3 (ilk ikisi başka yerde çıkmaz), Şeffaf Kâğıt'ta 2026-12-20'den beri 3x3 iki kâğıtta eksik kâğıt sorulur (`eksikKagit`; önce 5x5 üç kâğıttı).
   Yıldızı ve kilidi değiştirmez; 5'te 4 doğru (`B.USTA_PASS` %80) `cats[id].usta = 1` yazar, kartta taç etiketi çıkar. Günlük yönlendirme usta turunu da bekletir.
   Yeni türe açmak için: üreticiye üçüncü parametreyi ekle, `B.USTA` listesine yaz, teste ekle.
 - Simetriyi bozan kare (Sinan 2026-12-09: "inanılmaz kolay"): Orta'da harfli dört aday ayrı satır ve sütunlarda, iki yana ikişer (eskiden aynı sütuna diziliyordu).

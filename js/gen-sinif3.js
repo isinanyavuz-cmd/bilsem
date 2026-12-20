@@ -416,7 +416,7 @@
   const hkey = (m) => 'q' + m.map((row) => row.map((v) => v.toString(16)).join('')).join('/');
   const halfOpt = (m) => ({ html: S.svg(100, 100, G.draw(m, ['black'], 8, 6, 84, { glass: true, halves: true }), { cls: 'opt-svg' }), key: hkey(m), tri: m.reduce((a, row) => a + row.filter((v) => v && v !== 15).length, 0) });
   function halfOverlay(rng, level, usta) {
-    // Kolay 3x3 iki kâğıt, tek birleşme; Orta 3x3 iki kâğıt, iki-dört birleşme; Zor 3x3 üç kâğıt; Usta turu 5x5 üç kâğıt (4. kademe 4x4)
+    // Kolay 3x3 iki kâğıt, tek birleşme; Orta 3x3 iki kâğıt, iki-dört birleşme; Zor 3x3 üç kâğıt; Usta turu 3x3 iki kâğıtta eksik kâğıt (eksikKagit; 4. kademe 4x4)
     const n = usta ? 5 : level === 4 ? 4 : 3, ns = level >= 3 || usta ? 3 : 2, J = usta ? [4, 8] : level === 4 ? [3, 6] : level === 1 ? [1, 1] : [2, 4], empty = level === 1 ? 0.42 : 0.32;
     let sheets, result, joins;
     for (let t = 0; ; t++) {
@@ -487,7 +487,73 @@
     return Q.finish(rng, q, right, ds, 4, { need: { ok: few, count: Math.min(ds.slice(0, 8).filter(few).length, rng.int(1, 2)) } });
   }
 
+  /* Usta turu (2026-12-20, Sinan "son önerine göre değiştir"): eksik kâğıt. Eskiden 5×5'te üç kâğıdı üst üste koymaktı; zorluk
+     kare sayısından geliyordu. Şimdi ızgara küçük (3×3, iki kâğıt) ve soru ters: bir kâğıt ile sonuç verilir, öbür kâğıt sorulur.
+     Kare kare çıkarım: sonuçta olup bilinen kâğıtta olmayan siyah eksik kâğıttan gelir; bilinen kâğıtta üçgen, sonuçta tam kare
+     varsa eksik kâğıtta karşı üçgen (ya da tam kare) olmalı. Bilinenle aynı yarımı taşıyan kareler birden çok çözüme izin verir;
+     o yüzden her yanlış şık "bilinen kâğıtla üst üste konunca sonucu vermez" diye denetlenir, doğru şık tek kalır.
+     meta.tuzak: şık anahtarı -> hata adı. */
+  function eksikKagit(rng) {
+    const n = 3, bos = () => Array.from({ length: n }, () => Array(n).fill(0)), cp = (m) => m.map((row) => row.slice());
+    const ust = (a, b) => a.map((row, r) => row.map((v, c) => v | b[r][c]));
+    const temiz = (m) => m.every((row) => row.every((v) => !v || v === 15 || HALF4.indexOf(v) >= 0));
+    const say = (m) => m.reduce((a, row) => a + row.filter(Boolean).length, 0);
+    let bilinen, eksik, sonuc, joins;
+    for (let t = 0; ; t++) {
+      if (t > 800) throw new Error('eksik kâğıt üretilemedi');
+      bilinen = bos(); eksik = bos(); joins = [];
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        const x = rng.next(), h = rng.pick(HALF4);
+        if (x < 0.2) continue;
+        if (x < 0.42) bilinen[r][c] = rng.chance(0.25) ? 15 : h;          // yalnız bilinen kâğıtta
+        else if (x < 0.68) eksik[r][c] = rng.chance(0.25) ? 15 : h;       // yalnız eksik kâğıtta
+        else { bilinen[r][c] = h; eksik[r][c] = OPP[h]; joins.push([r, c, h]); }   // karşılıklı iki üçgen: tam kare
+      }
+      sonuc = ust(bilinen, eksik);
+      if (joins.length < 2 || joins.length > 3 || say(eksik) < 4 || say(eksik) > 6 || say(bilinen) < 3 || say(sonuc) > 8) continue;
+      if (!eksik.some((row, r) => row.some((v, c) => v && !bilinen[r][c]))) continue;   // yalnız eksik kâğıttan gelen siyah da olsun
+      break;
+    }
+    const sz = 96, gap = 34, W = 3 * sz + 2 * gap + 16, H = sz + 40, x1 = 8, x2 = 8 + sz + gap, x3 = 8 + 2 * (sz + gap), ters = rng.chance(0.5);
+    const kx = ters ? x2 : x1, qx = ters ? x1 : x2;     // bilinen kâğıt bazen solda, bazen ortada
+    const inner = S.label(kx + sz / 2, 14, 'Kâğıt ' + (ters ? 2 : 1), 15) + G.draw(bilinen, ['black'], kx, 28, sz, { glass: true, halves: true }) +
+      S.label(qx + sz / 2, 14, 'Kâğıt ' + (ters ? 1 : 2), 15) + S.qtile(qx + 4, 32, sz - 8) + S.label(x2 - gap / 2, 28 + sz / 2, '+', 28) +
+      S.label(x3 - gap / 2, 28 + sz / 2, '=', 28) + S.label(x3 + sz / 2, 14, 'Üst üste', 15) + G.draw(sonuc, ['black'], x3, 28, sz, { glass: true, halves: true });
+    const q = { stem: S.svg(W, H, inner, { maxW: Math.min(W * 1.15, 400) }) };
+    q.prompt = 'İki şeffaf kâğıt üst üste konunca sağdaki görüntü çıkıyor. Eksik kâğıt hangisi?';
+    q.meta = { mode: 'eksikKagit', kind: 'eksikKagit', sheets: [bilinen, eksik], bilinen: bilinen, eksik: eksik, result: sonuc, n: n, joins: joins.length };
+    q.sim = 'ek:' + hkey(bilinen) + hkey(eksik);
+    q.explain = 'Kare kare bak. Sonuçta siyah olup verilen kâğıtta boş olan her kare eksik kâğıttan gelir. Verilen kâğıtta üçgen, sonuçta tam kare varsa eksik kâğıtta karşı üçgen olmalı: ' +
+      'bu soruda ' + joins.length + ' karede böyle. Sonuçta boş olan kare eksik kâğıtta da boştur.';
+    const tuzak = [];
+    const ekle = (ad, m) => { if (temiz(m) && hkey(m) !== hkey(eksik) && hkey(ust(bilinen, m)) !== hkey(sonuc)) tuzak.push([ad, m]); };
+    // sonuçtan verilen kâğıdın dolu karelerini silen: üçgenin tam kareye tamamlandığını görmez
+    ekle('fark', sonuc.map((row, r) => row.map((v, c) => (bilinen[r][c] ? 0 : v))));
+    const sirali = [];
+    rng.shuffle(joins.slice()).forEach((j) => {
+      const a = cp(eksik); a[j[0]][j[1]] = j[2]; sirali.push(['ayniUcgen', a]);          // karşı üçgen yerine aynı üçgen
+      const b = cp(eksik); b[j[0]][j[1]] = 0; sirali.push(['unutur', b]);                // tamamlayan üçgeni unutur
+    });
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const v = eksik[r][c];
+      if (!sonuc[r][c]) { const a = cp(eksik); a[r][c] = rng.pick(HALF4); sirali.push(['fazla', a]); }                       // sonuçta boş kareye siyah koyar
+      else if (v && v !== 15 && !bilinen[r][c]) { const a = cp(eksik); a[r][c] = rng.pick(HALF4.filter((h) => h !== v)); sirali.push(['yon', a]); }   // üçgenin yönünü şaşırır
+    }
+    ekle('sonuc', sonuc);   // sonucu olduğu gibi seçen (yalnız üst üste konunca sonucu vermiyorsa şıklara girer)
+    const adlar = {}, liste = [];
+    tuzak.slice(0, 1).concat(rng.shuffle(sirali), tuzak.slice(1)).forEach((z) => {
+      const k = hkey(z[1]);
+      if (!temiz(z[1]) || k === hkey(eksik) || adlar[k] != null || hkey(ust(bilinen, z[1])) === hkey(sonuc)) return;
+      adlar[k] = z[0]; liste.push(z[1]);
+    });
+    q.meta.tuzak = adlar;
+    const asil = (d) => adlar[d.key] === 'fark' || adlar[d.key] === 'ayniUcgen' || adlar[d.key] === 'unutur';
+    const ds = liste.map(halfOpt);
+    return Q.finish(rng, q, halfOpt(eksik), ds, 4, { need: { ok: asil, count: Math.min(2, ds.slice(0, 8).filter(asil).length) } });
+  }
+
   B.GEN.overlay = function (rng, level, opt) {
+    if (opt && opt.usta) return eksikKagit(rng);
     // Sinan 2026-12-12: Şeffaf Kâğıt'ın kendi şekli üçgenli kâğıt (kare ızgara Simetri'nin, tangram Parça Birleştirme'nin).
     // Her soru üçgenli: hücreler köşegenden yarım kare, iki karşılıklı üçgen tam kare olur. Eski kareli kâğıt soruları kalktı.
     return halfOverlay(rng, level, !!(opt && opt.usta));
