@@ -19,7 +19,7 @@
   /* settings.pin: eski veli şifresinin özeti. Veli paneli artık şifresiz; alan yalnızca eski kayıtlar ve
      cihazlar arası birleştirme bozulmasın diye durur, hiçbir yerde okunmaz. */
   function blank() {
-    return { v: 3, settings: { denemeSinir: true, yonlendir: true, sinav: null, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: SIRA, tekrar: {}, donus: {}, tanit: {}, bilet: { n: 0, ids: [] }, olay: [], ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { yonlendir: true, sinav: null, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: SIRA, tekrar: {}, donus: {}, tanit: {}, bilet: { n: 0, ids: [] }, olay: [], ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -252,6 +252,7 @@
         set.spanLevel = Sp.levelOf(set.spanLevel).id;
         set.spanTypeTimed = set.spanTypeTimed !== false;
         set.yonlendir = set.yonlendir !== false;
+        delete set.denemeSinir;   // deneme sınırı kalktı (Sinan 2026-12-20): eski kayıttaki "Kapalı" günün denemesini yoldan düşürmesin
         set.sinav = gunMu(set.sinav) ? set.sinav : null;
         /* Kaldırılmış (ya da bilinmeyen) kategorilerin kayıtları toplamlara karışmasın diye atılır. */
         /* Soru sayısı ayarı: eski 'len' (10/15 varsayılanı) bırakılır, herkes yeni varsayılan 5 ile başlar. */
@@ -609,12 +610,13 @@
       return G <= SON_GUN ? 0 : G > PROVA_GUN ? DENEME_UZAK : PROVA_ARA;
     },
     /* Deneme sıklığı: ilk çalışma gününden 14 gün sonra ya da bütün bölümler geçilince açılır (sınava 21 gün ya da daha az
-       kaldıysa beklenmez), sonra denemeAra günde bir tam deneme (2026-12-17'den beri her gün, 60 soru). Veli panelinden kapatılabilir (settings.denemeSinir = false).
+       kaldıysa beklenmez), sonra denemeAra günde bir tam deneme (2026-12-17'den beri her gün, 60 soru).
+       2026-12-20 (Sinan: "deneme sınırı olmasın, istediği kadar deneme çözsün"): bu yalnız GÜNÜN DENEMESİ (yoldaki durak, gunIsi) içindir;
+       denemeler her zaman açıktır, ek denemeye sınır yok. Veli ayarı (settings.denemeSinir) kaldırıldı.
        Dönen: { ok, kisa: yalnız kısa mı, acilis: gün, sonraki: gün, sonGunler: sınav günü (deneme yok) } */
     allPassed() { return Bilsem.SEQ.every((id) => Bilsem.catPassed(this.data.cats, id)); },
     denemeDurum(today) {
       today = today || dayKey();
-      if (this.data.settings.denemeSinir === false) return { ok: true, kisa: false };
       if (!this.denemeAra(today)) return { ok: false, kisa: true, sonGunler: true };
       const G = this.sinavKalan(today), yakin = G != null && G >= 0 && G <= PROVA_GUN;
       const ks = Object.keys(this.data.days).filter((k) => worked(this.data.days, k)).sort();
@@ -656,7 +658,9 @@
       today = today || dayKey();
       const d = this.data.days[today] || {}, out = [];
       const denemeBugun = (this.data.exams || []).some((e) => e.date === today), dd = this.denemeDurum(today);
-      if (denemeBugun || (dd.ok && dd.kisa)) out.push({ id: 'is', is: { kind: 'exam', key: 'exam::deneme' }, tamam: denemeBugun });
+      /* 2026-12-20 (Sinan: "günün görevinde her zaman deneme olacak, bitirince günün görevinden kalkacak"): günün denemesi
+         çözülünce durak yoldan kalkar (ek görev ya da "bugünlük tamam" kalır); ek denemeler yolun dışında, serbest. */
+      if (denemeBugun || (dd.ok && dd.kisa)) { if (!denemeBugun) out.push({ id: 'is', is: { kind: 'exam', key: 'exam::deneme' }, tamam: false }); }
       else {
         out.push({ id: 'isinma', is: { kind: 'daily', key: 'daily::isinma' }, tamam: !!d.daily });   // anahtarsız durağın Başla düğmesi çalışmıyordu (2026-12-10)
         const is = d.y2 ? yolIs(d.y2) : this.yolIkinci();
