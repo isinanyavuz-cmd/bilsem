@@ -20,7 +20,7 @@
 
   const NOTLAR = [
     {
-      no: '3.1', tarih: '2026-12-20', baslik: 'Deneme sınırı kalktı', pr: [],
+      no: '3.1', tarih: '2026-12-20', baslik: 'Deneme sınırı kalktı', pr: [117],
       cocuk: [
         'Artık istediğin kadar deneme çözebilirsin. Deneme düğmesi hep açık!'
       ],
