@@ -20,6 +20,19 @@
 
   const NOTLAR = [
     {
+      no: '3.1', tarih: '2026-12-20', baslik: 'Usta turlarında ters sorular', pr: [118],
+      cocuk: [
+        'Şeffaf Kâğıt ve Kâğıt Katlama\'nın Usta turları değişti: artık sonucu sana gösteriyoruz, başını sen buluyorsun.',
+        'Şekil Şifresi\'nin Zor turunda şekil sayısı azaldı.'
+      ],
+      veli: [
+        'Şeffaf Kâğıt Usta: üç kâğıtlı 5x5 kalabalık soru kalktı. Artık 3x3\'te bir kâğıt ve üst üste konmuş sonuç gösterilir, eksik kâğıt sorulur.',
+        'Kâğıt Katlama Usta: yönlü delikler kalktı. Açılmış kâğıt gösterilir, katlıyken nasıl göründüğü sorulur; yanlış şıklar aynadan yanlış çevirmelerdir.',
+        'Şekil Şifresi Zor: tablo 5 şekilden 4 şekle indi, sınav hazırlık kaynaklarındaki boyuta yaklaştı.',
+        'Amaç aynı: Usta\'da zorluk kalabalıktan değil düşünme adımından gelsin. Yeni soruların Enes\'teki gerçek zorluğu henüz ölçülmedi.'
+      ]
+    },
+    {
       no: '3.0', tarih: '2026-12-17', baslik: 'Şekiller kâğıt kesme stilinde', pr: [116],
       cocuk: [
         'Şekiller artık renkli kâğıttan kesilmiş gibi görünüyor. Bakalım beğenecek misin!'

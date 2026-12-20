@@ -174,7 +174,7 @@
 
   B.GEN.cipher = function (rng, level) {
     if (level >= 4) return rng.pick([cipherGeri, cipherEksik, cipherOzellik])(rng);
-    const m = [0, 3, 4, 5][level], within = level >= 3;   // within: şifre aynı şekiller arasında dönüşür
+    const m = [0, 3, 4, 4][level], within = level >= 3;   // within: şifre aynı şekiller arasında dönüşür. Zor 2026-12-20'de 5 şekilden 4'e indi: kademe farkı uzunluktan değil, şekillerin kendi aralarında karışmasından
     const exLen = m + 1, tLen = m;
     // tüm şekiller: 0..m-1 giriş, (within ise aynıları) yoksa m..2m-1 çıkış
     const nSym = within ? m : 2 * m, colors = S.COLOR_IDS;
@@ -198,7 +198,7 @@
     const exCode = ex.map((k) => f[k]), ink = (i) => all[i];
     const enc = (seq, r) => { const o = seq.map((k) => f[k]); return r ? o.reverse() : o; };
     const answer = enc(target, false);
-    const q = { stem: cipherStem(ink, ex, exCode, target, null, tLen, level >= 3 ? 40 : 46) };
+    const q = { stem: cipherStem(ink, ex, exCode, target, null, tLen, 46) };
     q.prompt = 'Şifrede üstteki şekiller alttaki şekillere dönüşüyor. Aynı şifreyle alttaki şekiller nasıl yazılır?';
     q.speech = 'Şifreyi bul. Üstteki şekiller alttaki şekillere dönüşüyor. Aynı şifreyle, alttaki şekiller nasıl yazılır?';
     q.meta = { kind: within ? 'icinde' : 'iki', rev: false, f: f, ex: ex, exCode: exCode, target: target, answer: answer, all: all, nature: false };

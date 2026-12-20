@@ -43,14 +43,23 @@
     const vf = axis === 'v' || axis === 'both', hf = axis === 'h' || axis === 'both';
     const vside = rng.pick(['L', 'R']), hside = rng.pick(['T', 'B']);          // katlanınca kâğıdın kalan yarısı
     const fr = hf ? N / 2 : N, fc = vf ? N / 2 : N, R0 = hf && hside === 'B' ? N / 2 : 0, C0 = vf && vside === 'R' ? N / 2 : 0;
-    const k = level === 1 ? rng.int(1, 2) : level === 2 ? 2 : level === 3 ? rng.int(1, 2) : 3;   // 1. kademe tek delikle yalnız 16 soru vardı
-    /* Usta (dalga 2, 2026-12-15): her zaman iki katlama ve üç yönlü delik (Zor'da 1-2 delik, yarısı biçimsiz daire). Her deliğin
-       yeri de yönü de iki kez aynalanır; on iki deliğin her birinin yönü ayrı ayrı düşünülür. */
+    const k = level === 1 ? rng.int(1, 2) : level === 2 ? 2 : level === 3 ? rng.int(1, 2) : rng.int(2, 3);   // 1. kademe tek delikle yalnız 16 soru vardı
+    /* Usta (2026-12-20'de yeniden yazıldı; eskiden üç yönlü delik ve açılınca 12 delikti, zorluk delik sayısından geliyordu):
+       ters soru. İki katlamanın okları ve açılmış kâğıt verilir; "katlıyken nasıl görünüyordu?" sorulur. Delikler düz daire, 2-3 tane.
+       Çıkarım: okun ucundaki yarı yerinde kalır; iki katlamadan sonra kalan çeyrek bulunur, o çeyrekteki delikler cevaptır.
+       Öbür üç çeyrek cevabın ayna görüntüleridir ve üç yanlış şık onlardır (yanlış yarıyı yerinde sayan). */
     // delik biçimi (üçüncü dalga): Kolay'da daire/kare/üçgen, Orta'da yarım daire de, Zor'da ok. Yönlü delik açılınca aynalanır
     // (dikey katlamada sağ-sol, yatayda yukarı-aşağı yer değiştirir). Biçimsiz (yalnız daire) soru da sürer.
-    const shaped = level === 4 || rng.chance(level === 1 ? 0.4 : 0.5), dirs = ['U', 'D', 'L', 'R'];
+    const shaped = level !== 4 && rng.chance(level === 1 ? 0.4 : 0.5), dirs = ['U', 'D', 'L', 'R'];
     const kindPool = level === 1 ? ['s', 'tU', 'tD'] : level === 2 ? ['s', 'tU', 'tD', 'tL', 'tR', 'hU', 'hD', 'hL', 'hR'] : dirs.map((d) => 'a' + d).concat(['hU', 'hL', 'tU', 'tR']);
-    const folded = rng.sample(Array.from({ length: fr * fc }, (_, i) => [Math.floor(i / fc), i % fc]), k).map((h) => (shaped ? h.concat([rng.pick(kindPool)]) : h));
+    const ayna = (c, v, h) => [h ? fr - 1 - c[0] : c[0], v ? fc - 1 - c[1] : c[1]];
+    const ceyrekler = (cells) => [[false, false], [true, false], [false, true], [true, true]].map((a) => cells.map((c) => ayna(c, a[0], a[1])));
+    let folded;
+    for (let t = 0; ; t++) {
+      if (t > 200) throw new Error('katlama: delikler seçilemedi');
+      folded = rng.sample(Array.from({ length: fr * fc }, (_, i) => [Math.floor(i / fc), i % fc]), k).map((h) => (shaped ? h.concat([rng.pick(kindPool)]) : h));
+      if (level !== 4 || new Set(ceyrekler(folded).map(cellKey)).size === 4) break;   // Usta: kalan çeyrek ile üç ayna görüntüsü ayrı görünmeli
+    }
     const actual = folded.map((h) => [h[0] + R0, h[1] + C0].concat(h.slice(2)));
     const mirK = (kd, ax) => (kd && kd.length === 2 ? kd[0] + ((ax === 'v' ? { L: 'R', R: 'L' } : { U: 'D', D: 'U' })[kd[1]] || kd[1]) : kd);
     const withK = (c, r, cc, kd) => (kd ? [r, cc, kd] : [r, cc]);
@@ -62,8 +71,8 @@
     };
     const correct = unfold(actual, vf, hf);
     const cs = N === 4 ? 30 : 22, A = N * cs, gap = 44, W = 14 + A + gap + (fc * cs) + 14, H = A + 54, oy = 30;
-    let inner = S.label(14 + A / 2, 12, 'Kâğıt', 15) + S.label(14 + A + gap + (fc * cs) / 2, 12, 'Katlanmış', 15);
-    inner += paperDraw(N, N, cs, [], 14, oy);
+    const baslik = S.label(14 + A / 2, 12, 'Kâğıt', 15) + S.label(14 + A + gap + (fc * cs) / 2, 12, 'Katlanmış', 15);
+    let inner = paperDraw(N, N, cs, [], 14, oy);
     const dash = (d) => S.dash(d, { w: T.W.line, dash: '7 5' });
     if (vf) {
       inner += dash('M' + r1(14 + A / 2) + ' ' + (oy - 6) + 'V' + r1(oy + A + 6));
@@ -80,9 +89,26 @@
       inner += arrowPath(ax, sy, ax, ey);
       if (two) inner += S.mark(ax + 15, sy, '2', 15);
     }
+    if (level === 4) {
+      const dort = ceyrekler(folded), anahtar = (cells) => 'f' + cellKey(cells);
+      const W2 = 14 + A + gap + A + 14;
+      let ic = S.label(14 + A / 2, 12, 'Kâğıt', 15) + S.label(14 + A + gap + A / 2, 12, 'Açılınca', 15) + inner;
+      ic += S.arrow(14 + A + 8, oy + A / 2, 14 + A + gap - 8, oy + A / 2, { w: T.W.line, head: 9 }) + paperDraw(N, N, cs, correct, 14 + A + gap, oy);
+      const q4 = { stem: S.svg(W2, H, ic, { maxW: Math.min(W2 * 1.25, 420) }) };
+      q4.prompt = 'Kâğıt önce 1, sonra 2 numaralı okla katlandı, katlıyken delindi ve açıldı. Katlıyken nasıl görünüyordu?';
+      const yan = vside === 'L' ? 'sağ yarı sola' : 'sol yarı sağa', dik = hside === 'T' ? 'alt yarı üste' : 'üst yarı alta';
+      const ceyrek = (vside === 'L' ? 'sol' : 'sağ') + ' ' + (hside === 'T' ? 'üst' : 'alt');
+      q4.explain = 'Katlarken okun ucundaki yarı yerinde durur, öbür yarı onun üstüne gelir. 1. okla ' + yan + ', 2. okla ' + dik + ' katlandı: geriye ' + ceyrek + ' çeyrek kalır. ' +
+        'Açılmış kâğıdın ' + ceyrek + ' çeyreğindeki delikler, katlıyken delinen deliklerdir. Öbür çeyrekler bunun ayna görüntüsüdür.';
+      const tuz = {};
+      tuz[anahtar(dort[1])] = 'yanAyna'; tuz[anahtar(dort[2])] = 'dikAyna'; tuz[anahtar(dort[3])] = 'ikiAyna';
+      q4.meta = { kind: 'tersKat', N: N, vf: vf, hf: hf, vside: vside, hside: hside, R0: R0, C0: C0, folded: folded, holes: correct, shaped: false, tuzak: tuz };
+      const mk4 = (cells) => ({ html: S.svg(100, 100, paperDraw(fr, fc, 84 / fr, cells, 8, 8), { cls: 'opt-svg' }), key: anahtar(cells) });
+      return Q.finish(rng, q4, mk4(dort[0]), [dort[1], dort[2], dort[3]].map(mk4));
+    }
     inner += S.arrow(14 + A + 8, oy + A / 2, 14 + A + gap - 8, oy + A / 2, { w: T.W.line, head: 9 });
     inner += paperDraw(fr, fc, cs, folded, 14 + A + gap, oy + (A - fr * cs) / 2);
-    const q = { stem: S.svg(W, H, inner, { maxW: Math.min(W * 1.25, 420) }) };
+    const q = { stem: S.svg(W, H, baslik + inner, { maxW: Math.min(W * 1.25, 420) }) };
     // "delikler açılıyor… açılınca" iki anlama geliyordu: delme için "delindi", kâğıt için "açılınca"
     q.prompt = 'Kâğıt ' + (two ? 'önce 1, sonra 2 numaralı okla' : 'ok yönünde') + ' katlandı ve katlıyken delindi. Kâğıt açılınca nasıl görünür?';
     q.meta = { kind: level === 4 ? 'yonlu3' : two ? 'iki' : 'tek', N: N, vf: vf, hf: hf, R0: R0, C0: C0, folded: folded, holes: correct, shaped: shaped };
