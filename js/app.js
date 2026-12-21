@@ -732,8 +732,9 @@
     let html = '<div class="page quiz' + (q.type === 'cubes' ? ' quiz-cubes' : '') + '"' + area + '>' + quizTop() +
       '<div class="q-head">' + tag + prompt + '</div>' + stem +
       (it.serit && !exam ? seritHtml(q, it, answered) : it.dokun && !exam ? (answered ? '' : dokunHtml(it)) : optsHtml(q, it, exam ? 'exam' : answered ? 'done' : 'live'));
-    /* İsteğe bağlı ipucu (önerisi 9): yalnız alıştırma ve Günün Görevi'nde; yıldızı düşürmez */
-    if (!exam && !answered) html += it.hint ? '<p class="tip ipucu" role="status"><b>İpucu:</b> ' + cat.tip + '</p>'
+    /* İsteğe bağlı ipucu (önerisi 9): yalnız alıştırma ve Günün Görevi'nde; yıldızı düşürmez. Sorunun kendi ipucu (q.ipucu,
+       resimli olabilir) varsa o, yoksa türün genel ipucu gösterilir. */
+    if (!exam && !answered) html += it.hint ? '<p class="tip ipucu" role="status"><b>İpucu:</b> ' + (q.ipucu || cat.tip) + '</p>'
       : '<div class="ipucu-row"><button type="button" class="btn btn-ghost btn-sm" data-act="hint">İpucu</button></div>';
     if (answered) {
       const ok = it.chosen === q.answer;

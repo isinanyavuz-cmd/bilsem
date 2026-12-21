@@ -1179,29 +1179,50 @@ test('şekil şifresi Usta, eksik eşleşme: bir şeklin karşılığı örnekte
   }
 });
 
-test('şekil şifresi Usta, özellik şifresi: sorudaki birleşimler örnekte yok, kural tek özelliği döndürür, şıklar iki özellikte dengeli', () => {
+test('şekil şifresi Usta, özellik şifresi (2026-12-21): sorudaki şekiller örneğin hiçbir satırında yok, kural tek özelliği döndürür, şıklar dengeli', () => {
   let n = 0;
   const gor = { renk: 0, sekil: 0, kare: 0, ikili: 0 };
+  const KARISAN = [['red', 'green'], ['blue', 'purple'], ['red', 'orange']];
+  const ayrisir = (list) => !KARISAN.some((c) => list.includes(c[0]) && list.includes(c[1]));
   for (let i = 0; n < 400; i++) {
     const q = B.generate('cipher', 4, new B.RNG(ustaSeed(i)), { usta: true }), m = q.meta, w = 'ozellik ' + i;
     if (m.kind !== 'ozellik') continue;
     n++; gor[m.donen]++; gor[m.duzen]++;
-    assert.strictEqual(m.all.length, 9);
-    const sek = (k) => Math.floor(k / 3), ren = (k) => k % 3;
-    assert.ok(m.all.every((a, k) => a.shape === m.all[sek(k) * 3].shape && a.color === m.all[ren(k)].color), w);
-    assert.ok(m.target.every((k) => !m.ex.includes(k)), w + ' sorudaki birleşim örnekte görülmüş');
-    assert.ok(new Set(m.ex.map(sek)).size === 3 && new Set(m.ex.map(ren)).size === 3, w + ' örnek üç şekli ve üç rengi göstermeli');
-    // örnekten kural: duran özellik hep aynı, dönen özellik tek bir eşleme
-    const don = m.donen === 'renk' ? ren : sek, dur = m.donen === 'renk' ? sek : ren, es = {};
+    // k = duran * 3 + dönen; duran 0-2 örnekte, 3-5 soruda
+    const dur = (k) => Math.floor(k / 3), don = (k) => k % 3, renk = m.donen === 'renk';
+    assert.strictEqual(m.all.length, 18, w);
+    assert.ok(m.all.every((a, k) => (renk ? a.shape === m.all[dur(k) * 3].shape && a.color === m.all[don(k)].color
+      : a.color === m.all[dur(k) * 3].color && a.shape === m.all[don(k)].shape)), w);
+    assert.ok(m.ex.length === 4 && new Set(m.ex).size === 4 && m.ex.every((k) => dur(k) < 3), w + ' örnek dört ayrı şekil');
+    assert.ok(m.target.length === 3 && new Set(m.target).size === 3 && m.target.every((k) => dur(k) >= 3), w);
+    // sorudaki şekiller de doğru cevabın şekilleri de örneğin ne üst ne şifreli satırında görünür: aranacak resim yok
+    const ornek = new Set(m.ex.concat(m.exCode).map((k) => B.Shapes.key(m.all[k])));
+    m.target.concat(m.answer).forEach((k) => assert.ok(!ornek.has(B.Shapes.key(m.all[k])), w + ' sorudaki şekil örnekte görülmüş'));
+    q.options.forEach((o) => o.key.slice(1).split('').forEach((c) => assert.ok(dur(c.charCodeAt(0) - 97) >= 3, w + ' şıkta örneğin şekli')));
+    // örnek: üç duran değer ve üç adım da görünür; her sütunda duran özellik aynı, dönen özellik tek bir eşleme
+    assert.ok(new Set(m.ex.map(dur)).size === 3 && new Set(m.ex.map(don)).size === 3, w + ' örnek üç şekli ve üç rengi göstermeli');
+    const es = {};
     m.ex.forEach((k, j) => { const c = m.exCode[j]; assert.strictEqual(dur(c), dur(k), w); assert.ok(don(c) !== don(k), w); assert.ok(es[don(k)] == null || es[don(k)] === don(c), w); es[don(k)] = don(c); });
     assert.strictEqual(Object.keys(es).length, 3, w);
-    const uygula = (k) => m.donen === 'renk' ? sek(k) * 3 + es[ren(k)] : es[sek(k)] * 3 + ren(k);
+    assert.ok([0, 1, 2].every((v) => es[v] === (v + m.yon) % 3), w);
+    // üst ve şifreli satırda dönen özelliğin sayıları ayrı: "renkler bir kutu yana kaymış" diye okunamaz
+    assert.notStrictEqual(m.ex.map(don).sort().join(), m.exCode.map(don).sort().join(), w + ' kural yer değiştirme gibi okunabiliyor');
+    const uygula = (k) => dur(k) * 3 + es[don(k)];
     assert.deepStrictEqual(m.target.map(uygula), m.answer, w);
+    assert.ok(new Set(m.target.map(dur)).size >= 2 && new Set(m.target.map(don)).size >= 2, w);
+    // renk tek ayırt edici olduğunda renk körlüğünde karışan çift yok: dönen üç renk, ya da (şekil dönerken) sorunun üç rengi
+    assert.ok(ayrisir(renk ? [0, 1, 2].map((v) => m.all[v].color) : [3, 4, 5].map((d) => m.all[d * 3].color)), w + ' karışan renk çifti');
+    assert.strictEqual(new Set(m.all.map((a) => a.color)).size, renk ? 3 : 6, w);
     // denge: şekil sırası ya da renk sırası ortaklığına bakan kör tahmin tek aday bulamaz
     const ks = q.options.map((o) => o.key.slice(1).split('').map((c) => c.charCodeAt(0) - 97));
-    const puan = ks.map((a, x) => ks.filter((b, y) => y !== x && (b.map(sek).join() === a.map(sek).join() || b.map(ren).join() === a.map(ren).join())).length);
+    const puan = ks.map((a, x) => ks.filter((b, y) => y !== x && (b.map(dur).join() === a.map(dur).join() || b.map(don).join() === a.map(don).join())).length);
     assert.strictEqual(new Set(puan).size, 1, w + ' şıklar dengesiz ' + puan);
-    assert.ok(sikVar(q, m.target.map((k) => m.donen === 'renk' ? sek(k) * 3 + (ren(k) + 3 - m.yon) % 3 : ((sek(k) + 3 - m.yon) % 3) * 3 + ren(k))), w + ' ters yön tuzağı');
+    assert.ok(sikVar(q, m.target.map((k) => dur(k) * 3 + (don(k) + 3 - m.yon) % 3)), w + ' ters yön tuzağı');
+    // ipucu ve açıklama kuralı resimle gösterir; ipucu cevabı vermez (tek sütun), açıklama üç adımı ve sorudaki üç kutuyu çizer
+    const resim = (t) => (t.match(/<svg/g) || []).length, kutu = (t) => (t.match(/class="bz-tile/g) || []).length;
+    assert.ok(resim(q.ipucu) === 1 && kutu(q.ipucu) === 2, w + ' ipucu resmi');
+    assert.ok(resim(q.explain) === 2 && kutu(q.explain) === 12, w + ' açıklama resmi');
+    assert.ok(/ne değişiyor, ne aynı kalıyor/.test(q.prompt), w);
   }
   Object.keys(gor).forEach((k) => assert.ok(gor[k] > 120, k + ' ' + gor[k]));
 });
