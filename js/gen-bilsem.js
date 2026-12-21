@@ -42,7 +42,6 @@
   }
   const cipherOpt = (ink, n) => (seq) => ({ html: S.svg(n * (46 + 6) + 2, 54, seq.map((k, i) => S.tile(4 + i * 52, 4, 46) + S.figAt(ink(k), 8 + i * 52, 8, 38)).join(''), { cls: 'opt-svg opt-svg-row' }), key: cipherKey(seq) });
   const buyuk = (t) => (t[0] === 'i' ? 'İ' : t[0] === 'ı' ? 'I' : t[0].toUpperCase()) + t.slice(1);
-  const liste = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' ve ' + a[a.length - 1];
 
   /* ---------- Şekil Şifresi, Usta (4. kademe) ----------
      İlke: Zor'dan uzun dizi ya da çok şekil yok; soru küçülür, bir çıkarım adımı eklenir. Her yanlış şık adı konmuş bir
@@ -52,7 +51,8 @@
        eksik   : dört şekil kendi aralarında karışır ama örnekte yalnız üçünün karşılığı görünür; dördüncüye, alt satırda hiç
                  kullanılmamış tek şekil düşer (iki şekil aynı şekle dönüşmez: eleme).
        ozellik : şifre şeklin kimliğine değil özelliğine bakar (şekil durur renk döner, ya da renk durur şekil döner). Sorudaki
-                 şekil-renk birleşimleri örnekte hiç yoktur; kuralı ezberlemek yetmez, genellemek gerekir (soyutlama). */
+                 şekiller örneğin hiçbir satırında yoktur; kuralı ezberlemek yetmez, genellemek gerekir (soyutlama).
+                 2026-12-21'de yeniden kuruldu, ayrıntı cipherOzellik'in başında. */
   function cipherBitir(rng, q, ink, n, answer, tuzak, zorunlu, say) {
     const mk = cipherOpt(ink, n), ak = cipherKey(answer), ad = {}, sira = [];
     tuzak.forEach((t) => { const k = cipherKey(t[1]); if (k !== ak && ad[k] == null) { ad[k] = t[0]; sira.push(t[1]); } });
@@ -132,42 +132,81 @@
     return cipherBitir(rng, q, ink, m, answer, tuzak.concat(rng.shuffle(kar)), ['kimlik', 'kullanilmis'], 2);
   }
 
+  /* Açıklama ve ipucu resmi: yan yana "şekil → şifreli şekil" çiftleri (soldaki düz, sağdaki mor kutuda; sorudaki gibi). */
+  function cipherCiftler(ink, pairs) {
+    const s = 40, ok = 28, ara = 20, W = pairs.length * (2 * s + ok) + (pairs.length - 1) * ara + 8;
+    const inner = pairs.map((p, i) => {
+      const x = 4 + i * (2 * s + ok + ara), x2 = x + s + ok;
+      return S.tile(x, 4, s) + S.figAt(ink(p[0]), x + 3, 7, s - 6) + S.arrow(x + s + 6, 4 + s / 2, x2 - 6, 4 + s / 2, { w: S.STIL.W.line, head: 8 }) +
+        S.tile(x2, 4, s, { tone: 'purple' }) + S.figAt(ink(p[1]), x2 + 3, 7, s - 6);
+    }).join('');
+    return S.svg(W, s + 12, inner, { cls: 'ex-svg ex-cift' });
+  }
+
+  /* ozellik, 2026-12-21'de yeniden kuruldu. Enes bu soruda 1/8 yaptı (geri çöz 8/8). Eski kuruluşun üç kusuru:
+       1. Sorudaki şekillerin en az biri her soruda örneğin şifreli (mor) satırında duruyordu; onu orada bulup yukarı okuyan
+          (geri çöz'ün öğrettiği yol) "ters" şıkkına varıyordu. Artık duran özellik soruda yepyeni değerler alır (renk dönüyorsa
+          yeni şekiller, şekil dönüyorsa yeni renkler): sorudaki şekiller örneğin hiçbir satırında yoktur, aranacak resim kalmaz.
+       2. Dönen özelliğin adımları örnekte dağınıktı. Artık örneğin her sütununda duran özellik gözle görülür biçimde aynıdır
+          ve üç adımın üçü de görünür; adımlardan biri iki ayrı şekilde (ya da renkte) tekrar eder: "mavi olan, şekli ne olursa
+          olsun, yeşil oluyor". Bu tekrar yüzünden üst ve alt satırın renk (şekil) sayıları da ayrıdır: kural "renkler bir kutu
+          yana kaymış" diye okunamaz (üç sütunlu örnekte okunabiliyordu, iki ayrı cevap savunulurdu).
+       3. İpucu ve açıklama yalnız yazıydı. Artık ikisi de kuralı resimle gösterir (q.ipucu, q.explain).
+     k = duran * 3 + dönen; duran 0-2 örnekte, 3-5 soruda. */
   function cipherOzellik(rng) {
-    // 3 şekil × 3 renk = 9 birleşim; k = şekil * 3 + renk
-    const sh = S.pickShapes(rng, SHAPE_POOL, 3), co = S.pickColors(rng, 3), n = 3;   // renkler renk körlüğünde de ayrışır
-    const all = []; sh.forEach((s) => co.forEach((c) => all.push({ shape: s, color: c })));
-    const ink = (k) => all[k], renk = rng.chance(0.5), yon = rng.pick([1, 2]);
-    const don = (k, r, s) => ((Math.floor(k / 3) + s) % 3) * 3 + (k % 3 + r) % 3;       // rengi r, şekli s adım döndür
-    const uygula = (k) => renk ? don(k, yon, 0) : don(k, 0, yon);
-    let ex, target;
+    const renk = rng.chance(0.5), yon = rng.pick([1, 2]), n = 3;
+    let sh, co;
+    if (renk) { sh = S.pickShapes(rng, SHAPE_POOL, 6); co = S.pickColors(rng, 3); }   // dönen üç renk renk körlüğünde de ayrışır
+    else {
+      // sorunun üç rengi kendi aralarında ayrışır (şıklar renk sırasıyla da ayrılır); örnekte renk yalnız "aynı kaldı"yı gösterir
+      sh = S.pickShapes(rng, SHAPE_POOL, 3);
+      const soru = S.pickColors(rng, 3);
+      co = rng.shuffle(S.COLOR_IDS.filter((c) => soru.indexOf(c) < 0)).concat(soru);
+    }
+    const all = [];
+    for (let d = 0; d < 6; d++) for (let v = 0; v < 3; v++) all.push(renk ? { shape: sh[d], color: co[v] } : { shape: sh[v], color: co[d] });
+    const ink = (k) => all[k], dur = (k) => Math.floor(k / 3), don = (k) => k % 3;
+    // a: dönen özelliği a adım, b: duran özelliği kendi üçlüsü içinde (örnek ya da soru) b adım döndür
+    const cevir = (k, a, b) => { const d = dur(k); return (Math.floor(d / 3) * 3 + (d % 3 + b) % 3) * 3 + (don(k) + a) % 3; };
+    const uygula = (k) => cevir(k, yon, 0);
+    // örnek: üç sütunda üç duran değer ve üç adım birer kez; dördüncü sütun bir adımı başka bir duran değerle tekrarlar
+    const p = rng.shuffle([0, 1, 2]), x = rng.int(0, 2);
+    const ex = rng.shuffle([0, 1, 2].map((d) => d * 3 + p[d]).concat([x * 3 + rng.pick([0, 1, 2].filter((v) => v !== p[x]))]));
+    let target;
     for (let t = 0; ; t++) {
       if (t > 500) throw new Error('şekil şifresi (özellik) üretilemedi');
-      ex = rng.sample([0, 1, 2, 3, 4, 5, 6, 7, 8], 4);
-      // örnekte üç şekil ve üç renk de görünür: dönen özelliğin bütün adımları ve duran özelliğin hep durduğu belli olur
-      if (new Set(ex.map((k) => Math.floor(k / 3))).size < 3 || new Set(ex.map((k) => k % 3)).size < 3) continue;
-      const kalan = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((k) => ex.indexOf(k) < 0);
-      target = rng.sample(kalan, n);                                                    // sorudaki birleşimlerin hiçbiri örnekte yok
-      if (new Set(target.map((k) => Math.floor(k / 3))).size < 2 || new Set(target.map((k) => k % 3)).size < 2) continue;
-      break;
+      target = rng.sample([9, 10, 11, 12, 13, 14, 15, 16, 17], n);
+      if (new Set(target.map(dur)).size >= 2 && new Set(target.map(don)).size >= 2) break;
     }
     const exCode = ex.map(uygula), answer = target.map(uygula);
     const q = { stem: cipherStem(ink, ex, exCode, target, null, n, 46) };
-    q.prompt = 'Şifrede üstteki şekiller alttaki şekillere dönüşüyor. Neyin değiştiğine, neyin aynı kaldığına bak. Aynı şifreyle alttaki şekiller nasıl yazılır?';
-    q.speech = 'Şifreyi bul. Neyin değiştiğine, neyin aynı kaldığına bak. Aynı şifreyle, alttaki şekiller nasıl yazılır?';
+    q.prompt = 'Örnekte ne değişiyor, ne aynı kalıyor? Aynı şifreyle alttaki şekiller nasıl yazılır?';
+    q.speech = 'Şifreyi bul. Örnekte ne değişiyor, ne aynı kalıyor? Aynı şifreyle, alttaki şekiller nasıl yazılır?';
     q.meta = { kind: 'ozellik', donen: renk ? 'renk' : 'sekil', yon: yon, ex: ex, exCode: exCode, target: target, answer: answer, all: all };
-    const rAd = (i) => S.COLORS[co[i]].name, sAd = (i) => S.SHAPES[sh[i]].name;
-    const adimlar = [0, 1, 2].map((i) => renk ? rAd(i) + ' yerine ' + rAd((i + yon) % 3) : sAd(i) + ' yerine ' + sAd((i + yon) % 3));
-    q.explain = (renk ? 'Bu şifrede şekil aynı kalıyor, yalnız renk değişiyor: ' : 'Bu şifrede renk aynı kalıyor, yalnız şekil değişiyor: ') + liste(adimlar) +
-      ' geliyor. Alttaki şekiller örnekte yok ama kural aynı: her birinin yalnız ' + (renk ? 'rengini' : 'şeklini') + ' değiştir. Cevap: ' + answer.map((k) => S.name(ink(k))).join(', ') + '.';
+    const ad = (v) => renk ? S.COLORS[co[v]].name : S.SHAPES[sh[v]].name;
+    // adımlar halka sırasıyla (mavi yeşile, yeşil turuncuya, turuncu maviye), her biri örnekteki bir sütunun resmiyle
+    const ilk = don(ex[0]), sira = [ilk, (ilk + yon) % 3, (ilk + 2 * yon) % 3];
+    const sutun = sira.map((v) => { const k = ex.find((e) => don(e) === v); return [k, uygula(k)]; });
+    const adimlar = sira.map((v) => ad(v) + ' yerine ' + ad((v + yon) % 3));
+    const neyi = renk ? 'rengini' : 'şeklini', kalan = renk ? 'şekil' : 'renk', degisen = renk ? 'renk' : 'şekil';
+    const yok = renk ? 'Sorudaki şekiller örnekte yok' : 'Sorudaki renkler örnekte yok';   // duran özellik soruda yepyeni
+    // açıklama kısa ve resimli (telefonda açıklama kutusu ekranın üçte biri): önce örnekten üç adım, sonra aynı adımlar soruda
+    q.explain = 'Bu şifrede ' + kalan + ' aynı kalıyor, yalnız ' + degisen + ' değişiyor: ' + cipherCiftler(ink, sutun) +
+      yok + ' ama kural aynı, her birinin yalnız ' + neyi + ' değiştir: ' + cipherCiftler(ink, target.map((k, i) => [k, answer[i]]));
+    // ipucu (cevaptan önce): örneğin bir sütunu resimle; neyin değiştiğini ve bir adımı gösterir, öbür iki adım çocuğa kalır
+    q.ipucu = yok + '; resmin aynısını arama. Örneğin bir kutusuna bak: ' + cipherCiftler(ink, [sutun[0]]) +
+      buyuk(kalan) + ' aynı kalmış, yalnız ' + degisen + ' değişmiş: ' + adimlar[0] + ' gelmiş. Öbür ' + (renk ? 'renkler' : 'şekiller') +
+      ' neye dönüşmüş? Sorudaki şekillerin de yalnız ' + neyi + ' değiştir.';
     /* Şıklar iki özellikte dengeli kurulur; yoksa "şekli ya da rengi en çok şıkla ortak olan" doğru çıkardı.
        kare : (duran özellik durur / döner) × (dönen özellik doğru yöne / ters yöne): neyin durduğu ve yön birlikte sınanır.
        ikili: dönen özelliği iki yöne döndüren iki şık + duran özelliği iki yöne döndüren iki şık: hangi özelliğin döndüğü ve yön.
+       Duran özellik sorunun kendi üç değeri arasında döner (şıklarda örneğin şekilleri görünmez).
        Her iki düzende de her şık bir başkasıyla şekil sırasını, bir başkasıyla renk sırasını paylaşır (ya da hiçbiri paylaşmaz). */
     const ters = 3 - yon, duzen = rng.pick(['kare', 'ikili']);
-    const cevir = (a, b) => target.map((k) => renk ? don(k, a, b) : don(k, b, a));        // a: dönen özellik, b: duran özellik
+    const hepsi = (a, b) => target.map((k) => cevir(k, a, b));
     const tuzak = duzen === 'kare'
-      ? [['ters', cevir(ters, 0)], ['ikisi', cevir(yon, yon)], ['ikisiTers', cevir(ters, yon)]]
-      : [['ters', cevir(ters, 0)], ['yanlisOzellik', cevir(0, yon)], ['yanlisOzellik', cevir(0, ters)]];
+      ? [['ters', hepsi(ters, 0)], ['ikisi', hepsi(yon, yon)], ['ikisiTers', hepsi(ters, yon)]]
+      : [['ters', hepsi(ters, 0)], ['yanlisOzellik', hepsi(0, yon)], ['yanlisOzellik', hepsi(0, ters)]];
     q.meta.duzen = duzen;
     return cipherBitir(rng, q, ink, n, answer, tuzak, ['ters', 'ikisi', 'ikisiTers', 'yanlisOzellik'], 3);
   }

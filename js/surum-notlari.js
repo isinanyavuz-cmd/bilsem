@@ -20,6 +20,19 @@
 
   const NOTLAR = [
     {
+      no: '3.4', tarih: '2026-12-21', baslik: 'Şekil Şifresi Usta\'da daha anlaşılır soru',
+      cocuk: [
+        'Şekil Şifresi Usta\'da bir soru sadeleşti: sorudaki şekiller örnekte hiç yok. Yalnız rengin mi şeklin mi değiştiğine bak.',
+        'Bu soruda İpucu\'na basarsan kuralı küçük bir resimle görürsün.'
+      ],
+      veli: [
+        'Şekil Şifresi Usta\'daki özellik şifresi sorusu yeniden kuruldu. Enes bu soru türünde 8 sorudan 1\'ini doğru yapmıştı (aynı turdaki "geri çöz" sorularında 8\'de 8).',
+        'Eskiden sorulan şekiller örneğin mor satırında da duruyordu; orada bulup yukarı okuyan çocuk ters cevaba varıyordu. Artık soruda yepyeni şekiller (ya da renkler) var, aranacak resim kalmadı.',
+        'Örnekte bir adım iki ayrı şekille tekrar eder: "mavi olan, şekli ne olursa olsun, yeşil oluyor" gözle görülür.',
+        'İpucu ve açıklama kuralı resimle gösterir: ipucu örneğin tek kutusunu, açıklama üç adımı ve sorudaki üç kutunun cevabını çizer.'
+      ]
+    },
+    {
       no: '3.3', tarih: '2026-12-21', baslik: 'Günün denemesinde seçenekler',
       cocuk: [
         'Günün denemesine başlarken kademeyi (Karışık, Kolay, Orta, Zor) ve soru sayısını (20, 40, 60) sen seçiyorsun.'

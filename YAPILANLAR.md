@@ -3,6 +3,24 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-21
+
+Şekil Şifresi Usta, özellik şifresi yeniden kuruldu (Sürüm 3.4). Sinan: "Şekil Şifresi usta turunda soru türünü Enes
+çözemiyor, sence zorluk nasıl, neden öyle". Enes'in kaydı (19-21 Aralık): geri çöz 8/8, eksik eşleşme 1/2, özellik şifresi 1/8.
+
+- **Neden** (`js/gen-bilsem.js`, `cipherOzellik`): eski kuruluşta sorudaki şekillerin en az biri her soruda örneğin şifreli
+  satırında duruyordu (3000 soruda ölçüldü: %30 bir, %61 iki, %9 üçü); orada bulup yukarı okuyan "ters" şıkkına varıyordu ve
+  o şık her soruda vardı. Aynı tur "geri çöz" ile tam bu okumayı öğretiyor.
+- **Yeni kuruluş**: duran özellik soruda yepyeni değerler alır (renk dönüyorsa 3 yeni şekil, şekil dönüyorsa 3 yeni renk);
+  sorudaki ve şıklardaki hiçbir şekil örnekte yoktur. Örnek dört sütun: üç adımın üçü de görünür, biri iki ayrı duran
+  değerle tekrar eder. Bu tekrar yüzünden üst ve alt satırda renk (şekil) sayıları ayrıdır; kural "renkler bir kutu kaymış"
+  diye okunamaz (üç sütunlu örnekte okunabiliyordu). İstem iki cümleye indi.
+- **Resimli ipucu ve açıklama**: soru kendi ipucunu taşıyabilir (`q.ipucu`, `js/app.js` türün genel ipucu yerine onu
+  gösterir). İpucu örneğin tek sütununu, açıklama üç adımı ve sorudaki üç kutunun cevabını çizer (`cipherCiftler`).
+- Şık düzenleri (`kare`, `ikili`) ve tuzak adları aynı; duran özellik artık sorunun kendi üç değeri arasında döner.
+- Usta çıtası (5'te 4, 7'de 6) değişmedi. Yeni sorunun Enes'teki zorluğu ölçülmedi.
+- Testler: `tests/generators.test.js` (sorudaki şekil örnekte yok, satırların sayıları ayrı, şıklar dengeli, resimler var).
+
 ## 2026-12-20
 
 Usta'da kalan üç öneri (Sürüm 3.2). Sinan: "son önerine göre usta turlarını değiştir". Rapor: `bilsem/usta-zorluk-kaynagi/rapor.md`.

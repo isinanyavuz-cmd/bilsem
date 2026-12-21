@@ -315,7 +315,9 @@
        path dokunulmadı: Usta yolu Zor'dan kısa (3-4 parça), zorluk robotun baktığı yöne göre sağ/sol düşünmekten geliyor.
      2026-12-20 (Sinan: "son önerine göre usta turlarını değiştir"): overlay Usta artık 3×3 iki kâğıtta eksik kâğıdı sorar (üç kâğıtlı
        5×5 kalktı; 2026-12-05 "zorluk kalabalıktan gelsin" kararının yerini alır). fold Usta: yönlü delik kalktı, açılmış kâğıttan katlı
-       hâl sorulur (tersKat). cipher Zor 5 şekilden 4'e indi. */
+       hâl sorulur (tersKat). cipher Zor 5 şekilden 4'e indi.
+     2026-12-21 (Enes cipher Usta'nın özellik şifresinde 1/8, geri çöz'de 8/8): özellik şifresi yeniden kuruldu. Sorudaki şekiller
+       örneğin hiçbir satırında yok (duran özellik soruda yepyeni), örnek dört sütun, ipucu ve açıklama resimli (q.ipucu). */
   Bilsem.USTA_ZOR = ['matrix', 'overlay'];
   Bilsem.USTA_BEKLE = ['memory'];
   Bilsem.USTA = Bilsem.USTA_ZOR.concat(['stack', 'parts', 'diff', 'code', 'path', 'span', 'sudoku', 'same', 'balance', 'sym', 'analogy', 'pattern', 'fillgap', 'cubes', 'fold', 'cipher']);
