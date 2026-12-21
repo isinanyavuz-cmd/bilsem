@@ -20,6 +20,16 @@
 
   const NOTLAR = [
     {
+      no: '3.3', tarih: '2026-12-21', baslik: 'Günün denemesinde seçenekler',
+      cocuk: [
+        'Günün denemesine başlarken kademeyi (Karışık, Kolay, Orta, Zor) ve soru sayısını (20, 40, 60) sen seçiyorsun.'
+      ],
+      veli: [
+        'Bugünün yolundaki deneme artık doğrudan 60 soruluk tam denemeyi açmıyor: kademe (Karışık/Kolay/Orta/Zor) ve soru sayısı (20/40/60) seçilir; 60 soru önerilen olarak işaretli.',
+        'Bugün bitirilen herhangi bir deneme günün denemesini tamamlar.'
+      ]
+    },
+    {
       no: '3.2', tarih: '2026-12-20', baslik: 'Usta turlarında ters sorular', pr: [118],
       cocuk: [
         'Şeffaf Kâğıt ve Kâğıt Katlama\'nın Usta turları değişti: artık sonucu sana gösteriyoruz, başını sen buluyorsun.',

@@ -633,8 +633,8 @@
       }
       return { ok: false, kisa: true, sonGunler: true };
     },
-    /* Günün denemesi (yoldaki tam deneme durağı) bugün henüz çözülmedi mi? Yönlendirme ayarından ve ilk günden bağımsız:
-       bu doğruyken yalnız tam deneme başlatılır, kısa deneme durağı kapatamaz (Codex PR 117 bulgusu). */
+    /* Günün denemesi (yoldaki deneme durağı) bugün henüz çözülmedi mi? Yönlendirme ayarından ve ilk günden bağımsız.
+       2026-12-21 (Sinan): günün denemesinde de kademe ve soru sayısı seçilir; bugün bitirilen her deneme durağı kapatır. */
     gunDenemesiBekliyor(today) {
       today = today || dayKey();
       if ((this.data.exams || []).some((e) => e.date === today)) return false;
