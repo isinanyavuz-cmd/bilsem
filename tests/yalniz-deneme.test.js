@@ -203,6 +203,15 @@ test('rozet: bitirilen deneme gün kaydına kalıcı yazılır; günde 4 deneme 
   assert.strictEqual(m.days['2026-12-01'].dn, 4, 'iki cihaz birleşiminde korunur');
 });
 
+test('Telafi Turu cevapları olay kaydına bağlam "t" ile yazılır', () => {
+  S.data = U.blank();
+  S.recordAnswer('fold', 2, false, 14000, true, { baglam: 't', bicim: 'iki', sik: 1 });
+  S.recordAnswer('odd', 1, true, 6000, false, { baglam: 'd', bicim: '', sik: 0 });
+  assert.deepStrictEqual(S.data.olay.map((e) => e[1] + ':' + e[3]), ['fold:t', 'odd:d']);
+  const geri = U.parse(JSON.parse(JSON.stringify(S.data)));
+  assert.deepStrictEqual(geri.olay.map((e) => e[3]), ['t', 'd'], 'kayıt okunurken de atılmaz');
+});
+
 test('iki cihaz: Telafi Turu sayısı ve Usta sırası kaydı korunur', () => {
   const a = U.blank(), b = U.blank();
   a.ts = 2; b.ts = 1;
@@ -220,6 +229,8 @@ test('arayüz: deneme süresi ayrı yazılır, ana sayfa kartı deneme, eski yol
   assert.ok(/function denemeKart\(y\)[\s\S]{0,3500}data-act="telafi"[\s\S]{0,400}data-act="usta-sira"/.test(app), 'kart Telafi Turu ve Usta sırasına da götürür');
   assert.ok(/Store\.telafiYaz\(ses\.items\.filter\(\(it\) => it\.chosen !== it\.q\.answer\)/.test(app), 'deneme bitince yanlış ve boş sorulardan Telafi Turu yazılır');
   assert.ok(/ses\.mode === 'telafi'\) Store\.telafiBitti\(\)/.test(app), 'Telafi Turu bitince bekleyen liste silinir');
+  assert.ok(/ses\.mode === 'telafi' \? 't'/.test(app), 'Telafi Turu cevabının olay bağlamı t');
+  assert.ok(/!!ses\.usta && \(ustaVar\(ses\.cat\) \|\| \(Store\.yol\(\)\.bitti && Store\.ustaListe\(\)\.indexOf\(ses\.cat\) >= 0\)\)/.test(app), 'Usta sırasından oynanan tur "Tekrar oyna"da yine Usta turu');
   U.YALNIZ_DENEME = false;                      // eski program silinmedi: bayrak kapanınca yol geri gelir
   try {
     fresh();

@@ -1583,7 +1583,9 @@
     again() {
       if (ses.mode === 'practice' && ses.kesif && !catOpen(ses.cat)) { sheet = { kind: 'kilit', id: ses.cat }; render(); return; }   // keşif turu tek sefer
       if (ses.mode === 'practice' && Store.gunIsi()) { sheet = { kind: 'once', id: ses.cat }; render(); return; }   // "Tekrar oyna" da yönlendirmeyi atlamaz
-      if (ses.mode === 'practice') { startPractice(ses.cat, false, !!ses.usta && ustaVar(ses.cat)); return; }   // bölüm tek tur: doğrudan yeniden başlar
+      /* bölüm tek tur: doğrudan yeniden başlar. Usta turu Usta olarak tekrarlanır: 3 yıldızla açılmışsa ya da Usta sırasından
+         (gün tamam, bölüm sırada; 3 yıldız şartı yok) oynanmışsa. */
+      if (ses.mode === 'practice') { startPractice(ses.cat, false, !!ses.usta && (ustaVar(ses.cat) || (Store.yol().bitti && Store.ustaListe().indexOf(ses.cat) >= 0))); return; }
       if (ses.mode === 'karisik' || ses.mode === 'telafi') { ses = null; sheet = null; view = 'home'; render(); return; }   // haftada bir / denemeye bağlı: sonuçta "Tekrar oyna" yok
       sheet = ses.mode === 'daily' ? { kind: 'daily' } : { kind: 'exam', level: ses.fixed || 0 };
       render();

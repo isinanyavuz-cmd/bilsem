@@ -171,11 +171,11 @@
        [0 an (ms), 1 tür kimliği, 2 kademe (1-4; 4 Usta), 3 bağlam, 4 sonuç, 5 süre (sn, tam sayı, en çok 120), 6 ipucu (0/1),
         7 biçim (üretecin meta.mode ya da meta.kind değeri, yoksa ''; en çok 12 karakter), 8 seçilen şık (0-3; rakam şeridi,
         kareye dokun ya da boş: -1)]
-     Bağlam tek harf: b bölüm turu (keşif dahil), g Günün Görevi, u Usta turu, k Karışık Usta, d deneme. Sonuç: 1 doğru, 0 yanlış,
+     Bağlam tek harf: b bölüm turu (keşif dahil), g Günün Görevi, u Usta turu, k Karışık Usta, d deneme, t Telafi Turu. Sonuç: 1 doğru, 0 yanlış,
      2 boş (yalnız denemede; türün geçmişine yine yanlış yazılır, bilinçli karar). Aynı olay (aynı an + tür) bir kez sayılır;
      bir cihazda olayların anı artan tutulur (aynı milisaniyede yazılan deneme cevapları +1 ms kaydırılır), böylece iki cihaz
      birleşirken aynı an + tür yalnız aynı cevaptır. Sınır en yeni olaya göre uygulanır (saat değil): saf ve tekrarlanabilir. */
-  const OLAY_MAX = 200, OLAY_GUN = 28, BAGLAM = 'bgukd', OLAY_ILK = Date.UTC(2026, 0, 1);
+  const OLAY_MAX = 200, OLAY_GUN = 28, BAGLAM = 'bgukdt', OLAY_ILK = Date.UTC(2026, 0, 1);
   function olayTemiz(e) {
     if (!Array.isArray(e) || e.length < 9) return null;
     const an = Number(e[0]), lv = Number(e[2]), so = Number(e[4]), sn = Number(e[5]), ik = Number(e[6]), sk = Number(e[8]);
