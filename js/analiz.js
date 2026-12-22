@@ -272,7 +272,7 @@
     const A = compute(cats, opts.est);
     const who = opts.name || 'Çocuğun';
     let warn = '';
-    if (!A.total) warn = '<div class="an-warn"><b>Henüz cevap yok.</b> Grafikler, alıştırma, Günün Görevi ve deneme sınavında verilen cevaplarla dolar.</div>';
+    if (!A.total) warn = '<div class="an-warn"><b>Henüz cevap yok.</b> Grafikler, deneme sınavında ve bölüm turlarında verilen cevaplarla dolar.</div>';
     else if (!A.enough) warn = '<div class="an-warn"><b>Az veri: ' + A.total + ' cevap.</b> Grafikler yön gösterir ama kesin sonuç için en az ' + MIN_ALL + ' cevap ve türlerin çoğunda ' + MIN_TYPE + '+ cevap (en az ' + MIN_GUN + ' ayrı günde) gerekir (şu an ' + A.types.filter((t) => t.yeter).length + ' türde). "Az veri" işaretli türlere göre karar vermeyin.</div>';
     const tiles = '<div class="tiles"><div class="tile"><b>' + A.total + '</b><span>cevap (toplam)</span></div><div class="tile"><b>' + A.timedN + '</b><span>süresi kayıtlı cevap</span></div>' +
       '<div class="tile"><b>' + A.types.filter((t) => t.yeter).length + ' / ' + A.types.length + '</b><span>yeterli verisi olan tür</span></div>' +
@@ -433,11 +433,12 @@
     L.push({ k: 'deneme', t: d ? (H.deneme.length > 1 ? 'Bu hafta ' + H.deneme.length + ' deneme; sonuncusunda ' : 'Kısa denemede ') + d.n + ' sorudan ' + d.ok + ' doğru, ' + (d.n - d.ok - (d.blank || 0)) + ' yanlış, ' + (d.blank || 0) + ' boş.'
       : 'Bu hafta deneme çözülmedi.' });
     let o;
+    const yd = !Bilsem.StoreUtil || Bilsem.StoreUtil.YALNIZ_DENEME !== false, dk = (Bilsem.StoreUtil && Bilsem.StoreUtil.GUN_DK) || 30;   // yalnız deneme (2026-12-22): günün işi deneme
     if (H.zor.length) o = 'Bu hafta bir ' + H.zor[0].name + ' sorusunu birlikte açın; önce kendisi anlatsın, "İlk neye baktın?" diye sorup dinleyin.';
-    else if (H.gunler < 2) o = 'Bu hafta az çalışıldı. Haftada 4 gün, günde 15-20 dakika Günün Görevi yeterli.';
+    else if (H.gunler < 2) o = yd ? 'Bu hafta az çalışıldı. Her gün ' + dk + ' dakika deneme hedefini birlikte takip edin.' : 'Bu hafta az çalışıldı. Haftada 4 gün, günde 15-20 dakika Günün Görevi yeterli.';
     else if (H.donus.n >= 4 && H.donus.ok / H.donus.n < 0.6) o = 'Ara verilen türlerde unutma var. Uygulama bu türleri 7 ve 14 gün sonra yeniden getiriyor; ek bir şey gerekmez, haftaya bu satıra yeniden bakın.';
-    else if (!H.karar.length) o = 'Karar için örnek birikiyor. Günün Görevi\'ne devam etmesi yeterli; haftaya bakın.';
-    else o = 'Belirgin bir zorlanma yok. Günlük akışla (Günün Görevi, sonra Usta ya da bölüm turu) devam edin.';
+    else if (!H.karar.length) o = 'Karar için örnek birikiyor. ' + (yd ? 'Günlük denemeye' : 'Günün Görevi\'ne') + ' devam etmesi yeterli; haftaya bakın.';
+    else o = 'Belirgin bir zorlanma yok. ' + (yd ? 'Günlük denemeyle' : 'Günlük akışla (Günün Görevi, sonra Usta ya da bölüm turu)') + ' devam edin.';
     L.push({ k: 'oneri', t: o });
     return L;
   }

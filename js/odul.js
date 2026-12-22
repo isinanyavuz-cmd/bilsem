@@ -28,8 +28,9 @@
   /* Rozet koşulları kayıttan hesaplanır (ctx: özet). art: assets/kil görseli ya da 'flame'. */
   const BADGES = [
     { id: 'ilk', name: 'İlk Adım', how: 'İlk soruyu çöz', art: 'roket', ok: (c) => c.seen >= 1 },
-    { id: 'gorev1', name: 'Görev Başında', how: 'İlk Günün Görevi\'ni bitir', art: 'yildiz', ok: (c) => c.dailies >= 1 },
-    { id: 'gorev10', name: 'Görev Ustası', how: '10 gün Günün Görevi\'ni bitir', art: 'kupa', ok: (c) => c.dailies >= 10 },
+    // Günün işi deneme olunca (2026-12-22, Günün Görevi gizlendi) iki rozetin tarifi değişti: günün denemesini bitirmek de sayılır; kimlikler aynı
+    { id: 'gorev1', name: 'Görev Başında', how: 'İlk günlük çalışmanı bitir', art: 'yildiz', ok: (c) => c.dailies >= 1 },
+    { id: 'gorev10', name: 'Görev Ustası', how: '10 ayrı günde günlük çalışmanı bitir', art: 'kupa', ok: (c) => c.dailies >= 10 },
     // Gün serisi yerine haftalık hedef (2026-12-06): kimlikler aynı, eskiden kazanılanlar durur
     { id: 'seri3', name: 'Hafta Tamam', how: 'Haftalık hedefi (haftada 4 gün) bir kez tuttur', art: 'flame', ok: (c) => c.weeks >= 1 },
     { id: 'seri7', name: 'Dört Hafta', how: 'Haftalık hedefi 4 kez tuttur', art: 'flame', ok: (c) => c.weeks >= 4 },
@@ -63,7 +64,11 @@
       const list = (Bilsem.CATS || []).filter((x) => x.area === a.id);
       c.areaDone[a.id] = list.length > 0 && list.every((x) => cats[x.id] && cats[x.id].yz > 0);
     });
-    Object.keys(d.days || {}).forEach((k) => { if (d.days[k].daily) c.dailies++; });
+    /* Günlük çalışma: Günün Görevi'nin bittiği ya da bir denemenin bitirildiği gün (deneme 2026-12-13'ten beri günün işi) */
+    const gun = {};
+    Object.keys(d.days || {}).forEach((k) => { if (d.days[k].daily) gun[k] = 1; });
+    (d.exams || []).forEach((e) => { if (e && e.date) gun[e.date] = 1; });
+    c.dailies = Object.keys(gun).length;
     if (U && today) c.streak = U.streak(d.days || {}, today);
     if (U) c.weeks = U.weeksMet(d.days || {}, U.HAFTA_HEDEF);
     const best = (d.span && d.span.best) || {};

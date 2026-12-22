@@ -3,6 +3,30 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-22
+
+Yalnız deneme: Günün Görevi gizlendi, günün işi 30 dakika deneme (Sürüm 3.5). Sinan: "Günün Görevi kısmını görünürden
+kaldır, denemeyi ön plana al. Her gün yarım saat boyunca deneme yapacak."
+
+- **Kural** (`js/store.js`, `StoreUtil.YALNIZ_DENEME`, varsayılan açık): `Store.yol` tek duraklıdır (deneme); ısınma, durak
+  2/3 ve ek görev yoktur. Gün, denemede geçen etkin süre `GUN_DK` (30) dakikayı bulunca biter. Süre `days[gün].ds`
+  alanında birikir (`addTime(sn, deneme)`, biten ve yarıda bırakılan denemeler; deneme başına en çok 30 dk; iki cihazda
+  büyük olan). Alan yokken o günün bitmiş denemelerinin süresine bakılır (`denemeSure`).
+- **Yönlendirme**: `gunIsi` süre dolana kadar `'deneme'` döner, bölümler bekler; `'gorev'` hiç dönmez. İlk çalışma günü ve
+  veli ayarı kapalıyken bölümler serbesttir. Sınav günü durak yoktur, deneme isteğe bağlıdır.
+- **Ana sayfa** (`js/app.js`, `denemeKart`): "Bugünün yolu" kartının yerinde Deneme Sınavı kartı: söz, deneme süresi çubuğu
+  ("12 / 30 dk · 18 dakika kaldı") ve tek büyük düğme (deneme penceresi: kademe ve soru sayısı).
+- **Deneme penceresi**: kalan dakikayı yazar; önerilen uzunluk kalan süreye göre (10 dakikaya kadar 20, 20 dakikaya kadar
+  40, daha çoksa 60 soru; soru başına ortalama yarım dakika varsayımı).
+- **Sonuç ekranı**: "Bugünkü deneme süresi" kartı; süre dolmadıysa birincil düğme "Bir deneme daha · N dk kaldı",
+  dolduysa "Bugünü bitir". "Bugünlük tamam" ekranı günün denemelerini özetler.
+- **Veli paneli**: kullanım kartı, ayar açıklamaları ve haftalık öneri cümleleri yeni programa göre; "Bugünkü deneme
+  süresi" satırı eklendi, "Tekrar bekleyen türler" satırı gizlendi (tekrar soruları Günün Görevi'yle geliyordu).
+- **Rozetler** (`js/odul.js`): "Görev Başında" ve "Görev Ustası" artık "günlük çalışma" sayar: Günün Görevi'nin bittiği ya
+  da bir denemenin bitirildiği gün. Kimlikler aynı, kazanılanlar durur.
+- Eski program (Bugünün yolu, Günün Görevi, ek görev) silinmedi: `StoreUtil.YALNIZ_DENEME = false` geri getirir; eski
+  testler (`tests/yol`, `mekanik`, `karisik`) bayrağı kapatarak çalışır. Yeni testler: `tests/yalniz-deneme.test.js`.
+
 ## 2026-12-21
 
 Şekil Şifresi Usta, özellik şifresi yeniden kuruldu (Sürüm 3.4). Sinan: "Şekil Şifresi usta turunda soru türünü Enes

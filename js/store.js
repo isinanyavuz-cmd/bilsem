@@ -115,6 +115,11 @@
   const PROVA_GUN = 21;
   const SON_GUN = 0;            // 2026-12-17: yalnız sınav günü deneme yok (önce son 3 gün)
   const GUN_DK = 30;            // zorunlu günlük çalışma süresi, dakika (Sinan 2026-12-12: yol erken biterse süre dolana kadar ek görev)
+  /* Yalnız deneme (Sinan 2026-12-22: "Günün Görevi kısmını görünürden kaldır, denemeyi ön plana al; her gün yarım saat
+     boyunca deneme yapacak"): günün tek işi deneme, zorunlu GUN_DK dakika yalnız denemede geçen süreyle dolar
+     (days[gün].ds). Bugünün yolu (ısınma, durak 2/3, ek görev) silinmedi, gizlendi: StoreUtil.YALNIZ_DENEME = false
+     eski programı geri getirir (eski programın testleri böyle çalışır). */
+  const yalnizDeneme = () => Bilsem.StoreUtil.YALNIZ_DENEME !== false;
   const KARISIK_TAC = 3, KARISIK_USTA = 4;   // Karışık Usta: açılması için en az 3 taçlı tür; turda 4 Usta + 1 Zor soru
   function normTekrar(t) {
     const out = {};
@@ -372,6 +377,8 @@
       if (st || 'stars' in o || 'stars' in n) base.stars = st;
       const sure = Math.max(o.sure || 0, n.sure || 0);
       if (sure) base.sure = sure;
+      const ds = Math.max(o.ds || 0, n.ds || 0);
+      if (ds || 'ds' in o || 'ds' in n) base.ds = ds;   // günün deneme süresi: iki cihazdan büyük olan
       const tur = Math.max(o.tur || 0, n.tur || 0);
       if (tur) base.tur = tur;
       if (o.y2 || n.y2) base.y2 = n.y2 || o.y2;   // bugünün yolu: biten durak iki cihazda da bitmiş sayılır
@@ -502,7 +509,7 @@
     /* Gün kaydı (days[gün]) alanları: n cevap, ok doğru, daily Günün Görevi bitti, stars Günün Görevi'nin en iyi yıldızı,
        sure çalışma süresi (sn), tur bölüm/Usta turu sayısı, y2/y3 bugünün yolunda biten durak 2/3 (yolTur),
        ku Karışık Usta oynandı (1; haftada bir öneri, karisikHafta), ek/ekSon zorunlu süre dolana kadar biten ek görev sayısı
-       ve sonuncusu ('tür:kimlik', yolTur). Birleştirme merge'de alan alan. */
+       ve sonuncusu ('tür:kimlik', yolTur), ds denemede geçen etkin süre (sn; addTime, denemeSure). Birleştirme merge'de alan alan. */
     day(key) {
       const d = this.data.days;
       key = key || dayKey();
@@ -633,10 +640,19 @@
       }
       return { ok: false, kisa: true, sonGunler: true };
     },
+    /* Bugün denemede geçen etkin süre (sn): yalnız deneme sorusu çözerken işler (addTime). Alan yokken (kuralın geldiği gün
+       daha önce çözülmüş denemeler) o günün bitmiş denemelerinin süresine bakılır; deneme başına en çok 30 dk. */
+    denemeSure(today) {
+      today = today || dayKey();
+      const d = this.data.days[today];
+      if (d && d.ds != null) return d.ds;
+      return (this.data.exams || []).filter((e) => e.date === today).reduce((a, e) => a + Math.max(0, Math.min(1800, Math.round(e.sec || 0))), 0);
+    },
     /* Günün denemesi (yoldaki deneme durağı) bugün henüz çözülmedi mi? Yönlendirme ayarından ve ilk günden bağımsız.
        2026-12-21 (Sinan): günün denemesinde de kademe ve soru sayısı seçilir; bugün bitirilen her deneme durağı kapatır. */
     gunDenemesiBekliyor(today) {
       today = today || dayKey();
+      if (yalnizDeneme()) return this.denemeAra(today) > 0 && this.denemeSure(today) < GUN_DK * 60;   // süre dolana kadar
       if ((this.data.exams || []).some((e) => e.date === today)) return false;
       const dd = this.denemeDurum(today);
       return !!(dd.ok && dd.kisa);
@@ -649,6 +665,7 @@
       today = today || dayKey();
       if (this.data.settings.yonlendir === false) return null;
       if (!Object.keys(this.data.days).some((k) => k < today && worked(this.data.days, k))) return null;
+      if (yalnizDeneme()) return this.gunDenemesiBekliyor(today) ? 'deneme' : null;   // 30 dakika deneme dolana kadar bölümler bekler; Günün Görevi yok
       if ((this.data.exams || []).some((e) => e.date === today)) return null;
       /* Deneme günü tek iş denemedir, Günün Görevi'nin yerine geçer (2026-12-10, Sinan onayı: 20 soru günlük süreyi
          zaten dolduruyor; 9 Aralık akşamındaki "önce ısınma, sonra deneme" geri alındı). */
@@ -664,6 +681,14 @@
        Dönen: { duraklar: [{ id, is | secenek, tamam }], sira: ilk bitmemiş durak (yoksa -1), bitti } */
     yol(today) {
       today = today || dayKey();
+      if (yalnizDeneme()) {
+        /* Yalnız deneme (2026-12-22): tek durak deneme; denemede geçen süre GUN_DK dakikayı bulunca gün tamam. Kaç deneme,
+           hangi kademe, kaç soru: çocuk seçer. Sınav günü durak yok (deneme isteğe bağlı). Isınma, durak 2/3 ve ek görev yok. */
+        const hedef = GUN_DK * 60, sure = this.denemeSure(today), sinav = !this.denemeAra(today);
+        const duraklar = sinav ? [] : [{ id: 'is', is: { kind: 'exam', key: 'exam::deneme' }, tamam: sure >= hedef }];
+        const sira = duraklar.findIndex((x) => !x.tamam);
+        return { duraklar: duraklar, sira: sira, bitti: sira < 0, sure: sure, hedef: hedef, kalan: sinav ? 0 : Math.max(0, hedef - sure), yalniz: true, sinavGunu: sinav };
+      }
       const d = this.data.days[today] || {}, out = [];
       const denemeBugun = (this.data.exams || []).some((e) => e.date === today), dd = this.denemeDurum(today);
       /* 2026-12-20 (Sinan: "günün görevinde her zaman deneme olacak, bitirince günün görevinden kalkacak"): günün denemesi
@@ -886,9 +911,11 @@
     needsIntro(id) { const c = this.data.cats[id]; return !(this.data.tanit || {})[id] && !(c && c.seen > 0); },
     introSeen(id) { this.data.tanit = this.data.tanit || {}; this.data.tanit[id] = 1; },
     /* Günlük çalışma süresi (saniye): biten ya da yarıda bırakılan her turun süresi (tur başına en çok 30 dk) eklenir. */
-    addTime(sec) {
+    addTime(sec, deneme) {
+      const s = Math.max(0, Math.min(1800, Math.round(sec || 0))), ds = deneme ? this.denemeSure() + s : 0;   // ds: gün kaydı açılmadan önce oku
       const d = this.day();
-      d.sure = (d.sure || 0) + Math.max(0, Math.min(1800, Math.round(sec || 0)));
+      d.sure = (d.sure || 0) + s;
+      if (deneme) d.ds = ds;   // günün deneme süresi (yol, gunIsi)
       return d.sure;
     },
     todayTime() { const d = this.data.days[dayKey()]; return (d && d.sure) || 0; },
@@ -991,7 +1018,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { GUN_DK: GUN_DK, TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge, OLAY_MAX: OLAY_MAX, OLAY_GUN: OLAY_GUN, olayDuzen: olayDuzen };
+  Bilsem.StoreUtil = { GUN_DK: GUN_DK, YALNIZ_DENEME: true, TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge, OLAY_MAX: OLAY_MAX, OLAY_GUN: OLAY_GUN, olayDuzen: olayDuzen };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);
