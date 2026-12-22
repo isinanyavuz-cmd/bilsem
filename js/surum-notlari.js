@@ -20,6 +20,21 @@
 
   const NOTLAR = [
     {
+      no: '3.5', tarih: '2026-12-22', baslik: 'Her gün 30 dakika deneme',
+      cocuk: [
+        'Ana sayfanın en başında artık Deneme Sınavı var. Düğmeye bas, kademeyi ve soru sayısını seç, başla.',
+        'Her gün 30 dakika deneme çözüyoruz. Bir deneme yetmezse "Bir deneme daha" de; çubuk dolunca bugünlük tamam.'
+      ],
+      veli: [
+        'Ana sayfadaki "Bugünün yolu" kartı (ısınma, Günün Görevi, ek görevler) görünürden kaldırıldı; yerinde büyük Deneme Sınavı kartı var.',
+        'Günün tek işi deneme: zorunlu 30 dakika yalnız denemede soru çözerken geçen süreyle dolar. Bir deneme süreyi doldurmazsa uygulama günü kapatmaz, yeni deneme önerir.',
+        'Kademe ve soru sayısı (20, 40, 60) yine seçilir; günün ilk denemesinde 60 soru önerilir, kalan süre azaldıkça daha kısa deneme.',
+        'Bölümler, 30 dakika dolunca açılır ("Günlük yönlendirme" ayarı kapatılırsa hep açıktır). Sınav günü deneme zorunlu değildir.',
+        'Günün Görevi\'yle gelen tekrar soruları artık sorulmaz; her deneme bütün türlerden soru getirir. İki rozetin tarifi "günlük çalışma" oldu, bitirilen deneme de sayılır.',
+        'Eski program silinmedi, gizlendi; istenirse geri açılır.'
+      ]
+    },
+    {
       no: '3.4', tarih: '2026-12-21', baslik: 'Şekil Şifresi Usta\'da daha anlaşılır soru',
       cocuk: [
         'Şekil Şifresi Usta\'da bir soru sadeleşti: sorudaki şekiller örnekte hiç yok. Yalnız rengin mi şeklin mi değiştiğine bak.',

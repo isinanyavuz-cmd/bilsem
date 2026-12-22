@@ -287,7 +287,7 @@
   function logTime() {
     if (!ses || ses.timed) return 0;
     ses.timed = true;
-    const before = Store.todayTime(), after = Store.addTime(cozmeSuresi(ses.items) / 1000);
+    const before = Store.todayTime(), after = Store.addTime(cozmeSuresi(ses.items) / 1000, ses.mode === 'exam');   // deneme süresi ayrıca birikir (günün 30 dakikası)
     return Math.floor(after / (MOLA_DK * 60)) > Math.floor(before / (MOLA_DK * 60)) ? Math.floor(after / 60) : 0;
   }
   function stopTimers() { clearInterval(clock); clock = null; memoSil(); }
@@ -575,6 +575,7 @@
   /* Yarının yolu: bugünkü duruma göre yarının ilk iki durağı */
   function yarinMetni() {
     const y = Store.yol(U.addDays(U.dayKey(), 1)), d2 = y.duraklar[1];
+    if (y.yalniz) return y.sinavGunu ? 'Yarın sınav günü. Bol şans!' : 'Yarın yine ' + Math.round(y.hedef / 60) + ' dakika deneme.';
     return d2 ? 'Yarınki yolun: ısınma, sonra ' + yolKisa(d2.is) + '.' : 'Yarın deneme günü: tek iş tam deneme.';
   }
   /* Zorunlu günlük süre (Sinan 2026-12-12, U.GUN_DK): bugünkü etkin süre çubuğu. Süre yalnız turlarda işler. */
@@ -584,8 +585,31 @@
     return '<div class="gun-sure' + (y.kalan ? '' : ' dolu') + '" role="img" aria-label="Bugün ' + dk + ' / ' + hd + ' dakika"><span class="gun-sure-yazi"><b>' + dk + ' / ' + hd + ' dk</b>' +
       (y.kalan ? ' · ' + kalanDk(y) + ' dakika kaldı' : ' · bugünkü süre tamam') + '</span><span class="gun-sure-cubuk"><i style="width:' + yuzde + '%"></i></span></div>';
   }
+  /* Bugünkü bitmiş denemelerin özeti: "2 deneme bitirdin: 80 sorudan 70 doğru." (yoksa boş) */
+  function bugunDeneme() {
+    const e = (Store.data.exams || []).filter((x) => x.date === U.dayKey());
+    if (!e.length) return '';
+    return 'Bugün ' + e.length + ' deneme bitirdin: ' + e.reduce((a, x) => a + (x.n || 0), 0) + ' sorudan ' + e.reduce((a, x) => a + (x.ok || 0), 0) + ' doğru.';
+  }
+  /* Yalnız deneme (Sinan 2026-12-22: "Günün Görevi kısmını görünürden kaldır, denemeyi ön plana al; her gün yarım saat boyunca
+     deneme yapacak"): ana sayfanın büyük kartı deneme. Duraklar, ısınma ve ek görev yok; süre çubuğu denemede geçen süreyi
+     gösterir, tek büyük düğme deneme penceresini (kademe ve soru sayısı) açar. Kural Store.yol'da (yalniz). */
+  function denemeKart(y) {
+    const hd = Math.round(y.hedef / 60), bv = Store.allPassed() ? 0 : Store.biletVar(), kilit = Store.gunIsi() === 'deneme', ozet = bugunDeneme();
+    const soz = y.sinavGunu ? 'Bugün sınav günü. Bol şans! İstersen ısınmak için kısa bir deneme çöz.'
+      : y.bitti ? 'Bugünlük tamam. ' + yarinMetni()
+      : y.sure > 0 ? kalanDk(y) + ' dakika daha deneme çöz, bugünlük tamam.'
+      : 'Bugün ' + hd + ' dakika deneme çözüyoruz. Kademeyi ve soru sayısını sen seç.';
+    const dugme = y.sinavGunu ? 'Deneme çöz' : y.bitti || y.sure > 0 ? 'Bir deneme daha' : 'Denemeye başla';
+    const not = (ozet ? ozet + ' ' : '') + (y.sinavGunu ? '' : y.bitti ? 'Bölümler açık; istersen bir deneme daha çöz.' : kilit ? 'Süre dolunca bölümler açılır.' : 'Süre yalnız denemede soru çözerken işler.');
+    return '<section class="yol yol-kart hero-yol hero-deneme' + (y.bitti && !y.sinavGunu ? ' yol-bitti' : '') + '" aria-label="Deneme Sınavı"><h2 class="yol-baslik">Deneme Sınavı</h2>' +
+      '<p class="deneme-soz">' + soz + '</p>' + (y.sinavGunu ? '' : sureCubuk(y)) +
+      '<button type="button" class="btn btn-sun deneme-git" data-act="exam-pick">' + dugme + I.back + '</button>' +
+      '<p class="yol-not">' + (bv ? '<span class="hedef-bilet">' + BILET + bv + ' keşif bileti</span>' : '') + '<span>' + not + '</span></p></section>';
+  }
   function yolStrip() {
     const y = Store.yol(), d = Store.data.days[U.dayKey()] || {}, dk = Math.floor((d.sure || 0) / 60);
+    if (y.yalniz) return denemeKart(y);
     const bv = Store.allPassed() ? 0 : Store.biletVar();
     const ek = y.duraklar.find((x) => x.id === 'ek');
     const durak = y.duraklar.filter((x) => x.id !== 'ek').map((x, i) => {
@@ -974,6 +998,8 @@
     if (!exam && (r.gained || (r.badges && r.badges.length) || r.rankUp || r.unlocked || r.ustaYeni)) html = CONFETTI + html;
     html += '<div class="score">' + r.ok + '<small> / ' + r.total + ' doğru</small></div><p class="result-sub">' + sub + '</p></div><div class="res-side">';
     if (r.mola) html += molaCard(r.mola);
+    const y = Store.yol();
+    if (exam && y.yalniz && !y.sinavGunu) html += '<div class="card deneme-sure"><h2>Bugünkü deneme süresi</h2>' + sureCubuk(y) + '</div>';   // günün 30 dakikasından ne kadarı doldu
     if (!exam && !kar) html += rewardCard(r);   // Karışık Usta: ödül, yıldız, unvan sözü yok
     if (ses.mode !== 'practice' && !kar) html += '<div class="card"><h2>Konulara göre</h2>' + areaBars(ses.items) + '</div>';
     html += '<div class="card card-review"><div class="review-head"><h2>Sorulara tekrar bak</h2><p class="qchip-key"><span class="qchip ok">✓</span>doğru <span class="qchip no">✗</span>yanlış <span class="qchip blank">–</span>boş</p></div><div class="qchips">' + ses.items.map((it, i) => {
@@ -981,7 +1007,7 @@
       return '<button type="button" class="qchip ' + cls + '" data-act="review" data-i="' + i + '" aria-label="Soru ' + (i + 1) + '">' + (i + 1) + '</button>';
     }).join('') + '</div></div>';
     html += '<div class="result-actions">';
-    const sira = ses.kesif ? B.nextToPlay(Store.data.cats, Store.data.eskiAcik) : null, y = Store.yol(), yd = y.sira >= 0 ? y.duraklar[y.sira] : null;
+    const sira = ses.kesif ? B.nextToPlay(Store.data.cats, Store.data.eskiAcik) : null, yd = y.sira >= 0 ? y.duraklar[y.sira] : null;
     /* Bugünün yolu: birincil düğme sıradaki durak (ya da günün kapanışı); "Tekrar oyna" ikincil (Karışık Usta'da yok: haftada bir) */
     const tekrarBtn = kar ? '' : '<button type="button" class="btn btn-ghost" data-act="again">' + (exam ? 'Yeni deneme' : 'Tekrar oyna') + '</button>';
     if (r.yolBitti) {
@@ -989,8 +1015,11 @@
     } else if (yd && !sira && !(ses.mode === 'practice' && r.unlocked && !(yd.is && yd.is.id === r.unlocked))) {
       html += (yd.secenek ? '<button type="button" class="btn btn-sun" data-act="home">Sıradaki durak: Sen seç</button>'
         : yd.id === 'ek' ? '<button type="button" class="btn btn-sun" data-act="yol" data-key="' + yd.is.key + '">Sıradaki görev: ' + yolKisa(yd.is) + '</button>'
+        /* yalnız deneme: süre dolana kadar birincil düğme yeni deneme (aynı kademeyle pencere açılır); bölüm turundan sonra denemeye götürür */
+        : y.yalniz && exam ? '<button type="button" class="btn btn-sun" data-act="again">Bir deneme daha</button>'   // kalan süre üstteki "Bugünkü deneme süresi" kartında
+        : y.yalniz ? '<button type="button" class="btn btn-sun" data-act="yol" data-key="' + yd.is.key + '">Denemeye git · ' + kalanDk(y) + ' dk kaldı</button>'
         : '<button type="button" class="btn btn-sun" data-act="yol" data-key="' + yd.is.key + '">Sıradaki durak: ' + yolKisa(yd.is) + '</button>') +
-        tekrarBtn;
+        (y.yalniz && exam ? '' : tekrarBtn);
     } else if (sira) {
       html += '<button type="button" class="btn btn-sun" data-act="go-cat" data-id="' + sira.id + '">Sıradaki bölüm</button>';
     } else if (ses.mode === 'practice' && r.unlocked) {
@@ -1021,6 +1050,11 @@
      "Biraz daha" bölümlere götürür. Konfeti yok. */
   function tamamView() {
     const y = Store.yol(), d = Store.data.days[U.dayKey()] || {};
+    if (y.yalniz) return '<div class="page tamam"><div class="card tamam-kart">' + enes('selam') +
+      '<h1>Bugünlük tamam.</h1><p class="tamam-ozet">Bugünkü ' + Math.round(y.hedef / 60) + ' dakikalık deneme süreni doldurdun. ' + bugunDeneme() + '</p>' +
+      '<p class="tamam-yarin">' + yarinMetni() + '</p>' +
+      '<div class="result-actions"><button type="button" class="btn btn-sun" data-act="home">Kapat</button>' +
+      '<button type="button" class="btn btn-ghost" data-act="yol" data-key="bolumler::serbest">Biraz daha oynamak istiyorum</button></div></div></div>';
     const isler = y.duraklar.map((x) => (x.secenek ? secilen(d.y3) : yolKisa(x.is)));
     if (d.ek) isler.push(d.ek + ' ek görev');
     const liste = isler.length > 1 ? isler.slice(0, -1).join(', ') + ' ve ' + isler[isler.length - 1] : isler[0];
@@ -1064,22 +1098,26 @@
     return '<div class="card"><h2>' + who + ' şu an hangi seviyede?</h2>' +
       '<div class="lvl-all"><b>' + B.Seviye.adi(L.all) + '</b><span>genel seviye · ' + fmtLvl(L.all.theta) + ' · ' + L.all.n + ' cevaba göre, ' + CONF[L.all.conf] + '</span></div>' +
       '<div class="lvl-rows">' + areas + '</div>' + notes.join('') +
-      '<p class="note">Nasıl hesaplanır: her konuda son 40 cevaba bakılır; hangi kademede çözüldüğü, doğru olup olmadığı ve ne kadar sürdüğü birlikte değerlendirilir. Bir kademedeki soruların yaklaşık %70\'ini doğru yapıyorsa o kademededir. Hızlı doğru cevaplar seviyeyi daha çok yükseltir; uzun süren doğrular da sayılır ama biraz daha az. Son cevaplar daha ağır basar. Az veride tahmin temkinlidir, birkaç cevapla birden değişmez. Ölçek: 1 Kolay, 2 Orta, 3 Zor, 4 Usta. Usta turu cevapları 4. kademe sayılır; Usta seviyesine yalnız Usta turlarıyla ulaşılır ve Usta turunda zorlanmak seviyeyi düşürmez. Üç türde usta işareti olunca haftada en çok bir kez Karışık Usta önerilir: taçlı türlerden dört Usta sorusu ve en zayıf türden bir Zor soru karışık sırayla gelir; kuralın kalıcı olup olmadığını yoklar, yıldız ya da taç vermez. Günün Görevi soruların kademesini bu seviyeye göre seçer.</p></div>';
+      '<p class="note">Nasıl hesaplanır: her konuda son 40 cevaba bakılır; hangi kademede çözüldüğü, doğru olup olmadığı ve ne kadar sürdüğü birlikte değerlendirilir. Bir kademedeki soruların yaklaşık %70\'ini doğru yapıyorsa o kademededir. Hızlı doğru cevaplar seviyeyi daha çok yükseltir; uzun süren doğrular da sayılır ama biraz daha az. Son cevaplar daha ağır basar. Az veride tahmin temkinlidir, birkaç cevapla birden değişmez. Ölçek: 1 Kolay, 2 Orta, 3 Zor, 4 Usta. Usta turu cevapları 4. kademe sayılır; Usta seviyesine yalnız Usta turlarıyla ulaşılır ve Usta turunda zorlanmak seviyeyi düşürmez. Üç türde usta işareti olunca haftada en çok bir kez Karışık Usta önerilir: taçlı türlerden dört Usta sorusu ve en zayıf türden bir Zor soru karışık sırayla gelir; kuralın kalıcı olup olmadığını yoklar, yıldız ya da taç vermez.' + (U.YALNIZ_DENEME !== false ? '' : ' Günün Görevi soruların kademesini bu seviyeye göre seçer.') + '</p></div>';
   }
 
   /* Veliye "doğru kullanım" kartı (önerisi 10) ve bu cihazdaki planlı tekrar durumu */
   function usageCard() {
     const dk = Math.floor(Store.todayTime() / 60), pend = Store.pendingReviews().sort((a, b) => a.due.localeCompare(b.due));
     const fmtD = (k) => k.split('-').reverse().slice(0, 2).join('.');
+    const yd = U.YALNIZ_DENEME !== false, dd = Math.floor(Store.denemeSure() / 60);   // yalnız deneme (2026-12-22): günün işi 30 dakika deneme
     return '<div class="card kullanim"><h2>Doğru kullanım</h2><ul class="kullanim-list">' +
-      '<li><b>Günde ' + U.GUN_DK + ' dakika, haftada 4-5 gün.</b> Bugünün yolu erken biterse uygulama günü kapatmaz; süre dolana kadar sıradaki işi ek görev olarak verir. Süre yalnız soru çözerken işler (uygulama arka plandayken saymaz). Daha uzun ve yoğun çalışma ek kazanç getirmez, isteksizlik yapabilir. Uygulama ' + MOLA_DK + ' dakikada kısa mola önerir.</li>' +
+      (yd ? '<li><b>Her gün ' + U.GUN_DK + ' dakika deneme.</b> Günün tek işi deneme sınavıdır; Günün Görevi ve ek görevler gösterilmez. Süre yalnız denemede soru çözerken işler (uygulama arka plandayken saymaz). Bir deneme ' + U.GUN_DK + ' dakikayı doldurmazsa uygulama günü kapatmaz, "Bir deneme daha" der; süre dolunca bölümler açılır. Uygulama ' + MOLA_DK + ' dakikada kısa mola önerir.</li>'
+        : '<li><b>Günde ' + U.GUN_DK + ' dakika, haftada 4-5 gün.</b> Bugünün yolu erken biterse uygulama günü kapatmaz; süre dolana kadar sıradaki işi ek görev olarak verir. Süre yalnız soru çözerken işler (uygulama arka plandayken saymaz). Daha uzun ve yoğun çalışma ek kazanç getirmez, isteksizlik yapabilir. Uygulama ' + MOLA_DK + ' dakikada kısa mola önerir.</li>') +
       '<li><b>Amaç soru biçimlerini tanımak ve sınavda rahat olmak.</b> MEB\'e göre hazırlıkla zekâ artmaz ve BİLSEM seçmesi bir sınav değil, bir değerlendirmedir.</li>' +
       '<li><b>Sonuca değil çabaya övgü:</b> "Ne kadar dikkatli baktın" deyin. Yıldızları ekran süresi ya da oyuncak gibi ödüllere bağlamayın.</li>' +
-      '<li><b>Sınava kadar her gün deneme:</b> kademe ve soru sayısı (' + EXAMS.map((e) => e.n).join('/') + ') seçilir; önerilen ' + EXAMS[TAM].n + ' soru, soru başına 60 saniye. Sınav günü deneme yok. İncelemeyi birlikte yapın.</li>' +
+      '<li><b>Sınava kadar her gün deneme:</b> kademe ve soru sayısı (' + EXAMS.map((e) => e.n).join('/') + ') seçilir; ' + (yd ? 'günün ilk denemesinde önerilen ' : 'önerilen ') + EXAMS[TAM].n + ' soru, soru başına 60 saniye. Sınav günü deneme ' + (yd ? 'zorunlu değil' : 'yok') + '. İncelemeyi birlikte yapın.</li>' +
       '<li><b>Kaygı işaretlerinde ara verin:</b> ağlama, oynamaktan kaçınma, uyku sorunu görürseniz birkaç gün bırakın.</li>' +
-      '<li>Yanlış yapılan türler 1, 3 ve 7 gün sonra Günün Görevi\'nde tekrar sorusu olarak gelir. Doğru yapılan türe de 7 gün sonra, o da doğruysa 14 gün sonra yeni bir soruyla dönülür ("Hatırlayalım", günde en çok bir soru). İlk kez çıkan türde önce çözümlü bir örnek gösterilir.</li></ul>' +
+      (yd ? '<li>Her denemede bütün türlerden soru gelir; yanlış yapılan türler ayrıca tekrar sorusu olarak sorulmaz. Deneme bitince "Sorulara tekrar bak" bölümünden yanlışlara birlikte bakın.</li></ul>'
+        : '<li>Yanlış yapılan türler 1, 3 ve 7 gün sonra Günün Görevi\'nde tekrar sorusu olarak gelir. Doğru yapılan türe de 7 gün sonra, o da doğruysa 14 gün sonra yeni bir soruyla dönülür ("Hatırlayalım", günde en çok bir soru). İlk kez çıkan türde önce çözümlü bir örnek gösterilir.</li></ul>') +
+      (yd ? '<div class="set-row"><span>Bugünkü deneme süresi</span><b>' + dd + ' / ' + U.GUN_DK + ' dk</b></div>' : '') +
       '<div class="set-row"><span>Bugünkü çalışma süresi</span><b>' + dk + ' dk</b></div>' +
-      '<div class="set-row"><span>Tekrar bekleyen türler</span><b>' + (pend.length ? pend.map((x) => B.catById(x.id).name + ' (' + fmtD(x.due) + ')').join(', ') : 'yok') + '</b></div></div>';
+      (yd ? '' : '<div class="set-row"><span>Tekrar bekleyen türler</span><b>' + (pend.length ? pend.map((x) => B.catById(x.id).name + ' (' + fmtD(x.due) + ')').join(', ') : 'yok') + '</b></div>') + '</div>';
   }
   /* Veli paneli: son üç sürümün veli maddeleri; tam liste pencerede. */
   function surumKart() {
@@ -1107,7 +1145,7 @@
     }).join('') + '</div>';
 
     let advice;
-    if (seen < 20) advice = '<p class="note">Öneri çıkarmak için henüz yeterli soru çözülmedi. Birkaç gün Günün Görevi oynandıktan sonra burada güçlü ve zayıf konular görünür.</p>';
+    if (seen < 20) advice = '<p class="note">Öneri çıkarmak için henüz yeterli soru çözülmedi. Birkaç gün ' + (U.YALNIZ_DENEME !== false ? 'deneme çözüldükten' : 'Günün Görevi oynandıktan') + ' sonra burada güçlü ve zayıf konular görünür.</p>';
     else {
       advice = (weak.length
         ? '<p class="note"><b>Önce bunlara çalışın:</b> ' + weak.map((r) => r.c.name + ' (%' + pct(r.s.ok, r.s.seen) + ')').join(', ') + '. Bu konuları Kolay seviyeden başlatıp ipucunu birlikte okuyun.</p>'
@@ -1157,8 +1195,8 @@
       '<div class="card"><h2>Ayarlar</h2>' +
       '<div class="set-row"><span>Ses efektleri</span>' + seg('sound', [[true, 'Açık'], [false, 'Kapalı']], set.sound) + '</div>' +
       '<div class="set-row"><span>Sayı Hafızası\'nda yazarken süre</span>' + seg('spanTypeTimed', [[true, 'Süreli'], [false, 'Süresiz']], set.spanTypeTimed !== false) + '</div>' +
-      '<div class="set-row"><span>Alıştırma ve Günün Görevi\'nde soru sayısı</span>' + seg('qn', B.ROUND_CHOICES.map((v) => [v, String(v)]), set.qn) + '</div>' +
-      '<div class="set-row"><span>Günlük yönlendirme <small class="set-not">bölümlerden önce Günün Görevi; deneme günü Günün Görevi yerine tam deneme</small></span>' + seg('yonlendir', [[true, 'Açık'], [false, 'Kapalı']], set.yonlendir !== false) + '</div>' +
+      '<div class="set-row"><span>' + (U.YALNIZ_DENEME !== false ? 'Bölüm turlarında soru sayısı' : 'Alıştırma ve Günün Görevi\'nde soru sayısı') + '</span>' + seg('qn', B.ROUND_CHOICES.map((v) => [v, String(v)]), set.qn) + '</div>' +
+      '<div class="set-row"><span>Günlük yönlendirme <small class="set-not">' + (U.YALNIZ_DENEME !== false ? 'bölümler, günün ' + U.GUN_DK + ' dakika denemesi dolunca açılır' : 'bölümlerden önce Günün Görevi; deneme günü Günün Görevi yerine tam deneme') + '</small></span>' + seg('yonlendir', [[true, 'Açık'], [false, 'Kapalı']], set.yonlendir !== false) + '</div>' +
       '<div class="set-row"><label for="sinav-gunu">Sınav günü <small class="set-not" data-sinav-not>' + sinavNotu() + '</small></label>' +
         '<span class="sinav-gir"><input type="date" id="sinav-gunu" class="pin-input login-input sinav-input" data-sinav value="' + (set.sinav || '') + '" min="' + U.dayKey() + '">' +
         (set.sinav ? '<button type="button" class="btn btn-ghost btn-sm" data-act="sinav-sil">Sil</button>' : '') + '</span></div>' +
@@ -1213,12 +1251,13 @@
         (c.id === 'span' ? '<button type="button" class="level yaz-btn" data-act="span-pick"><span>Yazarak oyna<small>Sayıyı klavyeyle yaz, basamak rekorunu büyüt.' + (/^Rekor/.test(spanRecords()) ? ' ' + spanRecords() + '.' : '') + '</small></span></button>' : '') +
         '</div>' + dilimNote(c.id) + mixNote(c.id);
     } else if (sheet.kind === 'once') {
-      const c = B.catById(sheet.id), dn = Store.gunIsi() === 'deneme';   // c yoksa Karışık Usta
-      body = '<div class="sheet-head"><span class="cat-ico">' + (c ? icon(c.id) : TAC) + '</span><div><h2>' + (c ? c.name : 'Karışık Usta') + '</h2><p>' + (dn ? 'Bugün deneme günü.' : 'Önce Günün Görevi.') + '</p></div>' + closeBtn + '</div>' +
-        '<p class="tip">' + (dn ? denemeSiklik() + ' deneme var. Kademeyi ve soru sayısını sen seçersin. Denemeyi bitirince bölümler açılır.'
+      const c = B.catById(sheet.id), dn = Store.gunIsi() === 'deneme', yy = Store.yol();   // c yoksa Karışık Usta
+      body = '<div class="sheet-head"><span class="cat-ico">' + (c ? icon(c.id) : TAC) + '</span><div><h2>' + (c ? c.name : 'Karışık Usta') + '</h2><p>' + (dn && yy.yalniz ? 'Önce bugünün denemesi.' : dn ? 'Bugün deneme günü.' : 'Önce Günün Görevi.') + '</p></div>' + closeBtn + '</div>' +
+        '<p class="tip">' + (dn && yy.yalniz ? 'Her gün ' + Math.round(yy.hedef / 60) + ' dakika deneme çözüyoruz. Bugün ' + kalanDk(yy) + ' dakika kaldı. Süre dolunca bölümler açılır.'
+          : dn ? denemeSiklik() + ' deneme var. Kademeyi ve soru sayısını sen seçersin. Denemeyi bitirince bölümler açılır.'
           : 'Her gün ilk iş Günün Görevi: ' + Store.data.settings.qn + ' karışık soru. Bitirince bölümler açılır.') + '</p>' +
         '<div class="levels"><button type="button" class="level rec" data-act="' + (dn ? 'exam-pick' : 'daily') + '"><span>' + (dn ? 'Denemeye git' : 'Günün Görevi\'ni başlat') +
-        '<small>' + (dn ? 'Bugünün tek işi' : 'Yaklaşık ' + Store.data.settings.qn + ' dakika') + '</small></span></button></div>';
+        '<small>' + (dn && yy.yalniz ? 'Kademeyi ve soru sayısını sen seç' : dn ? 'Bugünün tek işi' : 'Yaklaşık ' + Store.data.settings.qn + ' dakika') + '</small></span></button></div>';
     } else if (sheet.kind === 'kilit') {
       const c = B.catById(sheet.id), p = B.prevCat(c.id), n = Store.data.settings.qn, t = B.nextToPlay(Store.data.cats, Store.data.eskiAcik);
       body = '<div class="sheet-head"><span class="cat-ico kilitli-ico">' + icon(c.id) + '<span class="kilit-ico">' + I.lock + '</span></span><div><h2>' + c.name + '</h2><p>Bu bölüm henüz kilitli.</p></div>' + closeBtn + '</div>' +
@@ -1238,12 +1277,15 @@
     } else if (sheet.kind === 'exam') {
       /* 2026-12-20: deneme sınırı yok, sayfa her zaman açık. 2026-12-21 (Sinan): günün denemesinde de kademe
          (Karışık/Kolay/Orta/Zor) ve soru sayısı seçilir; bugün bitirilen herhangi bir deneme günün denemesini kapatır. */
-      const dn = Store.gunDenemesiBekliyor(), lv = sheet.level || 0;
-      body = '<div class="sheet-head"><div><h2>' + (dn ? 'Bugünün denemesi' : 'Deneme Sınavı') + '</h2><p>Bütün konulardan sorular. Önce kademeyi, sonra soru sayısını seç.</p></div>' + closeBtn + '</div>' +
+      /* 2026-12-22 (yalnız deneme): günün işi 30 dakika deneme. Kalan süre başta yazar; önerilen uzunluk kalan süreye göre
+         (soru başına ortalama yarım dakika sayılır: 10 dakikaya kadar 20, 20 dakikaya kadar 40, daha çoksa 60 soru). */
+      const dn = Store.gunDenemesiBekliyor(), lv = sheet.level || 0, yy = Store.yol(), kdk = yy.yalniz && dn ? kalanDk(yy) : 0;
+      const oner = !dn ? -1 : !yy.yalniz ? TAM : Math.max(0, EXAMS.findIndex((e) => e.n / 2 >= kdk));
+      body = '<div class="sheet-head"><div><h2>' + (dn ? 'Bugünün denemesi' : 'Deneme Sınavı') + '</h2><p>' + (kdk ? 'Bugün ' + kdk + ' dakika daha deneme çözeceksin. ' : '') + 'Önce kademeyi, sonra soru sayısını seç.</p></div>' + closeBtn + '</div>' +
         '<div class="set-row"><span>Kademe</span><span class="seg">' + [0].concat(B.LEVELS).map((l) =>
           '<button type="button" class="' + (l === lv ? 'on' : '') + '" data-act="exam-level" data-level="' + l + '" aria-pressed="' + (l === lv) + '">' + (l ? B.LEVEL_NAMES[l] : 'Karışık') + '</button>').join('') + '</span></div>' +
         '<p class="tip">' + (lv ? 'Bütün sorular <b>' + B.LEVEL_NAMES[lv] + '</b> kademesinden gelir.' : '<b>Karışık:</b> sorular kolaydan zora doğru sıralanır.') + '</p><div class="levels">' +
-        EXAMS.map((e, i) => '<button type="button" class="level' + (dn && i === TAM ? ' rec' : '') + '" data-act="exam" data-i="' + i + '"><span>' + e.n + ' soru<small>' + e.name + ' · en fazla ' + e.n + ' dakika</small></span></button>').join('') +
+        EXAMS.map((e, i) => '<button type="button" class="level' + (i === oner ? ' rec' : '') + '" data-act="exam" data-i="' + i + '"><span>' + e.n + ' soru<small>' + e.name + ' · en fazla ' + e.n + ' dakika</small></span></button>').join('') +
         '</div><p class="note">Her sorunun 60 saniyesi var. Süre bitince sıradaki soruya geçilir; geri dönülmez. Boş kalan soru yanlış sayılır. Doğru cevaplar sınav bitince gösterilir. İstediğin kadar deneme çözebilirsin.</p>';
     } else if (sheet.kind === 'span') {
       const set = Store.data.settings, st = set.spanStart, lv = Span.levelOf(set.spanLevel), rec = Store.data.span.best[lv.id], sec = fmtSec(Span.seconds(st, lv.id)), timed = set.spanTypeTimed !== false;

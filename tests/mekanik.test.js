@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const B = require('./load.js');
 const U = B.StoreUtil, S = B.Store;
+U.YALNIZ_DENEME = false;   // eski program (Bugünün yolu, Günün Görevi, ek görev): 2026-12-22'de gizlendi, kuralları duruyor; yeni program tests/yalniz-deneme.test.js
 const DD = S.denemeDurum;   // deneme sınırı ayarı kalktı (2026-12-20); deneme günü olmayan yolu denemek için günün denemesi taklit edilir
 const denemeYok = (yok) => { S.denemeDurum = yok ? () => ({ ok: false, kisa: true, sonGunler: true }) : DD; };
 const T0 = '2026-12-01';
