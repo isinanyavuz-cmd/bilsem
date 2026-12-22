@@ -124,11 +124,113 @@ test('rozet: günün denemesini bitirmek de günlük çalışma sayılır (Gün�
   B.Odul.BADGES.forEach((b) => assert.ok(!/Günün Görevi/.test(b.how), b.id + ': tarifte gizlenen Günün Görevi geçmemeli'));
 });
 
+test('Telafi Turu planı: yanlış türlerden, tür başına en çok 2, toplam en çok 10, çok yanlış yapılan tür önce', () => {
+  assert.deepStrictEqual([U.TELAFI_MAX, U.TELAFI_TUR], [10, 2]);
+  assert.deepStrictEqual(U.telafiSpecs([]), []);
+  assert.deepStrictEqual(U.telafiSpecs([['cipher', 2], ['fold', 3], ['cipher', 3], ['cipher', 3], ['yok-boyle-tur', 1], ['odd', 1]]),
+    [['cipher', 2], ['fold', 3], ['odd', 1], ['cipher', 3]], 'tür başına 2; bilinmeyen tür atılır; kademe yanlış yapılan sorununki');
+  const cok = [];
+  B.SEQ.slice(0, 14).forEach((id, i) => { cok.push([id, 1 + (i % 3)]); cok.push([id, 3]); });
+  const p = U.telafiSpecs(cok);
+  assert.strictEqual(p.length, 10);
+  assert.strictEqual(new Set(p.map((x) => x[0])).size, 10, 'önce her türden bir soru');
+  p.forEach((x) => assert.ok(B.catById(x[0]) && x[1] >= 1 && x[1] <= B.TOP));
+  assert.deepStrictEqual(U.telafiSpecs([['fold', 9], ['fold', 0]]), [['fold', B.TOP], ['fold', 1]], 'kademe 1..Zor arasına çekilir');
+});
+
+test('Telafi Turu: denemenin ardından önce o gelir, bitmeden gün kapanmaz; süresi deneme süresine yazılmaz', () => {
+  fresh();
+  S.addTime(1800, true);                        // 30 dakika doldu
+  S.addExam({ date: T, at: Date.now(), n: 60, ok: 57, blank: 1, sec: 1900 });
+  assert.strictEqual(S.telafiYaz([['cipher', 3], ['fold', 2], ['cipher', 3]], T), 3);
+  let y = S.yol(T);
+  assert.deepStrictEqual(y.duraklar.map((d) => d.id + (d.tamam ? '✓' : '')), ['telafi', 'is✓']);
+  assert.deepStrictEqual([y.sira, y.bitti, y.duraklar[0].n, y.duraklar[0].is.key], [0, false, 3, 'telafi::telafi']);
+  assert.strictEqual(S.gunIsi(T), 'telafi', 'bölümler ve Usta turları Telafi Turu bitene kadar bekler');
+  S.addTime(240);                               // Telafi Turu'nun süresi: genel süreye
+  assert.strictEqual(S.denemeSure(T), 1800);
+  S.telafiBitti(T);
+  y = S.yol(T);
+  assert.deepStrictEqual([y.duraklar.length, y.bitti], [1, true]);
+  assert.strictEqual(S.gunIsi(T), null);
+  assert.deepStrictEqual([S.data.days[T].tfn, 'tf' in S.data.days[T]], [1, false]);
+  // süre dolmadan: Telafi Turu önce, sonra yine deneme
+  fresh();
+  S.addTime(400, true);
+  S.telafiYaz([['odd', 1]], T);
+  assert.deepStrictEqual([S.yol(T).duraklar.map((d) => d.id).join(), S.gunIsi(T)], ['telafi,is', 'telafi']);
+  S.telafiYaz([['fold', 2], ['odd', 2]], T);    // ikinci deneme: yeni yanlışlar önce, bekleyenler arkada
+  assert.deepStrictEqual(S.telafiBekleyen(T), [['odd', 2], ['fold', 2], ['odd', 1]]);
+  S.telafiBitti(T);
+  assert.deepStrictEqual([S.yol(T).sira, S.gunIsi(T)], [0, 'deneme']);
+  assert.strictEqual(S.telafiYaz([], T), 0, 'yanlışsız deneme Telafi Turu açmaz');
+  assert.strictEqual(S.yol(T).duraklar.length, 1);
+  // sınav günü ve eski programda Telafi Turu yok
+  S.data.settings.sinav = T;
+  assert.strictEqual(S.telafiYaz([['odd', 1]], T), 0);
+  S.data.settings.sinav = '';
+  U.YALNIZ_DENEME = false;
+  try { assert.strictEqual(S.telafiYaz([['odd', 1]], T), 0); } finally { U.YALNIZ_DENEME = true; }
+});
+
+test('Usta sırası: geçilmiş Usta\'lı bölümler bölüm sırasıyla, biten tur sırayı ilerletir, liste bitince baştan', () => {
+  fresh();
+  assert.strictEqual(S.ustaSira(T), null, 'geçilmiş Usta\'lı bölüm yokken sıra yok');
+  B.SEQ.forEach((id) => S.setStar(id, 1));       // bölümler geçildi (3 yıldız şartı aranmaz)
+  const liste = S.ustaListe();
+  assert.deepStrictEqual(liste, B.SEQ.filter((id) => B.USTA.indexOf(id) >= 0));
+  assert.strictEqual(liste.length, B.USTA.length);
+  assert.deepStrictEqual(S.ustaSira(T), { id: liste[0], no: 1, n: liste.length, bugun: 0 });
+  S.ustaSiraBitti(liste[0], T);
+  S.ustaSiraBitti(liste[1], T);
+  assert.deepStrictEqual(S.ustaSira(T), { id: liste[2], no: 3, n: liste.length, bugun: 2 });
+  const YARIN = U.addDays(T, 1);
+  assert.deepStrictEqual(S.ustaSira(YARIN), { id: liste[2], no: 3, n: liste.length, bugun: 0 }, 'ertesi gün kaldığı yerden');
+  S.ustaSiraBitti(liste[liste.length - 1], YARIN);
+  assert.strictEqual(S.ustaSira(YARIN).id, liste[0], 'son türden sonra baştan');
+  assert.strictEqual(S.ustaSira(T).id, liste[2], 'geçmiş güne sonraki günün kaydı karışmaz');
+});
+
+test('rozet: bitirilen deneme gün kaydına kalıcı yazılır; günde 4 deneme olsa da 10 gün sayılır', () => {
+  S.data = U.blank();
+  for (let g = 0; g < 12; g++) for (let k = 0; k < 4; k++) S.addExam({ date: U.addDays('2026-12-01', g), at: 0, n: 20, ok: 15, blank: 0, sec: 400 });
+  assert.strictEqual(S.data.exams.length, 30, 'deneme listesi son 30 denemeyi tutar');
+  assert.ok(new Set(S.data.exams.map((e) => e.date)).size < 10, 'liste tek başına 10 günü göstermez');
+  assert.strictEqual(S.data.days['2026-12-01'].dn, 4);
+  assert.strictEqual(B.Odul.summary(S.data, '2026-12-12').dailies, 12);
+  assert.ok(B.Odul.award(S.data, '2026-12-12').includes('gorev10'));
+  const m = U.merge(U.parse(JSON.parse(JSON.stringify(S.data))), U.parse(U.blank()));
+  assert.strictEqual(m.days['2026-12-01'].dn, 4, 'iki cihaz birleşiminde korunur');
+});
+
+test('Telafi Turu cevapları olay kaydına bağlam "t" ile yazılır', () => {
+  S.data = U.blank();
+  S.recordAnswer('fold', 2, false, 14000, true, { baglam: 't', bicim: 'iki', sik: 1 });
+  S.recordAnswer('odd', 1, true, 6000, false, { baglam: 'd', bicim: '', sik: 0 });
+  assert.deepStrictEqual(S.data.olay.map((e) => e[1] + ':' + e[3]), ['fold:t', 'odd:d']);
+  const geri = U.parse(JSON.parse(JSON.stringify(S.data)));
+  assert.deepStrictEqual(geri.olay.map((e) => e[3]), ['t', 'd'], 'kayıt okunurken de atılmaz');
+});
+
+test('iki cihaz: Telafi Turu sayısı ve Usta sırası kaydı korunur', () => {
+  const a = U.blank(), b = U.blank();
+  a.ts = 2; b.ts = 1;
+  a.days[T] = { n: 20, ok: 15, daily: false, tfn: 1, us: ['pattern'] };
+  b.days[T] = { n: 60, ok: 50, daily: false, tfn: 2, us: ['pattern', 'sym'], tf: [['fold', 2]] };
+  const m = U.merge(U.parse(a), U.parse(b));
+  assert.deepStrictEqual([m.days[T].tfn, m.days[T].us, m.days[T].tf], [2, ['pattern', 'sym'], [['fold', 2]]]);
+});
+
 test('arayüz: deneme süresi ayrı yazılır, ana sayfa kartı deneme, eski yol bayrakla durur', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
   assert.ok(/Store\.addTime\(cozmeSuresi\(ses\.items\) \/ 1000, ses\.mode === 'exam'\)/.test(app), 'logTime denemeyi ayrı yazar');
   assert.ok(/if \(y\.yalniz\) return denemeKart\(y\);/.test(app), 'ana sayfada yol yerine deneme kartı');
-  assert.ok(/function denemeKart\(y\)[\s\S]{0,2500}data-act="exam-pick"/.test(app), 'kartın düğmesi deneme penceresini açar');
+  assert.ok(/function denemeKart\(y\)[\s\S]{0,3500}data-act="exam-pick"/.test(app), 'kartın düğmesi deneme penceresini açar');
+  assert.ok(/function denemeKart\(y\)[\s\S]{0,3500}data-act="telafi"[\s\S]{0,400}data-act="usta-sira"/.test(app), 'kart Telafi Turu ve Usta sırasına da götürür');
+  assert.ok(/Store\.telafiYaz\(ses\.items\.filter\(\(it\) => it\.chosen !== it\.q\.answer\)/.test(app), 'deneme bitince yanlış ve boş sorulardan Telafi Turu yazılır');
+  assert.ok(/ses\.mode === 'telafi'\) Store\.telafiBitti\(\)/.test(app), 'Telafi Turu bitince bekleyen liste silinir');
+  assert.ok(/ses\.mode === 'telafi' \? 't'/.test(app), 'Telafi Turu cevabının olay bağlamı t');
+  assert.ok(/!!ses\.usta && \(ustaVar\(ses\.cat\) \|\| \(Store\.yol\(\)\.bitti && Store\.ustaListe\(\)\.indexOf\(ses\.cat\) >= 0\)\)/.test(app), 'Usta sırasından oynanan tur "Tekrar oyna"da yine Usta turu');
   U.YALNIZ_DENEME = false;                      // eski program silinmedi: bayrak kapanınca yol geri gelir
   try {
     fresh();
