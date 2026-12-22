@@ -120,6 +120,22 @@
      (days[gün].ds). Bugünün yolu (ısınma, durak 2/3, ek görev) silinmedi, gizlendi: StoreUtil.YALNIZ_DENEME = false
      eski programı geri getirir (eski programın testleri böyle çalışır). */
   const yalnizDeneme = () => Bilsem.StoreUtil.YALNIZ_DENEME !== false;
+  /* Telafi Turu (Sinan 2026-12-22: "deneme çözüldükten sonra da yanlış yaptığı sorularla ilgili bölümden sorular gelecek, bir adı
+     olsun"): biten denemede yanlış ya da boş kalan her soru için aynı türden, aynı kademeden YENİ bir soru. En çok TELAFI_MAX soru,
+     tür başına en çok TELAFI_TUR; en çok yanlış yapılan tür önce. yanlis: [[tür, kademe], ...] deneme sırasıyla. Saf. */
+  const TELAFI_MAX = 10, TELAFI_TUR = 2;
+  function telafiSpecs(yanlis) {
+    const say = {}, sira = [];
+    (yanlis || []).forEach((y) => {
+      if (!Array.isArray(y) || !Bilsem.catById(y[0])) return;
+      if (!say[y[0]]) { say[y[0]] = []; sira.push(y[0]); }
+      say[y[0]].push(Math.max(1, Math.min(Bilsem.TOP || 3, Math.round(Number(y[1])) || 1)));
+    });
+    sira.sort((a, b) => say[b].length - say[a].length);   // kararlı: eşitlerde deneme sırası
+    const out = [];
+    for (let k = 0; k < TELAFI_TUR; k++) sira.forEach((t) => { if (out.length < TELAFI_MAX && say[t][k] != null) out.push([t, say[t][k]]); });
+    return out;
+  }
   const KARISIK_TAC = 3, KARISIK_USTA = 4;   // Karışık Usta: açılması için en az 3 taçlı tür; turda 4 Usta + 1 Zor soru
   function normTekrar(t) {
     const out = {};
@@ -379,6 +395,11 @@
       if (sure) base.sure = sure;
       const ds = Math.max(o.ds || 0, n.ds || 0);
       if (ds || 'ds' in o || 'ds' in n) base.ds = ds;   // günün deneme süresi: iki cihazdan büyük olan
+      const dn = Math.max(o.dn || 0, n.dn || 0), tfn = Math.max(o.tfn || 0, n.tfn || 0);
+      if (dn) base.dn = dn;     // o gün bitirilen deneme sayısı
+      if (tfn) base.tfn = tfn;  // o gün bitirilen Telafi Turu sayısı (bekleyen liste tf: çok cevaplı cihazınki, base ile gelir)
+      const us = (Array.isArray(o.us) ? o.us.length : 0) > (Array.isArray(n.us) ? n.us.length : 0) ? o.us : n.us;
+      if (Array.isArray(us) && us.length) base.us = us.slice();   // Usta sırasında o gün oynanan türler: uzun olan
       const tur = Math.max(o.tur || 0, n.tur || 0);
       if (tur) base.tur = tur;
       if (o.y2 || n.y2) base.y2 = n.y2 || o.y2;   // bugünün yolu: biten durak iki cihazda da bitmiş sayılır
@@ -509,7 +530,9 @@
     /* Gün kaydı (days[gün]) alanları: n cevap, ok doğru, daily Günün Görevi bitti, stars Günün Görevi'nin en iyi yıldızı,
        sure çalışma süresi (sn), tur bölüm/Usta turu sayısı, y2/y3 bugünün yolunda biten durak 2/3 (yolTur),
        ku Karışık Usta oynandı (1; haftada bir öneri, karisikHafta), ek/ekSon zorunlu süre dolana kadar biten ek görev sayısı
-       ve sonuncusu ('tür:kimlik', yolTur), ds denemede geçen etkin süre (sn; addTime, denemeSure). Birleştirme merge'de alan alan. */
+       ve sonuncusu ('tür:kimlik', yolTur), ds denemede geçen etkin süre (sn; addTime, denemeSure), dn bitirilen deneme sayısı (addExam),
+       tf bekleyen Telafi Turu soruları ([[tür, kademe]]; telafiYaz), tfn biten Telafi Turu sayısı, us Usta sırasında o gün oynanan türler
+       (ustaSiraBitti). Birleştirme merge'de alan alan. */
     day(key) {
       const d = this.data.days;
       key = key || dayKey();
@@ -665,7 +688,10 @@
       today = today || dayKey();
       if (this.data.settings.yonlendir === false) return null;
       if (!Object.keys(this.data.days).some((k) => k < today && worked(this.data.days, k))) return null;
-      if (yalnizDeneme()) return this.gunDenemesiBekliyor(today) ? 'deneme' : null;   // 30 dakika deneme dolana kadar bölümler bekler; Günün Görevi yok
+      if (yalnizDeneme()) {   // 30 dakika deneme dolana ve Telafi Turu bitene kadar bölümler ve Usta turları bekler; Günün Görevi yok
+        if (!this.denemeAra(today)) return null;
+        return this.telafiBekleyen(today).length ? 'telafi' : this.gunDenemesiBekliyor(today) ? 'deneme' : null;
+      }
       if ((this.data.exams || []).some((e) => e.date === today)) return null;
       /* Deneme günü tek iş denemedir, Günün Görevi'nin yerine geçer (2026-12-10, Sinan onayı: 20 soru günlük süreyi
          zaten dolduruyor; 9 Aralık akşamındaki "önce ısınma, sonra deneme" geri alındı). */
@@ -684,8 +710,10 @@
       if (yalnizDeneme()) {
         /* Yalnız deneme (2026-12-22): tek durak deneme; denemede geçen süre GUN_DK dakikayı bulunca gün tamam. Kaç deneme,
            hangi kademe, kaç soru: çocuk seçer. Sınav günü durak yok (deneme isteğe bağlı). Isınma, durak 2/3 ve ek görev yok. */
-        const hedef = GUN_DK * 60, sure = this.denemeSure(today), sinav = !this.denemeAra(today);
+        const hedef = GUN_DK * 60, sure = this.denemeSure(today), sinav = !this.denemeAra(today), tf = sinav ? [] : this.telafiBekleyen(today);
         const duraklar = sinav ? [] : [{ id: 'is', is: { kind: 'exam', key: 'exam::deneme' }, tamam: sure >= hedef }];
+        /* Telafi Turu bekliyorsa önce o (denemenin hemen ardından, yanlışlar tazeyken); bitmeden gün kapanmaz. */
+        if (tf.length) duraklar.unshift({ id: 'telafi', is: { kind: 'telafi', key: 'telafi::telafi' }, tamam: false, n: tf.length });
         const sira = duraklar.findIndex((x) => !x.tamam);
         return { duraklar: duraklar, sira: sira, bitti: sira < 0, sure: sure, hedef: hedef, kalan: sinav ? 0 : Math.max(0, hedef - sure), yalniz: true, sinavGunu: sinav };
       }
@@ -839,7 +867,41 @@
     addExam(sum) {
       this.data.exams.push(sum);
       if (this.data.exams.length > 30) this.data.exams.shift();
+      /* Deneme listesi son 30 denemeyi tutar; günde birkaç deneme çözülünce eski günler listeden düşer. Bitirilen deneme gün
+         kaydına da yazılır (dn), rozet sayımı (Odul.summary) kalıcı kayda bakar. */
+      if (sum && gunMu(sum.date)) { const d = this.day(sum.date); d.dn = (d.dn || 0) + 1; }
     },
+    /* Telafi Turu: biten denemenin yanlışlarından bekleyen soru listesini yazar (yeni yanlışlar önce, önceki bekleyenler arkada).
+       Yalnız "yalnız deneme" programında ve sınav günü dışında. Dönen: bekleyen soru sayısı. */
+    telafiYaz(yanlis, today) {
+      today = today || dayKey();
+      if (!yalnizDeneme() || !this.denemeAra(today)) return 0;
+      const liste = telafiSpecs((yanlis || []).concat(this.telafiBekleyen(today)));
+      const d = this.day(today);
+      if (liste.length) d.tf = liste; else delete d.tf;
+      return liste.length;
+    },
+    telafiBekleyen(today) {
+      const d = this.data.days[today || dayKey()];
+      return d && Array.isArray(d.tf) ? d.tf.filter((x) => Array.isArray(x) && Bilsem.catById(x[0])) : [];
+    },
+    telafiBitti(today) { const d = this.day(today); delete d.tf; d.tfn = (d.tfn || 0) + 1; },
+    /* Usta sırası (Sinan 2026-12-22: "deneme ve eksik sorular çözülünce tüm bölümler için Usta turlarını sırayla aç"): günün denemesi
+       ve Telafi Turu bitince Usta turları bölüm sırasıyla (B.SEQ) tek tek önerilir; 3 yıldız şartı aranmaz, geçilmiş (en az 1 yıldız) her
+       Usta'lı bölüm sıraya girer. Sıradaki tür: en son oynanan sıra türünden sonraki (days[gün].us'un son kaydı); liste bitince baştan.
+       Dönen: { id, no: listede kaçıncı, n: liste boyu, bugun: bugün sırada oynanan } ya da geçilmiş Usta'lı bölüm yoksa null. */
+    ustaListe() { return Bilsem.SEQ.filter((id) => Bilsem.USTA.indexOf(id) >= 0 && Bilsem.catPassed(this.data.cats, id)); },
+    ustaSira(today) {
+      today = today || dayKey();
+      const liste = this.ustaListe(), days = this.data.days;
+      if (!liste.length) return null;
+      const ks = Object.keys(days).filter((k) => k <= today && Array.isArray(days[k].us) && days[k].us.length).sort();
+      const son = ks.length ? days[ks[ks.length - 1]].us.slice(-1)[0] : '';
+      const i = (liste.indexOf(son) + 1) % liste.length;   // son tür listede yoksa (-1) baştan
+      const d = days[today];
+      return { id: liste[i], no: i + 1, n: liste.length, bugun: d && Array.isArray(d.us) ? d.us.length : 0 };
+    },
+    ustaSiraBitti(id, today) { const d = this.day(today); d.us = (Array.isArray(d.us) ? d.us : []).concat([id]); },
     /* Sayı Hafızası: her sayı denemesi günlük çalışmaya sayılır; rekor, ulaşılan en uzun basamak sayısıdır. */
     spanTrial(ok) {
       const d = this.day();
@@ -1018,7 +1080,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { GUN_DK: GUN_DK, YALNIZ_DENEME: true, TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge, OLAY_MAX: OLAY_MAX, OLAY_GUN: OLAY_GUN, olayDuzen: olayDuzen };
+  Bilsem.StoreUtil = { GUN_DK: GUN_DK, YALNIZ_DENEME: true, TELAFI_MAX: TELAFI_MAX, TELAFI_TUR: TELAFI_TUR, telafiSpecs: telafiSpecs, TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge, OLAY_MAX: OLAY_MAX, OLAY_GUN: OLAY_GUN, olayDuzen: olayDuzen };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);

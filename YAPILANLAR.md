@@ -3,6 +3,26 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-22 (2)
+
+Telafi Turu ve Usta sırası (Sürüm 3.6). Sinan: "Deneme çözüldükten sonra da yanlış yaptığı sorularla ilgili bölümden sorular
+gelecek, bir adı olsun" ve "Deneme ve eksik sorular çözülünce tüm bölümler için Usta turlarını sırayla aç."
+
+- **Telafi Turu** (`js/store.js` `telafiSpecs`, `telafiYaz`, `telafiBekleyen`, `telafiBitti`; `js/app.js` `startTelafi`, tur kipi
+  `telafi`): biten denemede yanlış ya da boş kalan her soru için aynı türden, aynı kademeden yeni bir soru. En çok 10 soru,
+  tür başına 2; en çok yanlış yapılan tür önce seçilir, tur kolaydan zora oynanır. Bölüm turu gibi (cevap hemen, ipucu,
+  açıklama); yıldız, rozet, taç vermez. Bekleyen liste `days[gün].tf`, biten tur sayısı `tfn`. Olay kaydında bağlam `t`.
+- **Günün sırası** (`Store.yol`, yalnız deneme): Telafi Turu bekliyorsa yolun ilk durağıdır; bitmeden gün kapanmaz, `gunIsi`
+  `'telafi'` döner (bölümler ve Usta turları bekler). Süresi deneme süresine (`ds`) yazılmaz.
+- **Usta sırası** (`Store.ustaListe`, `ustaSira`, `ustaSiraBitti`; `startUstaSira`): gün tamam olunca Usta turları bölüm
+  sırasıyla önerilir (geçilmiş, Usta'sı olan bölümler; 3 yıldız şartı aranmaz). Gün tamamken biten sıradaki Usta turu sırayı
+  ilerletir (`days[gün].us`), ertesi gün kaldığı yerden sürer, liste bitince baştan başlar.
+- **Arayüz**: ana sayfa kartı o anki adımı gösterir (Deneme Sınavı / Telafi Turu / Usta turları); deneme küçük bağlantıyla hep
+  açık. Deneme sonucunda birincil düğme "Telafi Turu · N soru"; gün tamamsa "Usta turu: bölüm adı" ve "Bugünü bitir".
+- **Rozet** (Codex bulgusu, PR 122): `addExam` biten denemeyi gün kaydına da yazar (`days[gün].dn`); deneme listesi son 30
+  denemeyi tuttuğu için günde birkaç deneme çözülünce "10 ayrı gün" sayılamıyordu.
+- Testler: `tests/yalniz-deneme.test.js` (14 test).
+
 ## 2026-12-22
 
 Yalnız deneme: Günün Görevi gizlendi, günün işi 30 dakika deneme (Sürüm 3.5). Sinan: "Günün Görevi kısmını görünürden

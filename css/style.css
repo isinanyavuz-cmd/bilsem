@@ -1328,8 +1328,10 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .hero-deneme .gun-sure-yazi b { font-size: 17px; }
 .hero-deneme .gun-sure-cubuk { height: 14px; border-radius: 8px; }
 .hero-deneme .deneme-git { justify-self: start; min-height: 58px; padding: 8px 30px; font-size: clamp(20px, 2.6vw, 24px); }
-.hero-deneme .deneme-git svg { width: 22px; height: 22px; transform: rotate(180deg); }
+.hero-deneme .deneme-git > svg:not(.tac) { width: 22px; height: 22px; transform: rotate(180deg); }
 .hero-deneme .yol-not { font-size: 14px; }
 .deneme-sure .gun-sure { margin: 0; }
+.hero-deneme .deneme-git .tac { width: 26px; height: 26px; }
+.result-actions .btn .tac { width: 22px; height: 22px; }
 @media (max-width: 560px) { .hero-deneme .deneme-git { justify-self: stretch; } }
 @media (max-width: 560px) { .hero-yol { background: linear-gradient(0deg, #1b2c7ef2 0%, #1b2c7ed9 70%, #1b2c7e99 100%), url("../assets/kil/sahne.webp") right top / cover, var(--cobalt); } }

@@ -20,6 +20,20 @@
 
   const NOTLAR = [
     {
+      no: '3.6', tarih: '2026-12-22', baslik: 'Telafi Turu ve sırayla Usta turları',
+      cocuk: [
+        'Yeni: Telafi Turu. Deneme bitince yanlış yaptığın türlerden yeni sorular gelir. Cevabı hemen görürsün, ipucu da var.',
+        'Deneme ve Telafi Turu bitince Usta turları sırayla açılır: biri bitince sıradaki bölümün Usta turu gelir.'
+      ],
+      veli: [
+        'Günün sırası üç adım oldu: 30 dakika deneme, her denemenin ardından Telafi Turu, ikisi de bitince sırayla Usta turları.',
+        'Telafi Turu: denemede yanlış ya da boş kalan her soru için aynı türden, aynı kademeden yeni bir soru (en çok 10 soru, tür başına 2). Cevap hemen görünür, ipucu ve açıklama açıktır.',
+        'Telafi Turu bitmeden gün kapanmaz, bölümler ve Usta turları açılmaz. Süresi 30 dakikalık deneme süresine sayılmaz.',
+        'Usta turları bölüm sırasıyla tek tek önerilir (Usta\'sı olan 18 bölüm); kaldığı yerden ertesi gün devam eder, liste bitince baştan başlar. Zorunlu değildir.',
+        'Bitirilen deneme artık gün kaydına da yazılıyor; günde birkaç deneme çözülse de "Görev Ustası" rozeti doğru sayılır.'
+      ]
+    },
+    {
       no: '3.5', tarih: '2026-12-22', baslik: 'Her gün 30 dakika deneme',
       cocuk: [
         'Ana sayfanın en başında artık Deneme Sınavı var. Düğmeye bas, kademeyi ve soru sayısını seç, başla.',

@@ -66,7 +66,7 @@
     });
     /* Günlük çalışma: Günün Görevi'nin bittiği ya da bir denemenin bitirildiği gün (deneme 2026-12-13'ten beri günün işi) */
     const gun = {};
-    Object.keys(d.days || {}).forEach((k) => { if (d.days[k].daily) gun[k] = 1; });
+    Object.keys(d.days || {}).forEach((k) => { if (d.days[k].daily || d.days[k].dn) gun[k] = 1; });   // dn: o gün bitirilen deneme (kalıcı; deneme listesi son 30 denemeyi tutar)
     (d.exams || []).forEach((e) => { if (e && e.date) gun[e.date] = 1; });
     c.dailies = Object.keys(gun).length;
     if (U && today) c.streak = U.streak(d.days || {}, today);
