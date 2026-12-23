@@ -248,6 +248,7 @@
   const TAC = '<svg class="tac" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5 2.5 7.5l5.5 4.5L12 4.5l4 7.5 5.5-4.5-1 11z" fill="#ffc84a" stroke="#b07a10" stroke-width="1.8" stroke-linejoin="round"/><path d="M4.5 21.3h15" stroke="#b07a10" stroke-width="2.2" stroke-linecap="round"/></svg>';
   const ustaVar = (id) => B.USTA.indexOf(id) >= 0 && catStar(id) >= 3;
   const ustaOldu = (id) => !!(Store.data.cats[id] && Store.data.cats[id].usta);
+  const ustaCozuldu = (id) => !!Store.ustaCozulen()[id];   // sıranın bu turunda çözüldü; işaret eskiyse kart yine "Usta turu açık" der
   function startPractice(id, kesif, usta, kademe) {
     const n = Store.data.settings.qn;
     if (usta) { begin({ mode: 'practice', cat: id, kesif: false, usta: true, items: makeItems(B.ustaSpecs(id, n)) }); return; }
@@ -514,7 +515,7 @@
   function catCard(c) {
     const yz = catStar(c.id), open = catOpen(c.id), nxt = B.nextToPlay(Store.data.cats, Store.data.eskiAcik), bekle = open && !!Store.gunIsi(), sira = !bekle && !!nxt && nxt.id === c.id;
     return '<button type="button" class="cat' + (open ? '' : ' kilitli') + (bekle ? ' bekle' : '') + (sira ? ' siradaki' : '') + '" data-act="cat" data-id="' + c.id + '"' + (open ? '' : ' aria-label="' + c.name + ', kilitli bölüm"') + '>' +
-      '<span class="bolum-no">' + B.catNo(c.id) + '. bölüm</span>' + (ustaOldu(c.id) ? '<span class="usta-etiket">' + TAC + 'Usta</span>' : ustaVar(c.id) ? '<span class="usta-etiket yeni">' + TAC + 'Usta turu açık</span>' : '') + (sira ? '<span class="sira-etiket">Sıradaki</span>' : '') +
+      '<span class="bolum-no">' + B.catNo(c.id) + '. bölüm</span>' + (ustaCozuldu(c.id) || (ustaOldu(c.id) && !ustaVar(c.id)) ? '<span class="usta-etiket">' + TAC + 'Usta</span>' : ustaVar(c.id) ? '<span class="usta-etiket yeni">' + TAC + 'Usta turu açık</span>' : '') + (sira ? '<span class="sira-etiket">Sıradaki</span>' : '') +
       '<span class="cat-ico">' + icon(c.id) + (open ? '' : '<span class="kilit-ico">' + I.lock + '</span>') + '</span><span class="cat-name">' + c.name + '</span><span class="cat-desc">' + c.desc + '</span>' +
       (open ? '<span class="cat-stars" role="img" aria-label="3 yıldızın ' + yz + ' tanesi kazanıldı">' + [0, 1, 2].map((k) => star(k < yz)).join('') + '</span>'
         : '<span class="cat-stars kilit-not">Kilitli</span>') + '</button>';
@@ -1296,7 +1297,7 @@
         '<button type="button" class="level rec" data-act="start" data-id="' + c.id + '"><span>' + (yz ? 'Tekrar oyna' : 'Başla') +
         '<small>' + n + ' soru: ' + mixText(c.id) + '</small></span>' + starsRow(yz) + '</button>' +
         (ustaVar(c.id) ? '<button type="button" class="level usta-btn" data-act="usta" data-id="' + c.id + '">' + TAC + '<span>Usta turu<small>' + n + ' çok zor soru. ' +
-          (ustaOldu(c.id) ? 'Usta işaretin var, yine de deneyebilirsin.' : B.ustaNeed(n) + ' doğruyla usta işareti kazanırsın. Yıldızların değişmez.') + '</small></span></button>' : '') +
+          (ustaCozuldu(c.id) ? 'Bu turu çözdün, istersen bir daha dene.' : ustaOldu(c.id) ? 'Yeni sorularla yeniden açıldı. Çözmek için ' + B.ustaNeed(n) + ' doğru gerekiyor.' : B.ustaNeed(n) + ' doğruyla usta işareti kazanırsın. Yıldızların değişmez.') + '</small></span></button>' : '') +
         (c.id === 'span' ? '<button type="button" class="level yaz-btn" data-act="span-pick"><span>Yazarak oyna<small>Sayıyı klavyeyle yaz, basamak rekorunu büyüt.' + (/^Rekor/.test(spanRecords()) ? ' ' + spanRecords() + '.' : '') + '</small></span></button>' : '') +
         '</div>' + dilimNote(c.id) + mixNote(c.id);
     } else if (sheet.kind === 'once') {

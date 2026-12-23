@@ -191,6 +191,49 @@ test('Usta sırası: geçilmiş Usta\'lı bölümler bölüm sırasıyla, biten 
   assert.strictEqual(S.ustaSira(T).id, liste[2], 'geçmiş güne sonraki günün kaydı karışmaz');
 });
 
+test('Usta etiketi: eski usta işareti turu çözülmüş göstermez; bu sırada geçilen çözülmüş, liste bitince hepsi yeniden açık', () => {
+  fresh();
+  B.SEQ.forEach((id) => S.setStar(id, 3));
+  const L = S.ustaListe(), YARIN = U.addDays(T, 1), coz = (g) => Object.keys(S.ustaCozulen(g)).sort();
+  L.forEach((id) => { S.cat(id).usta = 1; });   // işaretler sıra başlamadan önce kazanılmış
+  assert.deepStrictEqual(coz(T), [], 'sıra yeni açıldı: hiçbiri çözülmüş görünmez');
+  assert.strictEqual(S.setUsta(L[0], T), false, 'işaret zaten vardı');
+  S.ustaSiraBitti(L[0], T);
+  S.ustaSiraBitti(L[1], T);                      // oynandı ama geçilemedi
+  assert.deepStrictEqual(coz(T), [L[0]]);
+  assert.deepStrictEqual(coz(YARIN), [L[0]], 'ertesi gün de çözülmüş kalır');
+  const son = L[L.length - 1];
+  S.setUsta(son, YARIN); S.ustaSiraBitti(son, YARIN);
+  assert.deepStrictEqual(coz(YARIN), [], 'liste bitti: hepsi yeniden açık');
+  S.setUsta(L[0], YARIN); S.ustaSiraBitti(L[0], YARIN);
+  assert.deepStrictEqual(coz(YARIN), [L[0]], 'yeni sırada geçilen');
+  assert.ok(L.every((id) => S.cat(id).usta === 1), 'usta işareti silinmez');
+  U.YALNIZ_DENEME = false;
+  try { assert.strictEqual(coz(T).length, L.length, 'eski programda işaret yeter'); } finally { U.YALNIZ_DENEME = true; }
+});
+
+test('Usta etiketi: ug alanı olmayan eski gün kaydı ve iki cihaz birleştirme', () => {
+  fresh();
+  B.SEQ.forEach((id) => S.setStar(id, 3));
+  const L = S.ustaListe();
+  S.day(T).us = [L[0], L[1]];
+  S.cat(L[0]).usta = 1;                          // ilki geçilmiş, ikincisi geçilememiş
+  S.cat(L[5]).usta = 1;                          // sıradan önce kazanılmış
+  assert.deepStrictEqual(Object.keys(S.ustaCozulen(T)), [L[0]]);
+  S.setUsta(L[2], T); S.ustaSiraBitti(L[2], T);
+  assert.deepStrictEqual(Object.keys(S.ustaCozulen(T)).sort(), [L[0], L[2]].sort(), 'aynı günün eski kaydı kaybolmaz');
+  const a = U.blank(), b = U.blank();
+  a.ts = 2; b.ts = 1;
+  a.days[T] = { n: 60, ok: 5, daily: false, us: ['pattern'], ug: ['pattern'] };
+  b.days[T] = { n: 10, ok: 5, daily: false, us: ['pattern', 'sym'], ug: ['pattern', 'sym'] };
+  assert.deepStrictEqual(U.merge(U.parse(a), U.parse(b)).days[T].ug, ['pattern', 'sym']);
+  /* bir cihaz iki tur geçti, öbürü hiç geçemeden listeyi bitirdi: sıra baştan, eski turun çözülenleri geri gelmez */
+  a.days[T].us = a.days[T].ug = ['pattern', 'sym'];
+  b.days[T].us = L.slice(); b.days[T].ug = ['*'];
+  assert.deepStrictEqual(U.merge(U.parse(a), U.parse(b)).days[T].ug, ['*']);
+  assert.deepStrictEqual(U.merge(U.parse(b), U.parse(a)).days[T].ug, ['*']);
+});
+
 test('rozet: bitirilen deneme gün kaydına kalıcı yazılır; günde 4 deneme olsa da 10 gün sayılır', () => {
   S.data = U.blank();
   for (let g = 0; g < 12; g++) for (let k = 0; k < 4; k++) S.addExam({ date: U.addDays('2026-12-01', g), at: 0, n: 20, ok: 15, blank: 0, sec: 400 });
