@@ -20,6 +20,16 @@
 
   const NOTLAR = [
     {
+      no: '3.7', tarih: '2026-12-23', baslik: 'Usta turları çözülene kadar açık görünür', pr: [],
+      cocuk: [
+        'Usta turları yeniden açılınca sarı "Usta turu açık" yazar. Çözünce mor "Usta" olur.'
+      ],
+      veli: [
+        'Daha önce usta işareti alınmış bölümler, Usta sırası yeniden açıldığında çözülmüş gibi görünüyordu. Artık tur bu sırada geçilene (5 soruda 4 doğru) kadar "Usta turu açık" etiketi durur.',
+        'Sıradaki bütün Usta turları bitince sıra baştan başlar ve etiketler yeniden "Usta turu açık" olur. Kazanılan usta işaretleri silinmez, veli panelinde görünmeye devam eder.'
+      ]
+    },
+    {
       no: '3.6', tarih: '2026-12-22', baslik: 'Telafi Turu ve sırayla Usta turları',
       cocuk: [
         'Yeni: Telafi Turu. Deneme bitince yanlış yaptığın türlerden yeni sorular gelir. Cevabı hemen görürsün, ipucu da var.',

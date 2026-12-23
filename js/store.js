@@ -400,6 +400,8 @@
       if (tfn) base.tfn = tfn;  // o gün bitirilen Telafi Turu sayısı (bekleyen liste tf: çok cevaplı cihazınki, base ile gelir)
       const us = (Array.isArray(o.us) ? o.us.length : 0) > (Array.isArray(n.us) ? n.us.length : 0) ? o.us : n.us;
       if (Array.isArray(us) && us.length) base.us = us.slice();   // Usta sırasında o gün oynanan türler: uzun olan
+      const ug = (Array.isArray(o.ug) ? o.ug.length : -1) > (Array.isArray(n.ug) ? n.ug.length : -1) ? o.ug : n.ug;
+      if (Array.isArray(ug)) base.ug = ug.slice();   // o gün geçilen Usta turları: uzun olan
       const tur = Math.max(o.tur || 0, n.tur || 0);
       if (tur) base.tur = tur;
       if (o.y2 || n.y2) base.y2 = n.y2 || o.y2;   // bugünün yolu: biten durak iki cihazda da bitmiş sayılır
@@ -532,7 +534,7 @@
        ku Karışık Usta oynandı (1; haftada bir öneri, karisikHafta), ek/ekSon zorunlu süre dolana kadar biten ek görev sayısı
        ve sonuncusu ('tür:kimlik', yolTur), ds denemede geçen etkin süre (sn; addTime, denemeSure), dn bitirilen deneme sayısı (addExam),
        tf bekleyen Telafi Turu soruları ([[tür, kademe]]; telafiYaz), tfn biten Telafi Turu sayısı, us Usta sırasında o gün oynanan türler
-       (ustaSiraBitti). Birleştirme merge'de alan alan. */
+       (ustaSiraBitti), ug o gün geçilen Usta turları (ustaGun). Birleştirme merge'de alan alan. */
     day(key) {
       const d = this.data.days;
       key = key || dayKey();
@@ -582,7 +584,13 @@
       return 0;
     },
     /* Usta turu geçildi: bölüm kartına usta işareti. Yıldızı değiştirmez; ilk kez kazanıldıysa true döner. */
-    setUsta(id) { const c = this.cat(id); if (c.usta) return false; c.usta = 1; return true; },
+    setUsta(id, today) {
+      const c = this.cat(id);
+      this.ustaGun(today).push(id);   // bu sıra turunda çözüldü (ustaCozulen)
+      if (c.usta) return false;
+      c.usta = 1;
+      return true;
+    },
     /* Konudaki seviye tahmini (Bilsem.Seviye.estimate); hiç çözülmemiş konuda null. */
     level(id) {
       const c = this.cat(id);
@@ -901,7 +909,39 @@
       const d = days[today];
       return { id: liste[i], no: i + 1, n: liste.length, bugun: d && Array.isArray(d.us) ? d.us.length : 0 };
     },
-    ustaSiraBitti(id, today) { const d = this.day(today); d.us = (Array.isArray(d.us) ? d.us : []).concat([id]); },
+    ustaSiraBitti(id, today) {
+      const d = this.day(today), ug = this.ustaGun(today), liste = this.ustaListe();
+      d.us = (Array.isArray(d.us) ? d.us : []).concat([id]);
+      if (id === liste[liste.length - 1]) ug.push('*');   // liste bitti: sıra baştan, bütün Usta turları yeniden çözülmemiş
+    },
+    /* O günün geçilen Usta turları (days[gün].ug), oynanma sırasıyla; '*' sıranın baştan başladığı yer. Alan 2026-12-23'te geldi:
+       ondan önce o gün sırada oynanmış türlerden usta işareti olanlar çözülmüş sayılır (ustaEski). */
+    ustaGun(today) {
+      const d = this.day(today);
+      if (!Array.isArray(d.ug)) d.ug = this.ustaEski(d);
+      return d.ug;
+    },
+    ustaEski(d) {
+      const cats = this.data.cats, liste = this.ustaListe(), out = [];
+      (Array.isArray(d.us) ? d.us : []).forEach((id) => {
+        if (cats[id] && cats[id].usta) out.push(id);
+        if (id === liste[liste.length - 1]) out.push('*');
+      });
+      return out;
+    },
+    /* Bölüm kartındaki etiket (Sinan 2026-12-23: "Usta turları çözülmüş gibi açılıyor"): usta işareti kalıcıdır, ama Usta sırası
+       türleri yeniden açar. Tur, sıranın bu turunda geçilene kadar çözülmemiş görünür. Dönen: { tür: 1 }. Eski programda
+       (YALNIZ_DENEME kapalı) sıra yoktur, usta işareti yeter. */
+    ustaCozulen(today) {
+      today = today || dayKey();
+      const cats = this.data.cats, days = this.data.days;
+      let out = {};
+      if (!yalnizDeneme()) { Object.keys(cats).forEach((id) => { if (cats[id].usta) out[id] = 1; }); return out; }
+      Object.keys(days).filter((k) => k <= today).sort().forEach((k) => {
+        (Array.isArray(days[k].ug) ? days[k].ug : this.ustaEski(days[k])).forEach((id) => { if (id === '*') out = {}; else out[id] = 1; });
+      });
+      return out;
+    },
     /* Sayı Hafızası: her sayı denemesi günlük çalışmaya sayılır; rekor, ulaşılan en uzun basamak sayısıdır. */
     spanTrial(ok) {
       const d = this.day();
