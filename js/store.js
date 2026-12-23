@@ -398,10 +398,10 @@
       const dn = Math.max(o.dn || 0, n.dn || 0), tfn = Math.max(o.tfn || 0, n.tfn || 0);
       if (dn) base.dn = dn;     // o gün bitirilen deneme sayısı
       if (tfn) base.tfn = tfn;  // o gün bitirilen Telafi Turu sayısı (bekleyen liste tf: çok cevaplı cihazınki, base ile gelir)
-      const us = (Array.isArray(o.us) ? o.us.length : 0) > (Array.isArray(n.us) ? n.us.length : 0) ? o.us : n.us;
-      if (Array.isArray(us) && us.length) base.us = us.slice();   // Usta sırasında o gün oynanan türler: uzun olan
-      const boy = (a) => (Array.isArray(a) ? a.length : 0), fark = boy(o.us) - boy(n.us);
+      const boy = (a) => (Array.isArray(a) ? a.length : 0), fark = boy(o.us) - boy(n.us);   // base n'nin kendisi olabilir: ikisi de yazılmadan önce seçilir
       const ug = (fark || boy(o.ug) - boy(n.ug)) > 0 ? o.ug : n.ug;   // o gün geçilen Usta turları: sırada ileride olan cihazınki ('*' kaybolmasın); eşitse uzun olan
+      const us = fark > 0 ? o.us : n.us;
+      if (Array.isArray(us) && us.length) base.us = us.slice();   // Usta sırasında o gün oynanan türler: uzun olan
       if (Array.isArray(ug)) base.ug = ug.slice(); else delete base.ug;   // alan yoksa ustaEski us'tan çıkarır
       const tur = Math.max(o.tur || 0, n.tur || 0);
       if (tur) base.tur = tur;
