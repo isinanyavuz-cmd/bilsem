@@ -227,6 +227,11 @@ test('Usta etiketi: ug alanı olmayan eski gün kaydı ve iki cihaz birleştirme
   a.days[T] = { n: 60, ok: 5, daily: false, us: ['pattern'], ug: ['pattern'] };
   b.days[T] = { n: 10, ok: 5, daily: false, us: ['pattern', 'sym'], ug: ['pattern', 'sym'] };
   assert.deepStrictEqual(U.merge(U.parse(a), U.parse(b)).days[T].ug, ['pattern', 'sym']);
+  /* bir cihaz iki tur geçti, öbürü hiç geçemeden listeyi bitirdi: sıra baştan, eski turun çözülenleri geri gelmez */
+  a.days[T].us = a.days[T].ug = ['pattern', 'sym'];
+  b.days[T].us = L.slice(); b.days[T].ug = ['*'];
+  assert.deepStrictEqual(U.merge(U.parse(a), U.parse(b)).days[T].ug, ['*']);
+  assert.deepStrictEqual(U.merge(U.parse(b), U.parse(a)).days[T].ug, ['*']);
 });
 
 test('rozet: bitirilen deneme gün kaydına kalıcı yazılır; günde 4 deneme olsa da 10 gün sayılır', () => {

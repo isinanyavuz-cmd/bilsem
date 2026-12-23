@@ -400,8 +400,9 @@
       if (tfn) base.tfn = tfn;  // o gün bitirilen Telafi Turu sayısı (bekleyen liste tf: çok cevaplı cihazınki, base ile gelir)
       const us = (Array.isArray(o.us) ? o.us.length : 0) > (Array.isArray(n.us) ? n.us.length : 0) ? o.us : n.us;
       if (Array.isArray(us) && us.length) base.us = us.slice();   // Usta sırasında o gün oynanan türler: uzun olan
-      const ug = (Array.isArray(o.ug) ? o.ug.length : -1) > (Array.isArray(n.ug) ? n.ug.length : -1) ? o.ug : n.ug;
-      if (Array.isArray(ug)) base.ug = ug.slice();   // o gün geçilen Usta turları: uzun olan
+      const boy = (a) => (Array.isArray(a) ? a.length : 0), fark = boy(o.us) - boy(n.us);
+      const ug = (fark || boy(o.ug) - boy(n.ug)) > 0 ? o.ug : n.ug;   // o gün geçilen Usta turları: sırada ileride olan cihazınki ('*' kaybolmasın); eşitse uzun olan
+      if (Array.isArray(ug)) base.ug = ug.slice(); else delete base.ug;   // alan yoksa ustaEski us'tan çıkarır
       const tur = Math.max(o.tur || 0, n.tur || 0);
       if (tur) base.tur = tur;
       if (o.y2 || n.y2) base.y2 = n.y2 || o.y2;   // bugünün yolu: biten durak iki cihazda da bitmiş sayılır
