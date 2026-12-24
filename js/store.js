@@ -261,6 +261,22 @@
     return h.toString(16) + ':' + s.length;
   }
 
+  /* Usta turunun son başlangıcı (cats[id].ub) 2026-12-24'te geldi. Ondan önce, Usta sırası programında (22 Aralık'tan beri)
+     başlanıp geçilmeden kalan son tur olay listesinden bir kez çıkarılır. Yalnız ub yazılmamış türe bakar, hiçbir şey silmez. */
+  const USTA_SIRA_BAS = Date.UTC(2026, 11, 21, 21);   // 22 Aralık 2026 00:00 (Türkiye)
+  const TUR_ARA = 10 * 60000;                         // aynı turun iki cevabı arasındaki en uzun boşluk
+  function ustaYarim(d) {
+    Object.keys(d.cats).forEach((id) => {
+      const c = d.cats[id];
+      if (!c.usta || c.ub) return;
+      const L = d.olay.filter((e) => e[1] === id && e[3] === 'u' && e[0] >= USTA_SIRA_BAS);
+      if (!L.length) return;
+      let i = L.length - 1;
+      while (i > 0 && L[i][0] - L[i - 1][0] < TUR_ARA) i--;
+      const tur = L.slice(i), ok = tur.filter((e) => e[4] === 1).length;
+      if (ok < Bilsem.ustaNeed(Math.max(tur.length, Bilsem.ROUND_N || 5))) c.ub = tur[0][0];
+    });
+  }
   /* Ham metni bugünkü biçimde bir kayda çevirir; geçersizse null. */
   function parse(raw) {
     try {
@@ -319,6 +335,7 @@
         out.donus = normDonus(out.donus);
         out.tanit = normTanit(out.tanit);
         out.olay = olayDuzen(out.olay);   // eski kayıtta yok: boş liste; bozuk girdiler atılır
+        ustaYarim(out);
         const bl = out.bilet && typeof out.bilet === 'object' ? out.bilet : {};
         out.bilet = { n: Math.max(0, Math.floor(Number(bl.n) || 0)), ids: (Array.isArray(bl.ids) ? bl.ids : []).filter((k, i, a) => Bilsem.catById(k) && a.indexOf(k) === i) };
         return out;
@@ -379,6 +396,9 @@
       base.stars = [0, 1, 2].map((i) => Math.max((o.stars || [])[i] || 0, (n.stars || [])[i] || 0));
       base.yz = Math.max(o.yz || 0, n.yz || 0);
       if (o.usta || n.usta) base.usta = 1;
+      const ub = Math.max(o.ub || 0, n.ub || 0), uc = Math.max(o.uc || 0, n.uc || 0);
+      if (ub) base.ub = ub;   // Usta turu en son ne zaman başladı / geçildi (ustaCozulen): iki cihazdan yenisi
+      if (uc) base.uc = uc;
       out.cats[k] = base;
     });
     // tek sıraya geçişte açık bırakılan bölümler iki cihazda da açık kalır
@@ -398,11 +418,9 @@
       const dn = Math.max(o.dn || 0, n.dn || 0), tfn = Math.max(o.tfn || 0, n.tfn || 0);
       if (dn) base.dn = dn;     // o gün bitirilen deneme sayısı
       if (tfn) base.tfn = tfn;  // o gün bitirilen Telafi Turu sayısı (bekleyen liste tf: çok cevaplı cihazınki, base ile gelir)
-      const boy = (a) => (Array.isArray(a) ? a.length : 0), fark = boy(o.us) - boy(n.us);   // base n'nin kendisi olabilir: ikisi de yazılmadan önce seçilir
-      const ug = (fark || boy(o.ug) - boy(n.ug)) > 0 ? o.ug : n.ug;   // o gün geçilen Usta turları: sırada ileride olan cihazınki ('*' kaybolmasın); eşitse uzun olan
+      const boy = (a) => (Array.isArray(a) ? a.length : 0), fark = boy(o.us) - boy(n.us);   // base n'nin kendisi olabilir: yazılmadan önce seçilir
       const us = fark > 0 ? o.us : n.us;
       if (Array.isArray(us) && us.length) base.us = us.slice();   // Usta sırasında o gün oynanan türler: uzun olan
-      if (Array.isArray(ug)) base.ug = ug.slice(); else delete base.ug;   // alan yoksa ustaEski us'tan çıkarır
       const tur = Math.max(o.tur || 0, n.tur || 0);
       if (tur) base.tur = tur;
       if (o.y2 || n.y2) base.y2 = n.y2 || o.y2;   // bugünün yolu: biten durak iki cihazda da bitmiş sayılır
@@ -535,7 +553,7 @@
        ku Karışık Usta oynandı (1; haftada bir öneri, karisikHafta), ek/ekSon zorunlu süre dolana kadar biten ek görev sayısı
        ve sonuncusu ('tür:kimlik', yolTur), ds denemede geçen etkin süre (sn; addTime, denemeSure), dn bitirilen deneme sayısı (addExam),
        tf bekleyen Telafi Turu soruları ([[tür, kademe]]; telafiYaz), tfn biten Telafi Turu sayısı, us Usta sırasında o gün oynanan türler
-       (ustaSiraBitti), ug o gün geçilen Usta turları (ustaGun). Birleştirme merge'de alan alan. */
+       (ustaSiraBitti); eski kayıttaki ug (Sürüm 3.7) artık okunmaz. Birleştirme merge'de alan alan. */
     day(key) {
       const d = this.data.days;
       key = key || dayKey();
@@ -563,6 +581,7 @@
       const d = this.day();
       d.n++;
       if (ok) d.ok++;
+      if (ek && ek.baglam === 'u' && !((c.ub || 0) > (c.uc || 0))) c.ub = Math.max(an, (c.uc || 0) + 1);   // Usta turuna başlandı: geçilene kadar "açık" (ustaCozulen)
       if (ek) this.olayEkle({ an: an, id: id, level: level, ok: ok, ms: ms, hint: hint, baglam: ek.baglam, bos: ek.bos, bicim: ek.bicim, sik: ek.sik });
     },
     /* Olay listesine bir cevap ekler (alanlar olayTemiz'de). An bu cihazdaki son olaydan büyük tutulur. Geçersizse false. */
@@ -585,9 +604,9 @@
       return 0;
     },
     /* Usta turu geçildi: bölüm kartına usta işareti. Yıldızı değiştirmez; ilk kez kazanıldıysa true döner. */
-    setUsta(id, today) {
+    setUsta(id) {
       const c = this.cat(id);
-      this.ustaGun(today).push(id);   // bu sıra turunda çözüldü (ustaCozulen)
+      c.uc = Math.max(Date.now(), c.ub || 0);   // son başlanan tur geçildi (ustaCozulen)
       if (c.usta) return false;
       c.usta = 1;
       return true;
@@ -911,36 +930,15 @@
       return { id: liste[i], no: i + 1, n: liste.length, bugun: d && Array.isArray(d.us) ? d.us.length : 0 };
     },
     ustaSiraBitti(id, today) {
-      const d = this.day(today), ug = this.ustaGun(today), liste = this.ustaListe();
-      d.us = (Array.isArray(d.us) ? d.us : []).concat([id]);
-      if (id === liste[liste.length - 1]) ug.push('*');   // liste bitti: sıra baştan, bütün Usta turları yeniden çözülmemiş
-    },
-    /* O günün geçilen Usta turları (days[gün].ug), oynanma sırasıyla; '*' sıranın baştan başladığı yer. Alan 2026-12-23'te geldi:
-       ondan önce o gün sırada oynanmış türlerden usta işareti olanlar çözülmüş sayılır (ustaEski). */
-    ustaGun(today) {
       const d = this.day(today);
-      if (!Array.isArray(d.ug)) d.ug = this.ustaEski(d);
-      return d.ug;
+      d.us = (Array.isArray(d.us) ? d.us : []).concat([id]);
     },
-    ustaEski(d) {
-      const cats = this.data.cats, liste = this.ustaListe(), out = [];
-      (Array.isArray(d.us) ? d.us : []).forEach((id) => {
-        if (cats[id] && cats[id].usta) out.push(id);
-        if (id === liste[liste.length - 1]) out.push('*');
-      });
-      return out;
-    },
-    /* Bölüm kartındaki etiket (Sinan 2026-12-23: "Usta turları çözülmüş gibi açılıyor"): usta işareti kalıcıdır, ama Usta sırası
-       türleri yeniden açar. Tur, sıranın bu turunda geçilene kadar çözülmemiş görünür. Dönen: { tür: 1 }. Eski programda
-       (YALNIZ_DENEME kapalı) sıra yoktur, usta işareti yeter. */
-    ustaCozulen(today) {
-      today = today || dayKey();
-      const cats = this.data.cats, days = this.data.days;
-      let out = {};
-      if (!yalnizDeneme()) { Object.keys(cats).forEach((id) => { if (cats[id].usta) out[id] = 1; }); return out; }
-      Object.keys(days).filter((k) => k <= today).sort().forEach((k) => {
-        (Array.isArray(days[k].ug) ? days[k].ug : this.ustaEski(days[k])).forEach((id) => { if (id === '*') out = {}; else out[id] = 1; });
-      });
+    /* Bölüm kartında mor "Usta" görünen türler: usta işareti kazanılmış ve en son başlanan Usta turu geçilmiş (Sinan 2026-12-24:
+       "yapmadıklarını beyaz yapacaktın"). Başlanıp geçilmeyen ya da yarım bırakılan tur, geçilene kadar beyaz "Usta turu açık" kalır.
+       Usta sırasının baştan başlaması yapılmış turu geri almaz. ub son turun başladığı, uc son geçildiği an. Dönen: { tür: 1 }. */
+    ustaCozulen() {
+      const cats = this.data.cats, out = {};
+      Object.keys(cats).forEach((id) => { const c = cats[id]; if (c.usta && !((c.ub || 0) > (c.uc || 0))) out[id] = 1; });
       return out;
     },
     /* Sayı Hafızası: her sayı denemesi günlük çalışmaya sayılır; rekor, ulaşılan en uzun basamak sayısıdır. */

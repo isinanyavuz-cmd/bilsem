@@ -20,6 +20,16 @@
 
   const NOTLAR = [
     {
+      no: '3.8', tarih: '2026-12-24', baslik: 'Yapılan Usta turları mor kalır', pr: [],
+      cocuk: [
+        'Yaptığın Usta turları yine mor "Usta". Yarım kalanlar beyaz "Usta turu açık" yazar; bitirince mor olur.'
+      ],
+      veli: [
+        'Sürüm 3.7, daha önce yapılmış Usta turlarını da "açık" gösteriyordu. Yapılmış turlar yeniden mor "Usta" görünür; hiçbir kayıt silinmemişti.',
+        'Başlanıp geçilmemiş ya da yarım bırakılmış son Usta turu, 5 soruda 4 doğru yapılana kadar beyaz "Usta turu açık" kalır. Usta sırası baştan başlayınca yapılmış turlar mor kalır.'
+      ]
+    },
+    {
       no: '3.7', tarih: '2026-12-23', baslik: 'Usta turları çözülene kadar açık görünür', pr: [],
       cocuk: [
         'Usta turları yeniden açılınca sarı "Usta turu açık" yazar. Çözünce mor "Usta" olur.'
