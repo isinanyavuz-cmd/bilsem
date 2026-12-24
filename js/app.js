@@ -248,7 +248,7 @@
   const TAC = '<svg class="tac" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5 2.5 7.5l5.5 4.5L12 4.5l4 7.5 5.5-4.5-1 11z" fill="#ffc84a" stroke="#b07a10" stroke-width="1.8" stroke-linejoin="round"/><path d="M4.5 21.3h15" stroke="#b07a10" stroke-width="2.2" stroke-linecap="round"/></svg>';
   const ustaVar = (id) => B.USTA.indexOf(id) >= 0 && catStar(id) >= 3;
   const ustaOldu = (id) => !!(Store.data.cats[id] && Store.data.cats[id].usta);
-  const ustaCozuldu = (id) => !!Store.ustaCozulen()[id];   // sıranın bu turunda çözüldü; işaret eskiyse kart yine "Usta turu açık" der
+  const ustaCozuldu = (id) => !!Store.ustaCozulen()[id];   // en son başlanan Usta turu geçildi; yarım kaldıysa kart "Usta turu açık" der
   function startPractice(id, kesif, usta, kademe) {
     const n = Store.data.settings.qn;
     if (usta) { begin({ mode: 'practice', cat: id, kesif: false, usta: true, items: makeItems(B.ustaSpecs(id, n)) }); return; }
@@ -1297,7 +1297,7 @@
         '<button type="button" class="level rec" data-act="start" data-id="' + c.id + '"><span>' + (yz ? 'Tekrar oyna' : 'Başla') +
         '<small>' + n + ' soru: ' + mixText(c.id) + '</small></span>' + starsRow(yz) + '</button>' +
         (ustaVar(c.id) ? '<button type="button" class="level usta-btn" data-act="usta" data-id="' + c.id + '">' + TAC + '<span>Usta turu<small>' + n + ' çok zor soru. ' +
-          (ustaCozuldu(c.id) ? 'Bu turu çözdün, istersen bir daha dene.' : ustaOldu(c.id) ? 'Yeni sorularla yeniden açıldı. Çözmek için ' + B.ustaNeed(n) + ' doğru gerekiyor.' : B.ustaNeed(n) + ' doğruyla usta işareti kazanırsın. Yıldızların değişmez.') + '</small></span></button>' : '') +
+          (ustaCozuldu(c.id) ? 'Bu turu çözdün, istersen bir daha dene.' : ustaOldu(c.id) ? 'Son denemen yarım kaldı. Çözmek için ' + B.ustaNeed(n) + ' doğru gerekiyor.' : B.ustaNeed(n) + ' doğruyla usta işareti kazanırsın. Yıldızların değişmez.') + '</small></span></button>' : '') +
         (c.id === 'span' ? '<button type="button" class="level yaz-btn" data-act="span-pick"><span>Yazarak oyna<small>Sayıyı klavyeyle yaz, basamak rekorunu büyüt.' + (/^Rekor/.test(spanRecords()) ? ' ' + spanRecords() + '.' : '') + '</small></span></button>' : '') +
         '</div>' + dilimNote(c.id) + mixNote(c.id);
     } else if (sheet.kind === 'once') {

@@ -59,7 +59,8 @@ JavaScript; derleme yok. Sorular havuzdan gelmez, tohumlu üreteçlerle üretili
   Görevi) geri gelir. **Sınavdan sonra eski programa dönmek için bu bayrak yeter.**
 - 30 dakika (`GUN_DK`) yalnız denemede geçen süredir. Denemeler 20/40/60 soru, soru başına 60 saniye, sayısı sınırsız.
 - Telafi Turu: yanlış ve boş sorularla aynı türden yeni sorular, en çok 10, tür başına en çok 2. Süresi 30 dakikaya katılmaz.
-- Usta sırası: Usta'sı olan 18 tür, bölüm sırasıyla; liste bitince baştan. Kartta sarı "Usta turu açık", geçilince mor "Usta".
+- Usta sırası: Usta'sı olan 18 tür, bölüm sırasıyla; liste bitince baştan. Kartta yapılmış tur mor "Usta";
+  yapılmamış ya da son denemesi yarım kalmış tur beyaz "Usta turu açık" (`Store.ustaCozulen`, Sürüm 3.8).
 - Sınav günü deneme verilmez; bunun için veli panelindeki **Sınav günü** alanı dolu olmalı (dolu mu, doğrulanmadı).
 
 ## 4. docs/DEVIR.md'de eskimiş yerler

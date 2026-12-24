@@ -3,6 +3,15 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-24
+
+Yapılan Usta turları mor kalır (Sürüm 3.8). Sürüm 3.7 etiketi yalnız Usta sırasının kaydına bağlamış, önceden yapılmış turları
+da "açık" göstermişti.
+
+- `Store.ustaCozulen`: usta işareti var ve en son başlanan Usta turu geçilmişse mor "Usta", yoksa beyaz "Usta turu açık".
+- Kayıt `cats[id].ub` (son turun başladığı an) ve `uc` (son geçildiği an); iki cihazda yenisi alınır. `days[gün].ug` artık okunmaz.
+- Eski kayıtta yarım kalan son tur olay listesinden bir kez çıkarılır (`ustaYarim`).
+
 ## 2026-12-22 (2)
 
 Telafi Turu ve Usta sırası (Sürüm 3.6). Sinan: "Deneme çözüldükten sonra da yanlış yaptığı sorularla ilgili bölümden sorular
