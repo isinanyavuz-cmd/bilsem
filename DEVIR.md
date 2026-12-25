@@ -82,13 +82,13 @@ README'deki Günün Görevi ve deneme anlatımı da eski programa göredir.
 
 | Yer | Ne | Tavsiye |
 |---|---|---|
-| PR 1 `claude/awesome-cray-1cdhje` | 2./3. sınıf seçici (24 Kasım) | Kapat; uygulama çok değişti |
-| PR 2 `claude/project-thread-n4dpjm` | Mat kil 3D görünüm | Kapat; bugünkü görsel standartla çakışıyor. Dalda Sinan'ın stil referans resimleri ve `kil-onizleme.html` var; istenirse önce onları al |
+| PR 1 `claude/awesome-cray-1cdhje` | 2./3. sınıf seçici (24 Kasım) | 25 Aralık'ta kapatıldı (Sinan onayladı), birleşmedi |
+| PR 2 `claude/project-thread-n4dpjm` | Mat kil 3D görünüm | 25 Aralık'ta kapatıldı (Sinan onayladı), birleşmedi. Stil referans resimleri ve `kil-onizleme.html` proje dosyalarında: `bilsem/dal-temizligi/` |
 | PR 14, 43, 76 | Birleşmeden kapandı | 76 (günlük program) yerini 3. bölümdeki programa bıraktı |
-| `claude/relaxed-cerf-7vn58n`, `claude/serene-dirac-hobsri`, `claude/zealous-hawking-mhaags`, `gorsel-stil-yenileme` | PR'sız eski dallar (`serene-dirac`: `docs/inceleme/GOREV.md` inceleme görevi) | Gerekmiyor; silmeden önce Sinan'a sor |
-| Öbür `claude/project-thread-*` | Birleşmiş PR'ların dalları | Silinebilir |
+| `claude/serene-dirac-hobsri`, `gorsel-stil-yenileme` ve `main`'in ilerisinde görünen öbür 17 dal | Birleşmiş (squash) ya da bırakılmış iş | Sinan silinmesini onayladı (25 Aralık). Bulut oturumu silemedi (403); duruyorlarsa Sinan'ın bilgisayarından silinir. Liste ve git yedeği: proje dosyaları `bilsem/dal-temizligi/` |
+| Öbür dallar | `main`'de olmayan commit'leri yok | Silinebilir |
 
-Bu tablodakiler dışında açık PR yok. Açık issue yok.
+Bekleyen açık PR yok (25 Aralık). Açık issue yok.
 
 **Commit edilmemiş iş:** Bu belgeler hazırlanırken bakılan bulut kopyasında yoktu. Sinan'ın bilgisayarlarındaki (`D:\Bilsem` ve ikinci bilgisayar) durum
 buradan görülemedi; bilinen son hâl 30 Kasım'da `main` ile eşitti. Her birinde şunu çalıştır:
@@ -105,7 +105,7 @@ Betik `sync-durum` dalına yalnız o bilgisayarın durumunu yazar; dal henüz yo
 
 **Sinan'ın yapması gerekenler**
 
-1. PR 1 ve PR 2 kapatılsın mı? (Tavsiye: evet.)
+1. `main`'in ilerisinde görünen 19 dal silindi mi, bak (5. bölüm).
 2. Veli panelinde "Sınav günü" dolu mu, bak.
 3. Depoda önceden kalan kişisel bilgi (9. bölüm, son madde): temizlik işi başlatılsın mı? (Tavsiye: evet.)
 4. Denemede baştan itibaren ince süre çubuğu olsun mu? Şimdi yalnız son 10 saniye görünür. Karar gelmeden değiştirme.
