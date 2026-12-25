@@ -21,7 +21,8 @@ Tarihler 2026. Sonraki karar öncekinin yerini alır; burada yalnız geçerli ol
 - Bölümler tek sırada: Şekil, Yön, Sayı, Dikkat, Mantık; serpiştirme yok. Sıradaki bölüm 5'te 3 doğruyla açılır (6 Aralık).
 - Bölüm turu 5 soru: 1 Kolay, 2 Orta, 2 Zor. Ayrı kademe seçimi yok, "En Zor" yok.
 - 7 soruluk turdaki yıldız kuralı "kalsın".
-- Usta etiketi: tur açık ama geçilmemişse geçilmiş gibi görünmesin (23 Aralık).
+- Usta etiketi: yapılmış tur mor "Usta" kalır; yapılmamış, geçilememiş ya da yarım kalan beyaz "Usta turu açık" görünür.
+  Sıra baştan başlayınca mor geri alınmaz (24 Aralık, Sürüm 3.8; 3.7'deki kuralın yerini aldı).
 - Mola davranışına dokunma. "Nasıl oynanır" (çözümlü örnek) ekranı kapalı kalsın (12 Aralık).
 - Yeni ekran açma; bugünün işi mevcut kartlarda öne çıksın.
 - Ödül cezasızdır, kazanılan rozet geri alınmaz.
