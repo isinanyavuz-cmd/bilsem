@@ -7,7 +7,8 @@
 - Kullanıcı adının Firebase'e çevrilme biçimini (`js/kullanici.js`) **değiştirme**; değişirse var olan hesaplar açılamaz.
 - Yerel kayıt `bilsem.v3`, bulut `users/{uid}`. İki cihaz `Store.merge` ile birleşir; `days` sayaçlarında büyük olan kalır.
 - Gün kaydı alanları: `ds` denemede geçen süre, `dn` deneme sayısı, `tf`/`tfn` Telafi bekleyen/biten, `us` Usta sırası,
-  `ug` bu turda geçilen Usta türleri, `sure` etkin süre.
+  `sure` etkin süre. Eski kayıttaki `ug` (Sürüm 3.7) artık okunmaz.
+- Usta etiketi `cats[tür]` içinden: `usta` kazanılmış işaret, `ub` son turun başladığı, `uc` son geçildiği an (`Store.ustaCozulen`).
 - Ad değiştirme aslında hesap taşımadır (yeni hesap, kopya, eskiyi sil); gerçek Firebase'de denenmedi.
 - Yönetici kararları `denetim` koleksiyonunda: sorular `tur-kademe-no`, galeri `galeri-sekil-*` ve `galeri-bolum-*`.
 - Çocuğun canlı kaydına siteye girerek bakma: giriş kayda yazar. Bakmak gerekirse Sinan'ın açık izniyle, yalnız okuyarak;

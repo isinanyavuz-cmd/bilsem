@@ -1,7 +1,7 @@
 # Hesap devri: buradan başla
 
 Bu dosya, projeyi başka bir Claude hesabında (ya da başka bir yardımcıyla) sürdürmek için **ilk okunacak** belgedir.
-Durum tarihi: 24 Aralık 2026. Durum değiştikçe bu dosyayı güncelle.
+Durum tarihi: 25 Aralık 2026. Durum değiştikçe bu dosyayı güncelle.
 
 > **Depo herkese açık.** Buraya çocuğun adını, yaşını, hesap adını, başarı verisini; hiçbir şifreyi, belirteci ya da
 > e-postayı yazma. Dışarıda kalanların listesi 9. bölümde.
@@ -47,9 +47,9 @@ JavaScript; derleme yok. Sorular havuzdan gelmez, tohumlu üreteçlerle üretili
 
 | | |
 |---|---|
-| Sürüm | **3.7 · kod `370bd4b`** (ana sayfanın altında yazar) |
-| `main` | `6d6afad` (PR 124); bu belgeler ayrı PR'da, sürüm kodunu değiştirmez |
-| Testler | 441 test: 438 geçti, 3 atlandı (atlananlar eskiden beri), 24 Aralık'ta çalıştırıldı |
+| Sürüm | **3.8 · kod `2a4ce93`** (ana sayfanın altında yazar) |
+| `main` | Son kod değişikliği PR 126 (`48bad63`). Sonrasında yalnız belge eklendi |
+| Testler | 441 test: 438 geçti, 3 atlandı (atlananlar eskiden beri), PR 126'da çalıştırıldı |
 | Yayın | `main` için son "Testler" ve Pages çalışmaları başarılı. Canlı sayfa bulut ortamından açılamıyor, gözle bakılmadı |
 | Zamanlanmış iş | yok |
 
@@ -88,7 +88,7 @@ README'deki Günün Görevi ve deneme anlatımı da eski programa göredir.
 | `claude/relaxed-cerf-7vn58n`, `claude/serene-dirac-hobsri`, `claude/zealous-hawking-mhaags`, `gorsel-stil-yenileme` | PR'sız eski dallar (`serene-dirac`: `docs/inceleme/GOREV.md` inceleme görevi) | Gerekmiyor; silmeden önce Sinan'a sor |
 | Öbür `claude/project-thread-*` | Birleşmiş PR'ların dalları | Silinebilir |
 
-Bu tablodakiler dışında açık PR yok (bu belgelerin PR'ı hariç). Açık issue yok.
+Bu tablodakiler dışında açık PR yok. Açık issue yok.
 
 **Commit edilmemiş iş:** Bu belgeler hazırlanırken bakılan bulut kopyasında yoktu. Sinan'ın bilgisayarlarındaki (`D:\Bilsem` ve ikinci bilgisayar) durum
 buradan görülemedi; bilinen son hâl 30 Kasım'da `main` ile eşitti. Her birinde şunu çalıştır:
@@ -169,4 +169,4 @@ Codex/Grok raporları, hesap hata taraması ve çizim kaynak dosyaları. Bunlar 
 [gorsel-dosyalar.md](docs/devir/gorsel-dosyalar.md).
 
 **Önceden depoda olan kişisel bilgi:** Bu devirden önceki kod ve belgelerde çocuğun adı ve bazı kişisel ayrıntılar duruyor.
-Bu PR kod değiştirmediği için dokunmadı; ayrı bir temizlik PR'ı gerekir. Geçmiş commit'lerde de kalacağı bilinmeli.
+Devir belgeleri kod değiştirmediği için bunlara dokunulmadı; ayrı bir temizlik PR'ı gerekir. Geçmiş commit'lerde de kalacağı bilinmeli.
