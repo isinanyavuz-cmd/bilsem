@@ -47,8 +47,8 @@ JavaScript; derleme yok. Sorular havuzdan gelmez, tohumlu üreteçlerle üretili
 
 | | |
 |---|---|
-| Sürüm | **3.9 · kod `632d710`** (ana sayfanın altında yazar) |
-| `main` | Son kod değişikliği Sürüm 3.9 (Sınav Provası) |
+| Sürüm | **3.10 · kod `9c8f421`** (ana sayfanın altında yazar) |
+| `main` | Son kod değişikliği Sürüm 3.10 (Sınav Provası 60 soru) |
 | Testler | 444 test: 441 geçti, 3 atlandı (atlananlar eskiden beri), 27 Aralık'ta çalıştırıldı |
 | Yayın | `main` için son "Testler" ve Pages çalışmaları başarılı. Canlı sayfa bulut ortamından açılamıyor, gözle bakılmadı |
 | Zamanlanmış iş | yok |
@@ -58,7 +58,7 @@ JavaScript; derleme yok. Sorular havuzdan gelmez, tohumlu üreteçlerle üretili
 - Anahtar: `StoreUtil.YALNIZ_DENEME` (`js/store.js`, şimdi `true`). `false` yapılınca eski program (Bugünün yolu, Günün
   Görevi) geri gelir. **Sınavdan sonra eski programa dönmek için bu bayrak yeter.**
 - 30 dakika (`GUN_DK`) yalnız denemede geçen süredir. Denemeler 20/40/60 soru, soru başına 60 saniye, sayısı sınırsız.
-- Sınav Provası: deneme penceresinin en üstünde, son cevaplara göre seçilen 30 soru (`Store.provaPlan`).
+- Sınav Provası: deneme penceresinin en üstünde, son cevaplara göre seçilen 60 soru (`Store.provaPlan`).
 - Telafi Turu: yanlış ve boş sorularla aynı türden yeni sorular, en çok 10, tür başına en çok 2. Süresi 30 dakikaya katılmaz.
 - Usta sırası: Usta'sı olan 18 tür, bölüm sırasıyla; liste bitince baştan. Kartta yapılmış tur mor "Usta";
   yapılmamış ya da son denemesi yarım kalmış tur beyaz "Usta turu açık" (`Store.ustaCozulen`, Sürüm 3.8).
