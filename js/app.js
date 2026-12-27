@@ -286,7 +286,7 @@
     const specs = types.map((t, k) => ({ type: t, level: level || B.Exam.examLevel(k, ex.n) }));   // seçilmediyse kolaydan zora
     begin({ mode: 'exam', exam: i, fixed: level || 0, deadline: 0, left: EXAM_Q_SEC, items: makeItems(specs) });
   }
-  /* Sınav Provası (2026-12-27): 30 soru, türler ve kademeler çocuğun son cevaplarına göre (Store.provaPlan). Deneme gibi oynanır ve yazılır. */
+  /* Sınav Provası (2026-12-27): 60 soru, türler ve kademeler çocuğun son cevaplarına göre (Store.provaPlan). Deneme gibi oynanır ve yazılır. */
   function startProva() { begin({ mode: 'exam', prova: true, fixed: 0, deadline: 0, left: EXAM_Q_SEC, items: makeItems(Store.provaPlan(rng)) }); }
   /* Uyarlanır tur: türdeki son 10 cevaba göre 2-2-1 / 1-2-2 / 1-1-3 (B.practiceSpecs) */
   const catRecent = (id) => (Store.data.cats[id] && Store.data.cats[id].recent) || [];
@@ -554,7 +554,7 @@
   function provaNotu() {
     const z = Store.provaZayif();
     return '<p class="note"><b>Sınav Provası (' + U.PROVA_N + ' soru):</b> ' + (z.length
-      ? 'son cevaplara göre şu türlerden ikişer soru gelir: ' + z.map((x) => B.catById(x.id).name + ' (son ' + x.n + ' cevapta %' + pct(Math.round(x.acc * x.n), x.n) + ', ' + Math.round(x.sn) + ' sn)').join(', ') + '.'
+      ? 'son cevaplara göre şu türlerden üçer soru gelir: ' + z.map((x) => B.catById(x.id).name + ' (son ' + x.n + ' cevapta %' + pct(Math.round(x.acc * x.n), x.n) + ', ' + Math.round(x.sn) + ' sn)').join(', ') + '.'
       : 'son cevaplarda belirgin zorlanılan tür yok; sorular bütün konulara dağılır.') + '</p>';
   }
   function sinavNotu() {
@@ -1344,7 +1344,7 @@
       const G = Store.sinavKalan(), provaOner = dn && (G == null || (G > 0 && G <= 7));
       const oner = !dn || provaOner ? -1 : !yy.yalniz ? TAM : Math.max(0, EXAMS.findIndex((e) => e.n / 2 >= kdk));
       body = '<div class="sheet-head"><div><h2>' + (dn ? 'Bugünün denemesi' : 'Deneme Sınavı') + '</h2><p>' + (kdk ? 'Bugün ' + kdk + ' dakika daha deneme çözeceksin. ' : '') + 'Sınav Provası\'nı çöz ya da kademeyi ve soru sayısını kendin seç.</p></div>' + closeBtn + '</div>' +
-        '<div class="levels"><button type="button" class="level' + (provaOner ? ' rec' : '') + '" data-act="prova"><span>Sınav Provası<small>' + U.PROVA_N + ' soru · sana göre seçildi · en fazla ' + U.PROVA_N + ' dakika</small></span></button></div>' +
+        '<div class="levels"><button type="button" class="level' + (provaOner ? ' rec' : '') + '" data-act="prova"><span>Sınav Provası · ' + U.PROVA_N + ' soru<small>Sana göre seçildi · en fazla ' + U.PROVA_N + ' dakika</small></span></button></div>' +
         '<div class="set-row"><span>Kademe</span><span class="seg">' + [0].concat(B.LEVELS).map((l) =>
           '<button type="button" class="' + (l === lv ? 'on' : '') + '" data-act="exam-level" data-level="' + l + '" aria-pressed="' + (l === lv) + '">' + (l ? B.LEVEL_NAMES[l] : 'Karışık') + '</button>').join('') + '</span></div>' +
         '<p class="tip">' + (lv ? 'Bütün sorular <b>' + B.LEVEL_NAMES[lv] + '</b> kademesinden gelir.' : '<b>Karışık:</b> sorular kolaydan zora doğru sıralanır.') + '</p><div class="levels">' +

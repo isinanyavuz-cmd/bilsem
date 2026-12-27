@@ -3,6 +3,11 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-27 (2)
+
+Sınav Provası 30 yerine 60 soru (Sürüm 3.10): zorlanılan türlerden üçer soru, bütün türler en az bir kez, çoğu iki kez
+(`Store.provaPlan`, `StoreUtil.PROVA_N`).
+
 ## 2026-12-27
 
 Sınav Provası (Sürüm 3.9): deneme penceresinin en üstünde, çocuğun son cevaplarına göre seçilen 30 soru.

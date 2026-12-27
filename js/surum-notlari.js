@@ -20,6 +20,15 @@
 
   const NOTLAR = [
     {
+      no: '3.10', tarih: '2026-12-27', baslik: 'Sınav Provası 60 soru', pr: [],
+      cocuk: [
+        'Sınav Provası artık 60 soru. Yine kolay başlar, kolay biter.'
+      ],
+      veli: [
+        'Sınav Provası 30 yerine 60 soru. Zorlanılan türlerden (en çok 5) üçer soru gelir, bütün türler en az bir kez çıkar.'
+      ]
+    },
+    {
       no: '3.9', tarih: '2026-12-27', baslik: 'Sınav Provası', pr: [],
       cocuk: [
         'Yeni: Sınav Provası. Deneme penceresinin en üstünde. 30 soru, sana göre seçildi. Kolay başlar, kolay biter.'

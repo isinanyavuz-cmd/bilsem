@@ -113,7 +113,7 @@
   const DENEME_UZAK = 1;   // 2026-12-13: her gün
   const PROVA_ARA = 1;
   const PROVA_GUN = 21;
-  const PROVA_N = 30, PROVA_ZAYIF = 5;   // Sınav Provası: soru sayısı; iki kez sorulan zorlanılan tür sayısı (Store.provaPlan)
+  const PROVA_N = 60, PROVA_ZAYIF = 5;   // Sınav Provası: soru sayısı; ağırlık verilen zorlanılan tür sayısı (Store.provaPlan)
   const SON_GUN = 0;            // 2026-12-17: yalnız sınav günü deneme yok (önce son 3 gün)
   const GUN_DK = 30;            // zorunlu günlük çalışma süresi, dakika (Sinan 2026-12-12: yol erken biterse süre dolana kadar ek görev)
   /* Yalnız deneme (Sinan 2026-12-22: "Günün Görevi kısmını görünürden kaldır, denemeyi ön plana al; her gün yarım saat
@@ -911,22 +911,24 @@
       }).filter((x) => x.n >= 3 && (x.acc < 0.8 || x.sn >= 40))
         .sort((a, b) => (1 - b.acc + Math.min(b.sn, 60) / 200) - (1 - a.acc + Math.min(a.sn, 60) / 200)).slice(0, PROVA_ZAYIF);
     },
-    /* Provanın soruları: PROVA_N (30). Zorlanılan her türden 2 soru (kendi kademesi ve bir altı); bütün asıl türler en az bir kez;
-       kalan yerler en uzun süredir görülmeyen türlerden. İlk 3 soru iyi bilinen türlerden Kolay (ısınma), son 2 soru iyi bilinen
+    /* Provanın soruları: PROVA_N (60). Zorlanılan her türden 3 soru (biri bir alt kademeden); bütün asıl türler en az bir kez;
+       kalan yerler en uzun süredir görülmeyen türlerden (liste baştan döner, çoğu tür iki kez gelir). İlk 3 soru iyi bilinen türlerden Kolay (ısınma), son 2 soru iyi bilinen
        türlerden Orta (güvenle bitsin); arası kolaydan zora. Güçlü türler sınavdaki gibi Orta ve Zor karışık gelir. */
     provaPlan(rng) {
       const zayif = this.provaZayif().map((x) => x.id), last = this.lastSeen(), top = Bilsem.TOP || 3;
       const kademe = (id) => { const l = this.data.cats[id] ? this.level(id) : null; return l ? l.level : 1; };
       const orta = [];
-      zayif.forEach((id) => { const l = kademe(id); orta.push({ type: id, level: Math.max(1, l - 1) }, { type: id, level: l }); });
+      zayif.forEach((id) => { const l = kademe(id); orta.push({ type: id, level: Math.max(1, l - 1) }, { type: id, level: l }, { type: id, level: l }); });
       const eski = (ids) => rng.shuffle(ids).sort((a, b) => (last[a] || 0) - (last[b] || 0));
       const kalan = Bilsem.CATS.filter((c) => zayif.indexOf(c.id) < 0);
-      const diger = eski(kalan.filter((c) => c.core).map((c) => c.id)).concat(eski(kalan.filter((c) => !c.core).map((c) => c.id))).slice(0, PROVA_N - orta.length);
+      const diger = eski(kalan.filter((c) => c.core).map((c) => c.id)).concat(eski(kalan.filter((c) => !c.core).map((c) => c.id))), yer = PROVA_N - orta.length;
+      const ek = [];   // liste yetmezse baştan döner
+      while (diger.length + ek.length < yer) ek.push(diger[ek.length % diger.length]);
       /* Isınma ve bitiş: seviyesi en yüksek, eşitlikte en hızlı çözülen türler */
       const puan = {};
       diger.forEach((id) => { const l = this.data.cats[id] ? this.level(id) : null; puan[id] = (l ? l.theta : 0) - this.hiz(id) / 1000; });
       const iyi = diger.slice().sort((a, b) => puan[b] - puan[a]), bas = iyi.slice(0, 3), son = iyi.slice(3, 5);
-      rng.shuffle(diger.filter((id) => bas.indexOf(id) < 0 && son.indexOf(id) < 0)).forEach((id, i) => {
+      rng.shuffle(diger.filter((id) => bas.indexOf(id) < 0 && son.indexOf(id) < 0).concat(ek)).forEach((id, i) => {
         const l = kademe(id);
         orta.push({ type: id, level: l === top && i % 3 === 0 ? top - 1 : l });
       });
@@ -934,7 +936,8 @@
       let seq = null;
       for (let t = 0; t < 200; t++) {
         seq = rng.shuffle(orta).sort((a, b) => a.level - b.level);
-        if (seq.every((x, i) => !i || x.type !== seq[i - 1].type)) break;
+        const ids = [bas[2]].concat(seq.map((x) => x.type), son[0]);
+        if (ids.every((id, i) => !i || id !== ids[i - 1])) break;
       }
       return bas.map((id) => ({ type: id, level: 1 })).concat(seq, son.map((id) => ({ type: id, level: Math.min(2, Math.max(1, kademe(id))) })));
     },
