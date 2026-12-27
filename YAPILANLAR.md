@@ -3,6 +3,18 @@
 Uygulamada yapılan işlerin kısa kaydı, en yenisi üstte. Her maddenin yanında hangi öneriye dayandığı yazar
 (kimlikler araştırma raporundan: M-, S-, T-, Y-, E-).
 
+## 2026-12-27
+
+Sınav Provası (Sürüm 3.9): deneme penceresinin en üstünde, çocuğun son cevaplarına göre seçilen 30 soru.
+
+- `Store.provaZayif`: son 10 cevapta (Usta hariç, en az 3 cevap) doğruluğu %80'in altında ya da süre ortancası 40 sn ve üstü
+  olan türler, en çok 5.
+- `Store.provaPlan`: bu türlerden ikişer soru (kendi kademesi ve bir altı), bütün asıl türler en az bir kez, kalan yerler en uzun
+  süredir görülmeyenlerden. İlk 3 soru Kolay ısınma, son 2 soru iyi bilinen türlerden; arası kolaydan zora.
+- Deneme gibi oynanır ve yazılır (süre, Telafi Turu, deneme listesi). Sınava 7 gün ya da daha az varken, tarih girilmemişken de,
+  önerilen seçenek budur. Veli panelinde "Deneme sınavları" kartı ağırlık verilen türleri yazar.
+- 30 dakika kuralı değişmedi. Eşikler (%80, 40 sn) gerçek kayıtla ayarlanmadı. Testler: `tests/prova.test.js`.
+
 ## 2026-12-24
 
 Yapılan Usta turları mor kalır (Sürüm 3.8). Sürüm 3.7 etiketi yalnız Usta sırasının kaydına bağlamış, önceden yapılmış turları

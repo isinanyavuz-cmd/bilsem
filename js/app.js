@@ -286,6 +286,8 @@
     const specs = types.map((t, k) => ({ type: t, level: level || B.Exam.examLevel(k, ex.n) }));   // seçilmediyse kolaydan zora
     begin({ mode: 'exam', exam: i, fixed: level || 0, deadline: 0, left: EXAM_Q_SEC, items: makeItems(specs) });
   }
+  /* Sınav Provası (2026-12-27): 30 soru, türler ve kademeler çocuğun son cevaplarına göre (Store.provaPlan). Deneme gibi oynanır ve yazılır. */
+  function startProva() { begin({ mode: 'exam', prova: true, fixed: 0, deadline: 0, left: EXAM_Q_SEC, items: makeItems(Store.provaPlan(rng)) }); }
   /* Uyarlanır tur: türdeki son 10 cevaba göre 2-2-1 / 1-2-2 / 1-1-3 (B.practiceSpecs) */
   const catRecent = (id) => (Store.data.cats[id] && Store.data.cats[id].recent) || [];
   const practiceSpecs = (id, n) => B.practiceSpecs(id, n, catRecent(id));
@@ -548,6 +550,13 @@
   const fmtGun = (k) => { const p = k.split('-').map(Number); return p[2] + ' ' + AYLAR[p[1] - 1]; };
   const denemeSiklik = () => ({ 7: 'Haftada bir', 6: 'Altı günde bir', 3: 'Üç günde bir', 2: 'İki günde bir' }[Store.denemeAra()] || 'Her gün');
   /* Veli panelindeki sınav günü satırı: kalan gün ve o dönemin deneme sıklığı */
+  /* Veli paneli: Sınav Provası şu an hangi türlere ağırlık verir, neden */
+  function provaNotu() {
+    const z = Store.provaZayif();
+    return '<p class="note"><b>Sınav Provası (' + U.PROVA_N + ' soru):</b> ' + (z.length
+      ? 'son cevaplara göre şu türlerden ikişer soru gelir: ' + z.map((x) => B.catById(x.id).name + ' (son ' + x.n + ' cevapta %' + pct(Math.round(x.acc * x.n), x.n) + ', ' + Math.round(x.sn) + ' sn)').join(', ') + '.'
+      : 'son cevaplarda belirgin zorlanılan tür yok; sorular bütün konulara dağılır.') + '</p>';
+  }
   function sinavNotu() {
     const G = Store.sinavKalan();
     if (G == null) return 'girilirse deneme sıklığı sınava göre ayarlanır';
@@ -1027,7 +1036,7 @@
       const tk = ses.items.filter((it) => it.tekrar).length;
       sub = 'Günün görevi' + (ses.fixed ? ' (' + B.LEVEL_NAMES[ses.fixed] + ')' : '') + ' tamamlandı.' + (tk ? ' ' + tk + ' tekrar sorusu vardı.' : '') + ' ' + weekText();
     } else {
-      sub = EXAMS[ses.exam].name + ' · ' + (ses.fixed ? B.LEVEL_NAMES[ses.fixed] : 'karışık kademe') + ' · ' + r.blank + ' boş · süre ' + fmtTime(r.sec);
+      sub = (ses.prova ? 'Sınav Provası' : EXAMS[ses.exam].name) + ' · ' + (ses.prova ? 'sana göre seçildi' : ses.fixed ? B.LEVEL_NAMES[ses.fixed] : 'karışık kademe') + ' · ' + r.blank + ' boş · süre ' + fmtTime(r.sec);
     }
     let html = '<div class="page result result-2col"><div class="res-main"><div class="result-art">' + enes(p >= 0.7 ? 'sevinc' : p >= 0.5 ? 'selam' : 'dusun') + (p >= 0.9 ? KUPA : '') + '</div><h1>' + title + '</h1>';
     if (ses.usta) html += '<div class="usta-sonuc' + (r.ok >= B.ustaNeed(r.total) ? ' on' : '') + '">' + TAC + '</div>';
@@ -1235,7 +1244,7 @@
         ? '<div class="table-wrap"><table><thead><tr><th>Tarih</th><th class="num">Soru</th><th class="num">Doğru</th><th class="num">Boş</th><th class="num">Süre</th></tr></thead><tbody>' +
           exams.map((e) => '<tr><td>' + e.date.split('-').reverse().join('.') + '</td><td class="num">' + e.n + '</td><td class="num">' + e.ok + ' (%' + pct(e.ok, e.n) + ')</td><td class="num">' + e.blank + '</td><td class="num">' + fmtTime(e.sec) + '</td></tr>').join('') +
           '</tbody></table></div>'
-        : '<p class="note">Henüz deneme sınavı çözülmedi.</p>') + '</div>' +
+        : '<p class="note">Henüz deneme sınavı çözülmedi.</p>') + provaNotu() + '</div>' +
       '<div class="card"><h2>Sayı Hafızası</h2>' +
       '<div class="table-wrap"><table><thead><tr><th>Düzey</th>' + Span.MODES.map((m) => '<th class="num">' + m.short + '</th>').join('') + '</tr></thead><tbody>' +
       Span.LEVELS.map((l) => '<tr><td>' + l.name + '</td>' + Span.MODES.map((m) => { const v = Store.data.span.best[l.id][m.id]; return '<td class="num">' + (v ? v + ' basamak' : '—') + '</td>'; }).join('') + '</tr>').join('') +
@@ -1331,8 +1340,11 @@
       /* 2026-12-22 (yalnız deneme): günün işi 30 dakika deneme. Kalan süre başta yazar; önerilen uzunluk kalan süreye göre
          (soru başına ortalama yarım dakika sayılır: 10 dakikaya kadar 20, 20 dakikaya kadar 40, daha çoksa 60 soru). */
       const dn = Store.gunDenemesiBekliyor(), lv = sheet.level || 0, yy = Store.yol(), kdk = yy.yalniz && dn ? kalanDk(yy) : 0;
-      const oner = !dn ? -1 : !yy.yalniz ? TAM : Math.max(0, EXAMS.findIndex((e) => e.n / 2 >= kdk));
-      body = '<div class="sheet-head"><div><h2>' + (dn ? 'Bugünün denemesi' : 'Deneme Sınavı') + '</h2><p>' + (kdk ? 'Bugün ' + kdk + ' dakika daha deneme çözeceksin. ' : '') + 'Önce kademeyi, sonra soru sayısını seç.</p></div>' + closeBtn + '</div>' +
+      /* Sınava bir hafta ya da daha az varken (ya da tarih girilmemişken) önerilen Sınav Provası'dır */
+      const G = Store.sinavKalan(), provaOner = dn && (G == null || (G > 0 && G <= 7));
+      const oner = !dn || provaOner ? -1 : !yy.yalniz ? TAM : Math.max(0, EXAMS.findIndex((e) => e.n / 2 >= kdk));
+      body = '<div class="sheet-head"><div><h2>' + (dn ? 'Bugünün denemesi' : 'Deneme Sınavı') + '</h2><p>' + (kdk ? 'Bugün ' + kdk + ' dakika daha deneme çözeceksin. ' : '') + 'Sınav Provası\'nı çöz ya da kademeyi ve soru sayısını kendin seç.</p></div>' + closeBtn + '</div>' +
+        '<div class="levels"><button type="button" class="level' + (provaOner ? ' rec' : '') + '" data-act="prova"><span>Sınav Provası<small>' + U.PROVA_N + ' soru · sana göre seçildi · en fazla ' + U.PROVA_N + ' dakika</small></span></button></div>' +
         '<div class="set-row"><span>Kademe</span><span class="seg">' + [0].concat(B.LEVELS).map((l) =>
           '<button type="button" class="' + (l === lv ? 'on' : '') + '" data-act="exam-level" data-level="' + l + '" aria-pressed="' + (l === lv) + '">' + (l ? B.LEVEL_NAMES[l] : 'Karışık') + '</button>').join('') + '</span></div>' +
         '<p class="tip">' + (lv ? 'Bütün sorular <b>' + B.LEVEL_NAMES[lv] + '</b> kademesinden gelir.' : '<b>Karışık:</b> sorular kolaydan zora doğru sıralanır.') + '</p><div class="levels">' +
@@ -1559,6 +1571,7 @@
       const i = Number(el.dataset.i);
       startExam(i, sheet.level || 0);   // 2026-12-21: günün denemesinde de uzunluk ve kademe serbest
     },
+    prova() { startProva(); },
     pick(el) { pick(Number(el.dataset.i)); },
     rakam(el) { seritYaz(String(el.dataset.d).slice(0, 1)); },
     'rakam-sil'() { seritYaz('sil'); },
@@ -1925,5 +1938,5 @@
   render();   // hesap durumu gelene kadar "Yükleniyor"; giriş yoksa giriş ekranı
 
   // otomatik denetimler için
-  window.BilsemApp = { startPractice: startPractice, startDaily: startDaily, startExam: startExam, startSpan: spanStart, state: () => ({ view: view, ses: ses, span: span, sheet: sheet }) };
+  window.BilsemApp = { startPractice: startPractice, startDaily: startDaily, startExam: startExam, startProva: startProva, startSpan: spanStart, state: () => ({ view: view, ses: ses, span: span, sheet: sheet }) };
 })();

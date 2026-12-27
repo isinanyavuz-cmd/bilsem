@@ -113,6 +113,7 @@
   const DENEME_UZAK = 1;   // 2026-12-13: her gün
   const PROVA_ARA = 1;
   const PROVA_GUN = 21;
+  const PROVA_N = 30, PROVA_ZAYIF = 5;   // Sınav Provası: soru sayısı; iki kez sorulan zorlanılan tür sayısı (Store.provaPlan)
   const SON_GUN = 0;            // 2026-12-17: yalnız sınav günü deneme yok (önce son 3 gün)
   const GUN_DK = 30;            // zorunlu günlük çalışma süresi, dakika (Sinan 2026-12-12: yol erken biterse süre dolana kadar ek görev)
   /* Yalnız deneme (Sinan 2026-12-22: "Günün Görevi kısmını görünürden kaldır, denemeyi ön plana al; her gün yarım saat
@@ -899,6 +900,44 @@
          kaydına da yazılır (dn), rozet sayımı (Odul.summary) kalıcı kayda bakar. */
       if (sum && gunMu(sum.date)) { const d = this.day(sum.date); d.dn = (d.dn || 0) + 1; }
     },
+    /* Sınav Provası (2026-12-27): türlerin şimdiki durumu.
+       Her türde son 10 cevaba bakılır; Usta cevapları (4. kademe) sayılmaz, prova Usta sormaz. En az 3 cevap varken doğruluğu
+       %80'in altında ya da süre ortancası 40 sn ve üstü (sınır 60 sn) olan tür zorlanılan türdür. Dönen: zorlanılan türler, en
+       zorlanılan önce, en çok PROVA_ZAYIF: [{ id, n, acc, sn }]. */
+    provaZayif() {
+      return Bilsem.CATS.map((c) => {
+        const h = ((this.data.cats[c.id] || {}).hist || []).filter((x) => x[0] <= 3).slice(-10), sn = h.map((x) => x[2]).sort((a, b) => a - b);
+        return { id: c.id, n: h.length, acc: h.length ? h.filter((x) => x[1]).length / h.length : 1, sn: h.length ? sn[Math.floor(sn.length / 2)] : 0 };
+      }).filter((x) => x.n >= 3 && (x.acc < 0.8 || x.sn >= 40))
+        .sort((a, b) => (1 - b.acc + Math.min(b.sn, 60) / 200) - (1 - a.acc + Math.min(a.sn, 60) / 200)).slice(0, PROVA_ZAYIF);
+    },
+    /* Provanın soruları: PROVA_N (30). Zorlanılan her türden 2 soru (kendi kademesi ve bir altı); bütün asıl türler en az bir kez;
+       kalan yerler en uzun süredir görülmeyen türlerden. İlk 3 soru iyi bilinen türlerden Kolay (ısınma), son 2 soru iyi bilinen
+       türlerden Orta (güvenle bitsin); arası kolaydan zora. Güçlü türler sınavdaki gibi Orta ve Zor karışık gelir. */
+    provaPlan(rng) {
+      const zayif = this.provaZayif().map((x) => x.id), last = this.lastSeen(), top = Bilsem.TOP || 3;
+      const kademe = (id) => { const l = this.data.cats[id] ? this.level(id) : null; return l ? l.level : 1; };
+      const orta = [];
+      zayif.forEach((id) => { const l = kademe(id); orta.push({ type: id, level: Math.max(1, l - 1) }, { type: id, level: l }); });
+      const eski = (ids) => rng.shuffle(ids).sort((a, b) => (last[a] || 0) - (last[b] || 0));
+      const kalan = Bilsem.CATS.filter((c) => zayif.indexOf(c.id) < 0);
+      const diger = eski(kalan.filter((c) => c.core).map((c) => c.id)).concat(eski(kalan.filter((c) => !c.core).map((c) => c.id))).slice(0, PROVA_N - orta.length);
+      /* Isınma ve bitiş: seviyesi en yüksek, eşitlikte en hızlı çözülen türler */
+      const puan = {};
+      diger.forEach((id) => { puan[id] = (this.data.cats[id] ? this.level(id).theta : 0) - this.hiz(id) / 1000; });
+      const iyi = diger.slice().sort((a, b) => puan[b] - puan[a]), bas = iyi.slice(0, 3), son = iyi.slice(3, 5);
+      rng.shuffle(diger.filter((id) => bas.indexOf(id) < 0 && son.indexOf(id) < 0)).forEach((id, i) => {
+        const l = kademe(id);
+        orta.push({ type: id, level: l === top && i % 3 === 0 ? top - 1 : l });
+      });
+      /* Kolaydan zora; aynı kademede sıra karışık. Art arda aynı tür gelmez (olmazsa son karışım kalır). */
+      let seq = null;
+      for (let t = 0; t < 200; t++) {
+        seq = rng.shuffle(orta).sort((a, b) => a.level - b.level);
+        if (seq.every((x, i) => !i || x.type !== seq[i - 1].type)) break;
+      }
+      return bas.map((id) => ({ type: id, level: 1 })).concat(seq, son.map((id) => ({ type: id, level: Math.min(2, Math.max(1, kademe(id))) })));
+    },
     /* Telafi Turu: biten denemenin yanlışlarından bekleyen soru listesini yazar (yeni yanlışlar önce, önceki bekleyenler arkada).
        Yalnız "yalnız deneme" programında ve sınav günü dışında. Dönen: bekleyen soru sayısı. */
     telafiYaz(yanlis, today) {
@@ -1119,7 +1158,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { GUN_DK: GUN_DK, YALNIZ_DENEME: true, TELAFI_MAX: TELAFI_MAX, TELAFI_TUR: TELAFI_TUR, telafiSpecs: telafiSpecs, TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge, OLAY_MAX: OLAY_MAX, OLAY_GUN: OLAY_GUN, olayDuzen: olayDuzen };
+  Bilsem.StoreUtil = { GUN_DK: GUN_DK, YALNIZ_DENEME: true, TELAFI_MAX: TELAFI_MAX, TELAFI_TUR: TELAFI_TUR, telafiSpecs: telafiSpecs, TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, PROVA_N: PROVA_N, PROVA_ZAYIF: PROVA_ZAYIF, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge, OLAY_MAX: OLAY_MAX, OLAY_GUN: OLAY_GUN, olayDuzen: olayDuzen };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);

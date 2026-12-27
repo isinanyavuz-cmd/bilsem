@@ -20,6 +20,17 @@
 
   const NOTLAR = [
     {
+      no: '3.9', tarih: '2026-12-27', baslik: 'Sınav Provası', pr: [],
+      cocuk: [
+        'Yeni: Sınav Provası. Deneme penceresinin en üstünde. 30 soru, sana göre seçildi. Kolay başlar, kolay biter.'
+      ],
+      veli: [
+        'Deneme penceresine "Sınav Provası" eklendi: 30 soru, soru başına en fazla 60 saniye. Sorular çocuğun son cevaplarına göre seçilir.',
+        'Son 10 cevabında doğruluğu %80\'in altında kalan ya da sorusu 40 saniye ve üstü süren türlerden (en çok 5 tür) ikişer soru gelir; kalan sorular öbür konulara dağılır.',
+        'Başta 3 Kolay ısınma sorusu, sonda iyi bildiği türlerden 2 soru vardır. Hangi türlere ağırlık verildiği veli panelinde "Deneme sınavları" kartında yazar.'
+      ]
+    },
+    {
       no: '3.8', tarih: '2026-12-24', baslik: 'Yapılan Usta turları mor kalır', pr: [],
       cocuk: [
         'Yaptığın Usta turları yine mor "Usta". Yarım kalanlar beyaz "Usta turu açık" yazar; bitirince mor olur.'
