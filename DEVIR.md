@@ -47,7 +47,7 @@ JavaScript; derleme yok. Sorular havuzdan gelmez, tohumlu üreteçlerle üretili
 
 | | |
 |---|---|
-| Sürüm | **3.9 · kod `8ac9190`** (ana sayfanın altında yazar) |
+| Sürüm | **3.9 · kod `632d710`** (ana sayfanın altında yazar) |
 | `main` | Son kod değişikliği Sürüm 3.9 (Sınav Provası) |
 | Testler | 444 test: 441 geçti, 3 atlandı (atlananlar eskiden beri), 27 Aralık'ta çalıştırıldı |
 | Yayın | `main` için son "Testler" ve Pages çalışmaları başarılı. Canlı sayfa bulut ortamından açılamıyor, gözle bakılmadı |

@@ -46,6 +46,7 @@ test('prova: 30 soru, zorlanılan türlerden ikişer, bütün asıl türler, kol
 
 test('hiç kaydı olmayan çocukta da çalışır: 30 ayrı tür, Kolay', () => {
   S.data = U.blank();
+  B.CATS.forEach((c) => S.cat(c.id));   // veli paneli açılınca çözülmemiş türlere de boş kayıt açılır
   const p = S.provaPlan(new B.RNG(3));
   assert.strictEqual(new Set(p.map((x) => x.type)).size, 30);
   assert.ok(p.every((x) => x.level === 1));

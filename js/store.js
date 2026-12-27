@@ -924,7 +924,7 @@
       const diger = eski(kalan.filter((c) => c.core).map((c) => c.id)).concat(eski(kalan.filter((c) => !c.core).map((c) => c.id))).slice(0, PROVA_N - orta.length);
       /* Isınma ve bitiş: seviyesi en yüksek, eşitlikte en hızlı çözülen türler */
       const puan = {};
-      diger.forEach((id) => { puan[id] = (this.data.cats[id] ? this.level(id).theta : 0) - this.hiz(id) / 1000; });
+      diger.forEach((id) => { const l = this.data.cats[id] ? this.level(id) : null; puan[id] = (l ? l.theta : 0) - this.hiz(id) / 1000; });
       const iyi = diger.slice().sort((a, b) => puan[b] - puan[a]), bas = iyi.slice(0, 3), son = iyi.slice(3, 5);
       rng.shuffle(diger.filter((id) => bas.indexOf(id) < 0 && son.indexOf(id) < 0)).forEach((id, i) => {
         const l = kademe(id);
