@@ -47,8 +47,8 @@ JavaScript; derleme yok. Sorular havuzdan gelmez, tohumlu üreteçlerle üretili
 
 | | |
 |---|---|
-| Sürüm | **3.11** (kod ana sayfanın altında yazar) |
-| `main` | Son kod değişikliği Sürüm 3.11 (İkinci aşama bölümü) |
+| Sürüm | **3.12** (kod ana sayfanın altında yazar) |
+| `main` | Son kod değişikliği Sürüm 3.12 (Günün işi ikinci aşama) |
 | Testler | 444 test: 441 geçti, 3 atlandı (atlananlar eskiden beri), 27 Aralık'ta çalıştırıldı |
 | Yayın | `main` için son "Testler" ve Pages çalışmaları başarılı. Canlı sayfa bulut ortamından açılamıyor, gözle bakılmadı |
 | Zamanlanmış iş | yok |
@@ -61,9 +61,13 @@ Araştırma ve tasarım [docs/ikinci-asama.md](docs/ikinci-asama.md)'de.
   Seviye, deneme planı, planlı tekrar, bilet ve günün işi etkilenmez.
 - Dinleme etkinlikleri (`q.dinle`) metni tarayıcının sesli okumasıyla bir kez okur; ses yoksa yazıyla gösterir.
   Gerçek tablette ses denenmedi (bulut ortamında ses yok).
-- Günün programı değişmedi: hâlâ 30 dakika deneme. İkinci aşamaya göre değiştirmek Sinan'ın kararı (soruldu).
+- **Günün programı (Sürüm 3.12, Sinan 2 Ocak 2027):** günün işi 3 ayrı ikinci aşama etkinliği (`Store.ikiGun`,
+  `days[gün].ik`). Anahtar `StoreUtil.IKI_PROGRAM` (`js/store.js`, şimdi `true`); `false` yapılınca aşağıdaki yalnız
+  deneme programı aynen geri gelir. Deneme isteğe bağlı, Telafi Turu yok. Birinci aşama bölümleri günün işi bitince açılır.
+- Uygulama ikinci aşama ekranıyla açılır; birinci aşama ayrı ekran, sayfanın altındaki düğmeyle gidilir (`asama`, `js/app.js`).
+- Testlerde `tests/load.js` bayrağı kapatır (eski program testleri aynen geçsin); yeni program `tests/ikinci-program.test.js`'te.
 
-**Günün programı (22 Aralık'tan beri):** 30 dakika deneme → Telafi Turu → sırayla Usta turları.
+**Önceki program (22 Aralık - 2 Ocak, `IKI_PROGRAM = false` iken):** 30 dakika deneme → Telafi Turu → sırayla Usta turları.
 
 - Anahtar: `StoreUtil.YALNIZ_DENEME` (`js/store.js`, şimdi `true`). `false` yapılınca eski program (Bugünün yolu, Günün
   Görevi) geri gelir. **Sınavdan sonra eski programa dönmek için bu bayrak yeter.**

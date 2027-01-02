@@ -20,6 +20,20 @@
 
   const NOTLAR = [
     {
+      no: '3.12', tarih: '2027-01-02', baslik: 'Günün işi ikinci aşama', pr: [],
+      cocuk: [
+        'Artık ilk açılan ekran İkinci Aşama. Bugünün işi en üstte: her gün 3 etkinlik.',
+        'Başla düğmesi sıradaki etkinliği açar. Üçünü bitirince bugünlük tamam.',
+        'Birinci Aşama bölümleri ve deneme, sayfanın altındaki düğmeyle açılır.'
+      ],
+      veli: [
+        'Uygulama ikinci aşama ekranıyla açılır. Birinci aşama (bölümler, Usta turları, deneme) ayrı bir ekrandır; sayfanın altındaki "Birinci Aşama" düğmesiyle gidilir.',
+        'Günün işi artık 3 ikinci aşama etkinliği (yaklaşık 15 dakika). Uygulama sıradakini kendisi önerir: her gün biri dinleme etkinliği, uzun süredir oynanmayanlar önce. Aynı etkinlik günde bir kez sayılır.',
+        'Günlük 30 dakika deneme ve Telafi Turu zorunluluğu kalktı. Deneme her zaman açık ve isteğe bağlıdır.',
+        'Birinci aşamanın bölümleri ve Usta turları günün 3 etkinliği bitince açılır; veli panelinden "Günlük yönlendirme" kapatılırsa hep açık kalır.'
+      ]
+    },
+    {
       no: '3.11', tarih: '2027-01-02', baslik: 'İkinci aşama bölümü', pr: [],
       cocuk: [
         'Yeni bölüm: İkinci Aşama. Ana sayfada, en üstte. Burada dinler, aklında tutar ve sözle düşünürsün.',

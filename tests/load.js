@@ -20,4 +20,7 @@ require('../js/seviye.js');
 require('../js/analiz.js');
 const B = require('../js/store.js');
 require('../js/odul.js');
+// Günlük program testleri önceki programları (yalnız deneme, Bugünün yolu) dener; ikinci aşama programı
+// tests/ikinci-program.test.js'te açılıp denenir. Yayındaki değer js/store.js'te true'dur (aynı test denetler).
+B.StoreUtil.IKI_PROGRAM = false;
 module.exports = B;
