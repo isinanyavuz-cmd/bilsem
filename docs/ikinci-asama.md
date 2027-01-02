@@ -74,7 +74,8 @@ Yapılmaması gerekenler: "çıkmış soru" paketleri satın almak; çocuğa öl
 
 Kod: `js/ikinci.js` (üreteçler, `Bilsem.GEN2`, `Bilsem.IKI`), `js/ikinci-veri.js` (kelime ve bilgi havuzu), `js/app.js` (ekranlar), `js/store.js` (`data.iki`), testler `tests/ikinci.test.js`.
 
-- Ana sayfada, günün işinin hemen altında, her zaman açık bir bölüm. Kilit, sıra ve günlük zorunluluk yoktur.
+- Uygulama ikinci aşama ekranıyla açılır; birinci aşama ayrı bir ekrandır ve düğmeyle gidilir.
+- Günün işi 3 ayrı etkinliktir (`StoreUtil.IKI_PROGRAM`, `Store.ikiGun`): biri dinleme grubundan, uzun süredir oynanmayanlar önce. Deneme isteğe bağlıdır.
 - Birinci aşamanın tür listesine (`B.CATS`, `B.GEN`) girmez; cevaplar `data.iki` altında ayrı tutulur. Seviye, deneme planı, planlı tekrar ve bilet hesabı etkilenmez. Yıldızlar toplam yıldıza eklenir.
 - On etkinlik, dört grup:
   - Dinle ve aklında tut: Sesli Sayılar, Dinle Hatırla, Söyleneni Yap. Metin tarayıcının sesli okuma özelliğiyle bir kez okunur; ses yoksa yazıyla gösterilir.

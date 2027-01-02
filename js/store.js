@@ -154,6 +154,12 @@
      (days[gün].ds). Bugünün yolu (ısınma, durak 2/3, ek görev) silinmedi, gizlendi: StoreUtil.YALNIZ_DENEME = false
      eski programı geri getirir (eski programın testleri böyle çalışır). */
   const yalnizDeneme = () => Bilsem.StoreUtil.YALNIZ_DENEME !== false;
+  /* İkinci aşama programı (Sinan 2027-01-02: "ikinci aşama günün işi olsun"): günün işi IKI_GUN_N ayrı ikinci aşama
+     etkinliği (days[gün].ik). Deneme, Telafi Turu ve süre zorunluluğu yok; deneme isteğe bağlı açık kalır. Birinci aşamanın
+     bölümleri ve Usta turları günün işi bitince açılır (yönlendirme ayarı kapalıysa hep açık).
+     StoreUtil.IKI_PROGRAM = false yapılınca önceki program (yalnız deneme) aynen geri gelir. */
+  const IKI_GUN_N = 3;
+  const ikiProgram = () => Bilsem.StoreUtil.IKI_PROGRAM === true;
   /* Telafi Turu (Sinan 2026-12-22: "deneme çözüldükten sonra da yanlış yaptığı sorularla ilgili bölümden sorular gelecek, bir adı
      olsun"): biten denemede yanlış ya da boş kalan her soru için aynı türden, aynı kademeden YENİ bir soru. En çok TELAFI_MAX soru,
      tür başına en çok TELAFI_TUR; en çok yanlış yapılan tür önce. yanlis: [[tür, kademe], ...] deneme sırasıyla. Saf. */
@@ -460,6 +466,8 @@
       if (tur) base.tur = tur;
       if (o.y2 || n.y2) base.y2 = n.y2 || o.y2;   // bugünün yolu: biten durak iki cihazda da bitmiş sayılır
       if (o.y3 || n.y3) base.y3 = n.y3 || o.y3;
+      const ik = (Array.isArray(o.ik) ? o.ik : []).concat(Array.isArray(n.ik) ? n.ik : []).filter((v, i, a) => typeof v === 'string' && a.indexOf(v) === i);
+      if (ik.length) base.ik = ik;   // günün ikinci aşama etkinlikleri: iki cihazın birleşimi
       if (o.ku || n.ku) base.ku = 1;   // Karışık Usta o gün oynandı: hafta işareti iki cihazda da korunur
       const ek = Math.max(o.ek || 0, n.ek || 0);
       if (ek) { const son = (n.ek || 0) >= (o.ek || 0) ? n.ekSon : o.ekSon; base.ek = ek; base.ekSon = son; }   // base n'nin kendisi olabilir: sonu önce seç   // süre dolana kadar biten ek görevler
@@ -634,6 +642,32 @@
       return true;
     },
     /* ---------- ikinci aşama etkinlikleri (kayıt: data.iki, yukarıda normIki) ---------- */
+    /* Günün işi (ikinci aşama programı): bugün bitirilen ayrı etkinlikler ve sıradaki öneriler.
+       Öneri: bugün oynanmamışlar, en uzun süredir oynanmayan önce; bugün "dinle" grubundan hiç yoksa ilk öneri oradan;
+       sonra bugün hiç çalışılmamış gruplar öne alınır. Dönen: { hedef, yapilan: [id], n, bitti, oner: [id] } */
+    ikiGun(today) {
+      today = today || dayKey();
+      const d = this.data.days[today], L = Bilsem.IKI || [];
+      const yapilan = (d && Array.isArray(d.ik) ? d.ik : []).filter((id, i, a) => L.some((c) => c.id === id) && a.indexOf(id) === i);
+      const k = (this.data.iki && this.data.iki.cats) || {}, at = (id) => (k[id] && k[id].at) || 0;
+      const havuz = L.filter((c) => yapilan.indexOf(c.id) < 0).map((c, i) => ({ c: c, i: i })).sort((a, b) => at(a.c.id) - at(b.c.id) || a.i - b.i).map((x) => x.c);
+      const grup = new Set(yapilan.map((id) => L.find((c) => c.id === id).grup)), oner = [];
+      const al = (c) => { oner.push(c.id); grup.add(c.grup); havuz.splice(havuz.indexOf(c), 1); };
+      const dinle = havuz.find((c) => c.grup === 'dinle');
+      if (!grup.has('dinle') && dinle) al(dinle);
+      while (havuz.length) al(havuz.find((c) => !grup.has(c.grup)) || havuz[0]);
+      return { hedef: IKI_GUN_N, yapilan: yapilan, n: Math.min(IKI_GUN_N, yapilan.length), bitti: yapilan.length >= IKI_GUN_N, oner: oner };
+    },
+    /* Bir etkinlik turu (ya da Hızlı Eşleme oyunu) bitti: günün listesine yazılır. Aynı etkinlik günde bir kez sayılır. */
+    ikiBitir(id, today) {
+      if (!Bilsem.ikiById || !Bilsem.ikiById(id)) return false;
+      const d = this.day(today);
+      d.ik = Array.isArray(d.ik) ? d.ik : [];
+      this.ikiCat(id).at = Date.now();
+      if (d.ik.indexOf(id) >= 0) return false;
+      d.ik.push(id);
+      return true;
+    },
     ikiCat(id) {
       const k = this.data.iki = this.data.iki || ikiBlank();
       if (!k.cats[id]) k.cats[id] = { seen: 0, ok: 0, ms: 0, recent: [], yz: 0, at: 0 };
@@ -776,6 +810,7 @@
        2026-12-21 (Sinan): günün denemesinde de kademe ve soru sayısı seçilir; bugün bitirilen her deneme durağı kapatır. */
     gunDenemesiBekliyor(today) {
       today = today || dayKey();
+      if (ikiProgram()) return false;   // ikinci aşama programı: deneme isteğe bağlı
       if (yalnizDeneme()) return this.denemeAra(today) > 0 && this.denemeSure(today) < GUN_DK * 60;   // süre dolana kadar
       if ((this.data.exams || []).some((e) => e.date === today)) return false;
       const dd = this.denemeDurum(today);
@@ -789,6 +824,7 @@
       today = today || dayKey();
       if (this.data.settings.yonlendir === false) return null;
       if (!Object.keys(this.data.days).some((k) => k < today && worked(this.data.days, k))) return null;
+      if (ikiProgram()) return this.ikiGun(today).bitti ? null : 'iki';   // günün 3 etkinliği bitene kadar birinci aşama bölümleri bekler
       if (yalnizDeneme()) {   // 30 dakika deneme dolana ve Telafi Turu bitene kadar bölümler ve Usta turları bekler; Günün Görevi yok
         if (!this.denemeAra(today)) return null;
         return this.telafiBekleyen(today).length ? 'telafi' : this.gunDenemesiBekliyor(today) ? 'deneme' : null;
@@ -808,6 +844,12 @@
        Dönen: { duraklar: [{ id, is | secenek, tamam }], sira: ilk bitmemiş durak (yoksa -1), bitti } */
     yol(today) {
       today = today || dayKey();
+      if (ikiProgram()) {
+        /* İkinci aşama programı: durak yok, süre yok; gün IKI_GUN_N etkinlikle kapanır. sinavGunu: deneme isteğe bağlı
+           (ekranlar denemeyi zorunlu göstermesin). iki: günün durumu (ikiGun). */
+        const g = this.ikiGun(today);
+        return { duraklar: [], sira: -1, bitti: g.bitti, sure: 0, hedef: 0, kalan: 0, yalniz: true, sinavGunu: true, iki: g };
+      }
       if (yalnizDeneme()) {
         /* Yalnız deneme (2026-12-22): tek durak deneme; denemede geçen süre GUN_DK dakikayı bulunca gün tamam. Kaç deneme,
            hangi kademe, kaç soru: çocuk seçer. Sınav günü durak yok (deneme isteğe bağlı). Isınma, durak 2/3 ve ek görev yok. */
@@ -1017,7 +1059,7 @@
        Yalnız "yalnız deneme" programında ve sınav günü dışında. Dönen: bekleyen soru sayısı. */
     telafiYaz(yanlis, today) {
       today = today || dayKey();
-      if (!yalnizDeneme() || !this.denemeAra(today)) return 0;
+      if (ikiProgram() || !yalnizDeneme() || !this.denemeAra(today)) return 0;   // ikinci aşama programında Telafi Turu yok
       const liste = telafiSpecs((yanlis || []).concat(this.telafiBekleyen(today)));
       const d = this.day(today);
       if (liste.length) d.tf = liste; else delete d.tf;
@@ -1233,7 +1275,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { GUN_DK: GUN_DK, YALNIZ_DENEME: true, TELAFI_MAX: TELAFI_MAX, TELAFI_TUR: TELAFI_TUR, telafiSpecs: telafiSpecs, TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, PROVA_N: PROVA_N, PROVA_ZAYIF: PROVA_ZAYIF, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge, OLAY_MAX: OLAY_MAX, OLAY_GUN: OLAY_GUN, olayDuzen: olayDuzen, ikiBlank: ikiBlank, normIki: normIki, ikiBirles: ikiBirles };
+  Bilsem.StoreUtil = { GUN_DK: GUN_DK, YALNIZ_DENEME: true, IKI_PROGRAM: true, IKI_GUN_N: IKI_GUN_N, TELAFI_MAX: TELAFI_MAX, TELAFI_TUR: TELAFI_TUR, telafiSpecs: telafiSpecs, TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, PROVA_N: PROVA_N, PROVA_ZAYIF: PROVA_ZAYIF, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge, OLAY_MAX: OLAY_MAX, OLAY_GUN: OLAY_GUN, olayDuzen: olayDuzen, ikiBlank: ikiBlank, normIki: normIki, ikiBirles: ikiBirles };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);

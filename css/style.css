@@ -1386,3 +1386,23 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .rehber ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 15.5px; }
 @media (prefers-reduced-motion: reduce) { .dinle-kulak.on .dalga { animation: none; opacity: .8; } }
 .page.dinle .quiz-top, .page.hiz .quiz-top { width: 100%; }
+
+/* ikinci aşama programı: günün işi kartı ve aşama geçişi */
+.iki-adim { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.iki-adim li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line); font-size: 14px; font-weight: 700; color: var(--ink-soft); }
+.iki-adim li b { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-2); font: 800 15px/1 var(--font-display); color: var(--ink); }
+.iki-adim li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iki-adim li.sira { box-shadow: inset 0 0 0 2px var(--area); color: var(--ink); }
+.iki-adim li.sira b { background: var(--area); color: var(--surface); }
+.iki-adim li.tamam { background: var(--good-soft); box-shadow: inset 0 0 0 2px var(--good); color: var(--good-ink); }
+.iki-adim li.tamam b { background: var(--good); color: var(--surface); }
+@media (max-width: 520px) { .iki-adim { grid-template-columns: minmax(0, 1fr); } }
+.iki-kart { position: relative; }
+.iki-bugun { position: absolute; top: 8px; right: 8px; padding: 3px 8px; border-radius: 999px; background: var(--good-soft); color: var(--good-ink); font: 800 12px/1.2 var(--font-display); box-shadow: inset 0 0 0 1.5px var(--good); }
+.asama-gecis { margin-top: 18px; }
+.asama-btn { width: 100%; justify-content: space-between; text-align: left; padding: 14px 18px; min-height: 64px; }
+.asama-btn span { display: grid; gap: 2px; font: 800 19px/1.2 var(--font-display); }
+.asama-btn small { font: 700 14px/1.3 var(--font-body, inherit); color: var(--ink-soft); }
+.asama-btn svg { transform: rotate(180deg); flex: none; width: 24px; height: 24px; }
+.asama-geri { margin: 4px 0 10px; }
+.asama-geri svg { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
