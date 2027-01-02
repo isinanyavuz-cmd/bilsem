@@ -35,6 +35,7 @@
   let view = 'home';     // home | quiz | result | parent | span
   let ses = null;        // etkin oturum
   let span = null;       // etkin sayı hafızası oyunu
+  let hiz = null;        // etkin Hızlı Eşleme oyunu (ikinci aşama)
   let sheet = null;      // açık pencere
   let clock = null, memoT = null, trVoice = null, actx = null;
 
@@ -219,6 +220,47 @@
     } catch (e) { /* seslendirme yoksa geç */ }
   }
 
+  /* ---------- dinleme (ikinci aşama etkinlikleri, q.dinle) ---------- */
+  /* Parçaları sırayla sesli okur, aralarında `ara` ms bekler; bitince bitince(hata) çağrılır. Bitiş olayı gelmeyen
+     cihazda süre dolunca sıradaki parçaya geçilir. Ses hiç çalışmıyorsa (hata) uygulama metni yazıyla gösterir. */
+  let dinNo = 0, dinZ = null;
+  const sesVar = () => 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance !== 'undefined';
+  function dinDur() {
+    dinNo++;
+    clearTimeout(dinZ); dinZ = null;
+    try { if (sesVar()) window.speechSynthesis.cancel(); } catch (e) { /* önemli değil */ }
+  }
+  function soyle(parcalar, ara, bitince) {
+    dinDur();
+    const no = dinNo;
+    let i = 0, hata = false;
+    const sira = () => {
+      if (no !== dinNo) return;
+      if (i >= parcalar.length) { bitince(hata); return; }
+      const metin = parcalar[i++];
+      let gecti = false;
+      const son = () => { if (gecti || no !== dinNo) return; gecti = true; clearTimeout(dinZ); dinZ = setTimeout(sira, ara); };
+      try {
+        const u = new window.SpeechSynthesisUtterance(metin);
+        u.lang = 'tr-TR'; u.rate = 0.85;
+        if (trVoice) u.voice = trVoice;
+        u.onend = son;
+        u.onerror = () => { hata = true; son(); };
+        dinZ = setTimeout(son, 2500 + metin.length * 140);
+        window.speechSynthesis.speak(u);
+      } catch (e) { hata = true; son(); }
+    };
+    sira();
+  }
+  function dinBitti(it) {
+    if (!ses || cur() !== it || view !== 'quiz' || it.memoSeen) return;
+    dinDur();
+    it.memoSeen = true; it.din = '';
+    it.t0 = performance.now();
+    qClock();
+    render();
+  }
+
   /* ---------- oturum kurma ---------- */
   function makeItems(specs) {
     // tekrar engeli ve benzer soruları aralama core.js'de (B.makeRound); testler de aynı yolu kullanır
@@ -288,6 +330,16 @@
   }
   /* Sınav Provası (2026-12-27): 60 soru, türler ve kademeler çocuğun son cevaplarına göre (Store.provaPlan). Deneme gibi oynanır ve yazılır. */
   function startProva() { begin({ mode: 'exam', prova: true, fixed: 0, deadline: 0, left: EXAM_Q_SEC, items: makeItems(Store.provaPlan(rng)) }); }
+  /* İkinci aşama etkinliği (js/ikinci.js): bölüm turu gibi oynanır (cevap hemen görünür, ipucu ve açıklama var). Kilidi, günün işi
+     ve sırası yoktur; cevaplar birinci aşamanın kayıtlarına karışmaz (Store.ikiCevap). Hızlı Eşleme ayrı oyundur. */
+  const ikiKayit = (id) => (Store.data.iki && Store.data.iki.cats && Store.data.iki.cats[id]) || null;
+  function startIki(id) {
+    const c = B.ikiById(id);
+    if (!c) return;
+    if (c.oyun) { hizStart(); return; }
+    const k = ikiKayit(id);
+    begin({ mode: 'iki', cat: id, items: makeItems(B.practiceSpecs(id, Store.data.settings.qn, k ? k.recent : [])) });
+  }
   /* Uyarlanır tur: türdeki son 10 cevaba göre 2-2-1 / 1-2-2 / 1-1-3 (B.practiceSpecs) */
   const catRecent = (id) => (Store.data.cats[id] && Store.data.cats[id].recent) || [];
   const practiceSpecs = (id, n) => B.practiceSpecs(id, n, catRecent(id));
@@ -309,7 +361,7 @@
     const before = Store.todayTime(), after = Store.addTime(cozmeSuresi(ses.items) / 1000, ses.mode === 'exam');   // deneme süresi ayrıca birikir (günün 30 dakikası)
     return Math.floor(after / (MOLA_DK * 60)) > Math.floor(before / (MOLA_DK * 60)) ? Math.floor(after / 60) : 0;
   }
-  function stopTimers() { clearInterval(clock); clock = null; memoSil(); }
+  function stopTimers() { clearInterval(clock); clock = null; memoSil(); dinDur(); }
   /* Tek seferlik sayaç (hafıza resmi, sayı hafızası): sayfa gizlenince kalan süresiyle bekletilebilsin diye işi ve bitişi saklanır. */
   let memoFn = null, memoBitis = 0, gizliP = 0, gizliD = 0, memoKalan = 0;
   function memoSil() { clearTimeout(memoT); memoT = null; memoFn = null; }
@@ -337,7 +389,8 @@
     }
     if (span && span.t0) span.t0 += dp;
     if (span && span.bas) span.bas += dd;
-    if (memoFn) { const fn = memoFn; memoKur(fn, memoKalan); if (view === 'span' || view === 'quiz') render(); }
+    if (hiz && hiz.bas) hiz.bas += dp;
+    if (memoFn) { const fn = memoFn; memoKur(fn, memoKalan); if (view === 'span' || view === 'quiz' || view === 'hiz') render(); }
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) gizlen(); else gorun(); });
 
@@ -347,7 +400,8 @@
     if (ses.mode === 'exam') ses.left = EXAM_Q_SEC;
     const it = cur();
     if (it.intro) { it.example = it.example || introExample(it.q.type); render(); window.scrollTo(0, 0); return; }   // süre örnekten sonra başlar
-    if (it.q.memo && !it.memoSeen) memoKur(memoDone, it.q.memo.seconds * 1000);
+    if (it.q.dinle && !it.memoSeen) it.din = sesVar() ? 'bekle' : 'yazi';   // dinleme: çocuk başlatır (ses için dokunma gerekir), süre soru görününce başlar
+    else if (it.q.memo && !it.memoSeen) memoKur(memoDone, it.q.memo.seconds * 1000);
     else { it.t0 = performance.now(); qClock(); }
     render();
     window.scrollTo(0, 0);
@@ -397,7 +451,7 @@
   }
   function pick(i) {
     const it = cur();
-    if (!it || view !== 'quiz' || it.intro || (it.q.memo && !it.memoSeen) || i >= it.q.options.length) return;   // çözümlü örnek açıkken (klavyeyle de) cevap verilmez
+    if (!it || view !== 'quiz' || it.intro || ((it.q.memo || it.q.dinle) && !it.memoSeen) || i >= it.q.options.length) return;   // çözümlü örnek açıkken (klavyeyle de) cevap verilmez
     if (ses.mode === 'exam') {
       it.chosen = it.chosen === i ? null : i;
       render();
@@ -410,8 +464,10 @@
     it.msg = rng.pick(ok ? (it.q.level >= B.TOP ? PRAISE_ZOR : PRAISE) : CHEER);
     ses.combo = ok ? (ses.combo || 0) + 1 : 0;   // yanlışta sessizce sıfırlanır, "seri bozuldu" denmez
     it.combo = ok ? Odul.comboText(ses.combo) : '';
-    Store.recordAnswer(it.q.type, it.q.usta ? B.USTA_LV : it.q.level, ok, it.ms, !!it.hint, olayEk(it));   // ipucuyla doğru seviyede yarım sayılır; Usta 4. kademe
-    if (it.tekrar) Store.reviewAnswer(it.q.type, ok);   // planlı tekrar: doğruysa sonraki adım, yanlışsa baştan
+    if (ses.mode === 'iki') Store.ikiCevap(it.q.type, ok, it.ms);   // ikinci aşama: kendi kaydı; seviye, tekrar ve olay listesi etkilenmez
+    else Store.recordAnswer(it.q.type, it.q.usta ? B.USTA_LV : it.q.level, ok, it.ms, !!it.hint, olayEk(it));   // ipucuyla doğru seviyede yarım sayılır; Usta 4. kademe
+    if (ses.mode === 'iki') { /* planlı tekrar yok */ }
+    else if (it.tekrar) Store.reviewAnswer(it.q.type, ok);   // planlı tekrar: doğruysa sonraki adım, yanlışsa baştan
     else if (it.donus) Store.donusAnswer(it.q.type, ok, !!it.hint);   // doğruya dönüş: yardımsız doğruysa sonraki 14 gün sonra
     else if (!ok) Store.miss(it.q.type);                 // yanlış yapılan tür 1, 3, 7 gün sonra tekrar gelir
     Store.save();
@@ -471,6 +527,7 @@
     if (ses.mode === 'karisik') { Store.karisikBitti(); Store.yolTur('karisik', '', ses.yolBas); }   // hafta işareti; ödül yok
     const unlocked = nx && !wasOpen && catOpen(nx.id) ? nx.id : '';
     if (ses.mode === 'daily') gained = Store.finishDaily(stars);
+    if (ses.mode === 'iki') gained = Store.ikiYildiz(ses.cat, stars);
     if (ses.mode === 'exam') {
       Store.addExam({ date: U.dayKey(), at: Date.now(), n: total, ok: ok, blank: blank, sec: sec });
       Store.telafiYaz(ses.items.filter((it) => it.chosen !== it.q.answer).map((it) => [it.q.type, it.q.level]));   // Telafi Turu: yanlış ve boş kalan türlerden
@@ -683,6 +740,109 @@
       '<p class="yol-not">' + (bv ? '<span class="hedef-bilet">' + BILET + bv + ' keşif bileti</span>' : '') + '<span>' + not + '</span>' +
       denemeBag + '</p></section>';
   }
+  /* ---------- ikinci aşama bölümü (js/ikinci.js) ---------- */
+  const kt = (x, y, s, ch) => S.tile(x, y, s) + S.text(x + s / 2, y + s / 2, ch, s * 0.62);
+  const IKI_ICON = {
+    i_sayi: () => kt(6, 34, 26, '4') + kt(37, 34, 26, '7') + kt(68, 34, 26, '2') + S.arrow(20, 80, 80, 80, { w: 4 }),
+    i_hikaye: () => S.board(12, 16, 76, 60, { paper: true, rx: 8 }) + S.dash('M22 30H78M22 42H78M22 54H52', { soft: true, dash: '60 0' }) + S.qtile(60, 58, 30),
+    i_yonerge: () => S.figAt(F('square', 'blue'), 2, 30, 40) + S.arrow(44, 50, 56, 50, { w: 4 }) + S.figAt(F('circle', 'red'), 58, 30, 40),
+    i_benzer: () => kt(6, 14, 38, 'A') + kt(56, 14, 38, 'B') + S.arrow(25, 56, 44, 74, { w: 4 }) + S.arrow(75, 56, 56, 74, { w: 4 }) + S.qtile(34, 66, 32),
+    i_kelime: () => S.board(8, 26, 84, 48, { paper: true, rx: 10 }) + S.text(50, 50, 'a b c', 26),
+    i_bilgi: () => S.figAt(F('circle', 'yellow'), 14, 14, 72) + S.text(50, 50, '?', 40),
+    i_sira: () => kt(4, 36, 28, '1') + S.arrow(34, 50, 40, 50, { w: 3.5 }) + kt(42, 36, 28, '2') + S.arrow(72, 50, 78, 50, { w: 3.5 }) + S.qtile(70, 36, 28),
+    i_cift: () => S.tile(8, 8, 38) + S.Img.at('inek', 12, 12, 30) + kt(14, 54, 26, '3') + S.tile(54, 8, 38) + S.Img.at('tavuk', 58, 12, 30) + S.qtile(60, 54, 26),
+    i_labirent: () => S.board(10, 10, 80, 80, { paper: true, rx: 8 }) + '<path d="M30 10V50H54M70 30H50V70M30 70H70M90 50H72" fill="none" stroke="' + S.INK + '" stroke-width="' + S.STIL.W.bold + '" stroke-linecap="round"/>' + S.figAt(F('circle', 'purple'), 34, 14, 14),
+    i_hiz: () => S.tile(6, 12, 34) + S.Img.at('halka', 9, 15, 28) + S.text(50, 29, '=', 22) + S.text(76, 29, '1', 30) + S.tile(6, 56, 34) + S.Img.at('zikzak', 9, 59, 28) + S.text(50, 73, '=', 22) + S.text(76, 73, '2', 30),
+  };
+  const ikiIcon = (id) => S.svg(100, 100, IKI_ICON[id](), { cls: 'cat-svg' });
+  function ikiCard(c) {
+    const k = ikiKayit(c.id), yz = (k && k.yz) || 0, hz = (Store.data.iki && Store.data.iki.hiz) || { best: 0 };
+    return '<button type="button" class="cat iki-kart" data-act="iki" data-id="' + c.id + '">' +
+      '<span class="cat-ico">' + ikiIcon(c.id) + '</span><span class="cat-name">' + c.name + '</span><span class="cat-desc">' + c.desc + '</span>' +
+      (c.oyun ? '<span class="cat-stars kilit-not">' + (hz.best ? 'Rekor: ' + hz.best : '60 saniye') + '</span>'
+        : '<span class="cat-stars" role="img" aria-label="3 yıldızın ' + yz + ' tanesi kazanıldı">' + [0, 1, 2].map((i) => star(i < yz)).join('') + '</span>') + '</button>';
+  }
+  function ikiSection() {
+    return '<section class="area iki-alan" style="--area: var(--a-ikinci)"><h2><span class="iki-rozet">2</span>İkinci Aşama<small>bire bir değerlendirmeye hazırlık</small></h2>' +
+      '<p class="iki-soz">Bu kez bir öğretmenle baş başa olacaksın: o soracak, sen dinleyip cevaplayacaksın. Burada dinlemeyi, aklında tutmayı ve sözle düşünmeyi çalışıyoruz. Günde iki üç etkinlik yeter.</p>' +
+      '<div class="iki-ust"><button type="button" class="btn btn-sun btn-sm" data-act="sozlu">Sözlü prova · veliyle birlikte</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-act="iki-rehber">Veli için: ikinci aşama rehberi</button></div>' +
+      B.IKI_GRUP.map((g) => '<h3 class="iki-grup">' + g.ad + '</h3><div class="cat-grid">' + B.IKI.filter((c) => c.grup === g.id).map(ikiCard).join('') + '</div>').join('') + '</section>';
+  }
+  /* Hızlı Eşleme (işlem hızı): üstte simge-sayı tablosu, ortada bir simge; sayısına dokunulur. 60 saniye. Puan doğru − yanlış. */
+  function hizStart() {
+    stopTimers();
+    ses = null; span = null; sheet = null;
+    view = 'hiz';
+    hiz = { sim: B.ikiSimgeler(rng), cur: 0, dogru: 0, yanlis: 0, phase: 'hazir', son: '', rekor: false, bas: 0 };
+    hiz.cur = rng.int(0, hiz.sim.length - 1);
+    render();
+    window.scrollTo(0, 0);
+  }
+  function hizBas() {
+    if (!hiz || hiz.phase !== 'hazir') return;
+    hiz.phase = 'oyna'; hiz.bas = performance.now();
+    memoKur(hizBitti, B.IKI_SURE * 1000);
+    render();
+  }
+  function hizTus(d) {
+    if (!hiz || view !== 'hiz' || hiz.phase !== 'oyna' || sheet) return;
+    const ok = d === hiz.cur;
+    if (ok) hiz.dogru++; else hiz.yanlis++;
+    hiz.son = ok ? 'ok' : 'no';
+    let y = rng.int(0, hiz.sim.length - 2);
+    if (y >= hiz.cur) y++;   // aynı simge art arda gelmez
+    hiz.cur = y;
+    render();
+  }
+  function hizBitti() {
+    memoSil();
+    if (!hiz || hiz.phase !== 'oyna') return;
+    hiz.phase = 'bitti';
+    hiz.puan = B.ikiHizPuan(hiz.dogru, hiz.yanlis);
+    hiz.rekor = Store.ikiHiz(hiz.puan);
+    Store.addTime(B.IKI_SURE);
+    Store.save();
+    sheet = null;
+    render();
+    beep(hiz.rekor ? SND.win : SND.done);
+  }
+  function hizView() {
+    const h = hiz, n = h.sim.length, best = (Store.data.iki && Store.data.iki.hiz && Store.data.iki.hiz.best) || 0;
+    if (h.phase === 'bitti') {
+      return '<div class="page result" style="--area: var(--a-ikinci)"><div class="result-art">' + enes(h.puan ? 'sevinc' : 'dusun') + (h.rekor ? KUPA : '') + '</div>' +
+        '<h1>' + (h.rekor ? 'Yeni rekor!' : 'Süre doldu!') + '</h1><div class="score">' + h.puan + '<small> puan</small></div>' +
+        '<p class="result-sub">Hızlı Eşleme · ' + B.IKI_SURE + ' saniyede ' + h.dogru + ' doğru, ' + h.yanlis + ' yanlış. Puan = doğru − yanlış. ' + (h.rekor ? '' : 'Rekorun ' + best + '.') + '</p>' +
+        '<div class="result-actions"><button type="button" class="btn btn-sun" data-act="hiz-again">Tekrar oyna</button><button type="button" class="btn btn-ghost" data-act="home">Ana sayfa</button></div></div>';
+    }
+    const anahtar = '<div class="paper hiz-anahtar" aria-label="Simge ve sayı tablosu">' + h.sim.map((k, i) => '<span class="hiz-cift"><i>' + S.Img.icon(k) + '</i><b>' + (i + 1) + '</b></span>').join('') + '</div>';
+    const ust = '<header class="quiz-top"><button type="button" class="icon-btn" data-act="quit" aria-label="Çık">' + I.x + '</button>' +
+      (h.phase === 'oyna' ? '<div class="memo-bar hiz-sure"><i style="animation-duration:' + B.IKI_SURE + 's;animation-delay:-' + Math.max(0, (performance.now() - h.bas) / 1000).toFixed(2) + 's"></i></div>' : '<div class="prog" aria-hidden="true"></div>') +
+      '<span class="chip">' + star(true) + '<b>' + h.dogru + '</b></span></header>';
+    if (h.phase === 'hazir') {
+      return '<div class="page quiz hiz" style="--area: var(--a-ikinci)">' + ust + '<div class="q-head"><span class="q-tag">Hızlı Eşleme · ' + B.IKI_SURE + ' saniye</span><div class="q-prompt"><h1>Her simgenin bir sayısı var. Simge gelince sayısına dokun.</h1></div></div>' +
+        anahtar + '<p class="note dinle-not">Tablo hep ekranda kalır. Önce doğru, sonra hızlı: her yanlış bir puan götürür.' + (best ? ' Rekorun ' + best + '.' : '') + '</p>' +
+        '<button type="button" class="btn btn-sun dinle-bas" data-act="hiz-bas">Başla</button></div>';
+    }
+    return '<div class="page quiz hiz" style="--area: var(--a-ikinci)">' + ust + anahtar +
+      '<div class="hiz-soru ' + h.son + '" aria-live="off"><i>' + S.Img.icon(h.sim[h.cur]) + '</i></div>' +
+      '<div class="hiz-tuslar" style="--n:' + n + '">' + h.sim.map((_, i) => '<button type="button" class="serit-tus" data-act="hiz-tus" data-d="' + i + '">' + (i + 1) + '</button>').join('') + '</div></div>';
+  }
+  /* Veli panelindeki ikinci aşama kartı */
+  function ikiVeliKart() {
+    const ik = Store.data.iki || { cats: {}, hiz: { best: 0, n: 0, son: [] } };
+    const satir = B.IKI.filter((c) => !c.oyun).map((c) => {
+      const k = ik.cats[c.id] || { seen: 0, ok: 0, ms: 0, recent: [], yz: 0 };
+      return '<tr style="--area: var(--a-ikinci)"><td><span class="dot"></span>' + c.name + '</td><td class="num">' + k.seen + '</td><td class="num">' + (k.seen ? '%' + pct(k.ok, k.seen) : '—') + '</td>' +
+        '<td class="num">' + (k.seen ? Math.round(k.ms / k.seen / 1000) + ' sn' : '—') + '</td><td><span class="dots">' + k.recent.slice(-10).map((v) => '<i class="' + (v ? '' : 'x') + '"></i>').join('') + '</span></td>' +
+        '<td class="num"><span class="tbl-star">' + star(k.yz > 0) + k.yz + '</span></td></tr>';
+    }).join('');
+    return '<div class="card"><h2>İkinci aşama etkinlikleri</h2><div class="table-wrap"><table><thead><tr><th>Etkinlik</th><th class="num">Çözülen</th><th class="num">Doğru</th><th class="num">Ort. süre</th><th>Son cevaplar</th><th class="num">Yıldız</th></tr></thead><tbody>' + satir + '</tbody></table></div>' +
+      '<div class="set-row"><span>Hızlı Eşleme rekoru (60 saniyede doğru − yanlış)</span><b>' + (ik.hiz.best || '—') + '</b></div>' +
+      '<div class="set-row"><span>Hızlı Eşleme: son oyunlar</span><b>' + (ik.hiz.son.length ? ik.hiz.son.join(' · ') : '—') + '</b></div>' +
+      '<p class="note">Bu etkinlikler birinci aşamanın seviye ve deneme hesabına girmez. Sesli sorularda metin tablet tarafından bir kez okunur; bireysel değerlendirmede de sorular bir kez sorulur.</p>' +
+      '<p class="note">İçerik çıkmış sınav sorusu değildir; MEB değerlendirme içeriğini yayımlamaz. Amaç, çocuğun dinleyip cevaplama biçimine alışmasıdır.</p></div>';
+  }
   function homeView() {
     const pname = user && user.name ? esc(user.name) : 'Enes';
     return '<div class="page home">' +
@@ -697,6 +857,7 @@
       '<section class="hero">' +
       yolStrip() +
       '</section>' +
+      ikiSection() +
       B.AREAS.map((a) => '<section class="area" style="--area: var(--a-' + a.id + ')"><h2><img class="alan-ico" src="' + ALAN[a.id] + '" alt="">' + a.name + '</h2><div class="cat-grid">' +
         B.areaCats(a.id).map(catCard).join('') + '</div></section>').join('') +
       '<p class="foot">Her gün kısa bir çalışma, arada bir uzun çalışmadan daha çok işe yarar.' +
@@ -730,10 +891,10 @@
   }
   function seritYaz(d) {
     const it = cur();
-    if (!it || !it.serit || view !== 'quiz' || it.chosen != null || it.intro || (it.q.memo && !it.memoSeen)) return;
+    if (!it || !it.serit || view !== 'quiz' || it.chosen != null || it.intro || ((it.q.memo || it.q.dinle) && !it.memoSeen)) return;
     if (d === 'sil') it.girdi = it.girdi.slice(0, -1);
     else if (it.girdi === '0') it.girdi = d;
-    else if (it.girdi.length < B.SERIT_MAX) it.girdi += d;
+    else if (it.girdi.length < (it.q.seritN || B.SERIT_MAX)) it.girdi += d;
     render();
   }
   function seritTamam() {
@@ -783,9 +944,10 @@
       '<span class="prog-txt"><small>Soru</small> ' + (ses.idx + 1) + ' / ' + n + '</span>' + right + '</header>';
   }
   function quizView() {
-    const it = cur(), q = it.q, cat = B.catById(q.type), exam = ses.mode === 'exam';
+    const it = cur(), q = it.q, cat = B.turById(q.type), exam = ses.mode === 'exam';
     if (it.intro && !exam) return introView(it);
-    const area = ' style="--area: var(--a-' + cat.area + ')"';
+    const area = ' style="--area: var(--a-' + (cat.area || 'ikinci') + ')"';
+    if (q.dinle && !it.memoSeen) return dinleView(it, cat, area);
     if (q.memo && !it.memoSeen) {
       return '<div class="page quiz memo"' + area + '>' + quizTop() + '<h1>' + (q.memo.title || 'Resimlere iyi bak!') + '</h1>' +
         '<div class="paper stem">' + q.memo.html + '</div>' +
@@ -814,6 +976,23 @@
       html += '<div class="exam-nav"><button type="button" class="btn btn-sun" data-act="next">' + (last ? 'Bitir' : 'Sonraki') + '</button></div>';
     }
     return html + '</div>';
+  }
+
+  /* Dinleme ekranı (ikinci aşama): çocuk başlatır, metin bir kez okunur, bitince soru açılır. Ses yoksa ya da gelmiyorsa
+     metin yazıyla gösterilir (bir büyük okur ya da çocuk kendi okur). */
+  const KULAK = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 26a14 14 0 0 1 28 0c0 9-9 11-9 19a8 8 0 0 1-15 3" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M28 27a6 6 0 0 1 12 0c0 4-5 5-5 10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path class="dalga d1" d="M10 20a18 18 0 0 0 0 16" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path class="dalga d2" d="M3 14a30 30 0 0 0 0 28" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>';
+  function dinleView(it, cat, area) {
+    const d = it.q.dinle;
+    let govde;
+    if (it.din === 'okunuyor') govde = '<div class="dinle-kulak on">' + KULAK + '</div><p class="dinle-soz" role="status">Dinle…</p>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-act="dinle-yazi">Ses gelmiyor, yazıyla göster</button>';
+    else if (it.din === 'yazi') govde = '<div class="paper dinle-metin"><p>' + esc(d.yazi) + '</p></div>' +
+      '<p class="note dinle-not">' + (sesVar() ? '' : 'Bu cihazda sesli okuma yok. ') + 'Bir büyüğün sesli okusun; yoksa kendin bir kez oku. ' + esc(d.not || '') + '</p>' +
+      '<button type="button" class="btn btn-sun" data-act="dinle-tamam">Tamam, soruya geç</button>';
+    else govde = '<div class="dinle-kulak">' + KULAK + '</div><button type="button" class="btn btn-sun dinle-bas" data-act="dinle-bas">' + I.sound + 'Dinlemeye başla</button>' +
+      '<p class="note dinle-not">Yalnız bir kez okunur. Hazır olunca başlat.</p>';
+    return '<div class="page quiz dinle"' + area + '>' + quizTop() + '<div class="q-head"><span class="q-tag">' + cat.name + ' · ' + B.LEVEL_NAMES[it.q.level] + '</span>' +
+      '<div class="q-prompt"><h1>' + d.baslik + '</h1></div></div>' + govde + '</div>';
   }
 
   /* ---------- çözümlü örnek (ilk kez görülen tür) ---------- */
@@ -1028,6 +1207,8 @@
       sub = B.catById(ses.cat).name + (r.stars ? '' : ' · Açıklamalara bakıp bir daha dene. Yıldız için ' + r.total + ' sorudan ' + passNeed(r.total) + ' doğru yeterli' +
         (nx && !catOpen(nx.id) ? '; o zaman sıradaki bölüm de açılır' : '')) +
         (r.stars && !r.gained && best ? ' · Bu bölümdeki en iyin ' + best + ' yıldız' + (best < 3 ? '; geçersen yeni yıldız kazanırsın' : '') : '');
+    } else if (ses.mode === 'iki') {
+      sub = B.ikiById(ses.cat).name + ' · İkinci aşama etkinliği.' + (r.ok < r.total ? ' Yanlışların açıklamasına bak.' : ' Hepsini doğru yaptın.');
     } else if (ses.mode === 'karisik') {
       sub = karisikCumle(ses.items);
     } else if (tel) {
@@ -1047,7 +1228,7 @@
     const y = Store.yol();
     if (exam && y.yalniz && !y.sinavGunu) html += '<div class="card deneme-sure"><h2>Bugünkü deneme süresi</h2>' + sureCubuk(y) + '</div>';   // günün 30 dakikasından ne kadarı doldu
     if (!exam && !kar && !tel) html += rewardCard(r);   // Karışık Usta ve Telafi Turu: ödül, yıldız, unvan sözü yok
-    if (ses.mode !== 'practice' && !kar && !tel) html += '<div class="card"><h2>Konulara göre</h2>' + areaBars(ses.items) + '</div>';
+    if (ses.mode !== 'practice' && ses.mode !== 'iki' && !kar && !tel) html += '<div class="card"><h2>Konulara göre</h2>' + areaBars(ses.items) + '</div>';
     html += '<div class="card card-review"><div class="review-head"><h2>Sorulara tekrar bak</h2><p class="qchip-key"><span class="qchip ok">✓</span>doğru <span class="qchip no">✗</span>yanlış <span class="qchip blank">–</span>boş</p></div><div class="qchips">' + ses.items.map((it, i) => {
       const cls = it.chosen == null ? 'blank' : it.chosen === it.q.answer ? 'ok' : 'no';
       return '<button type="button" class="qchip ' + cls + '" data-act="review" data-i="' + i + '" aria-label="Soru ' + (i + 1) + '">' + (i + 1) + '</button>';
@@ -1058,7 +1239,10 @@
     const tekrarBtn = kar || tel ? '' : '<button type="button" class="btn btn-ghost" data-act="again">' + (exam ? 'Yeni deneme' : 'Tekrar oyna') + '</button>';
     /* Yalnız deneme (2026-12-22 akşam): denemenin ardından Telafi Turu; gün tamamsa sıradaki Usta turu (Store.ustaSira) */
     const us = y.yalniz && y.bitti && !y.sinavGunu ? Store.ustaSira() : null, yeniBolum = ses.mode === 'practice' && r.unlocked;
-    if (y.yalniz && yd && yd.id === 'telafi' && !sira && !yeniBolum) {
+    if (ses.mode === 'iki') {
+      const L = B.IKI, nx = L[(L.findIndex((c) => c.id === ses.cat) + 1) % L.length];
+      html += '<button type="button" class="btn btn-sun" data-act="iki" data-id="' + nx.id + '">Sıradaki: ' + nx.name + '</button>' + tekrarBtn;
+    } else if (y.yalniz && yd && yd.id === 'telafi' && !sira && !yeniBolum) {
       html += '<button type="button" class="btn btn-sun" data-act="telafi">Telafi Turu · ' + yd.n + ' soru</button>' + (exam ? '' : tekrarBtn);
     } else if (us && !sira && !yeniBolum) {
       html += '<button type="button" class="btn btn-sun" data-act="usta-sira">' + TAC + 'Usta turu: ' + ustaSiraAd(us) + '</button>' +
@@ -1237,6 +1421,7 @@
       '<button type="button" class="card an-open" data-act="analiz"><span><b>Grafik analizi ve ' + esc(user && user.name ? user.name : 'çocuğun') + ' haritası</b><small>Soru türlerine göre doğruluk ve süre, güçlü ve zayıf türler, sıradaki çalışma önerisi</small></span>' + I.back + '</button>' +
       usageCard() +
       levelCard(rows) +
+      ikiVeliKart() +
       '<div class="card"><h2>Son 7 gün: çözülen soru sayısı</h2>' + week + '</div>' +
       '<div class="card"><h2>Öneriler</h2>' + advice + '</div>' +
       '<div class="card"><h2>Konulara göre durum</h2>' + table + '</div>' +
@@ -1385,9 +1570,37 @@
         (fresh ? '<button type="button" class="btn btn-sun" data-act="badges">Bütün rozetlerim</button>' :
           '<p class="note">Unvanlar: ' + Odul.RANKS.map((x, i) => (i === rk.i ? '<b>' + x.name + '</b>' : x.name) + ' (' + x.min + ')').join(' · ') + '</p>');
       wide = true;
+    } else if (sheet.kind === 'iki') {
+      const c = B.ikiById(sheet.id), k = ikiKayit(c.id), yz = (k && k.yz) || 0, n = Store.data.settings.qn, hz = (Store.data.iki && Store.data.iki.hiz) || { best: 0 };
+      body = '<div class="sheet-head" style="--area: var(--a-ikinci)"><span class="cat-ico">' + ikiIcon(c.id) + '</span><div><h2>' + c.name + '</h2><p>' + c.desc + '</p></div>' + closeBtn + '</div>' +
+        '<p class="tip"><b>İpucu:</b> ' + c.tip + '</p><div class="levels">' +
+        '<button type="button" class="level rec" data-act="iki-start" data-id="' + c.id + '"><span>' + (c.oyun ? 'Oyuna başla' : yz ? 'Tekrar oyna' : 'Başla') +
+        '<small>' + (c.oyun ? B.IKI_SURE + ' saniye' + (hz.best ? ' · rekorun ' + hz.best : '') : n + ' soru: kolaydan zora') + '</small></span>' + (c.oyun ? '' : starsRow(yz)) + '</button></div>' +
+        (c.grup === 'dinle' ? '<p class="note">Sorular sesli okunur; tabletin sesini aç. Ses gelmezse metin yazıyla gösterilir, bir büyük okuyabilir.</p>' : '');
+    } else if (sheet.kind === 'sozlu') {
+      wide = true;
+      body = '<div class="sheet-head"><div><h2>Sözlü prova</h2><p>Veli okur, çocuk sesli cevaplar. Ekrana çocuk bakmasın. Yaklaşık 5 dakika.</p></div>' + closeBtn + '</div>' +
+        '<p class="tip">Bireysel değerlendirme böyle geçer: bir yetişkin sorar, çocuk söyleyerek cevaplar. Her soruyu <b>bir kez</b> ve düz bir sesle sorun; doğru ya da yanlış demeyin, "Teşekkürler, sıradaki" deyip geçin. Bilemediğinde "Bilmiyorum" demesi de olağandır.</p>' +
+        '<ol class="sozlu">' + sheet.list.map((m) => '<li><b>' + m.baslik + '</b>' + (m.oku ? '<p class="sozlu-oku">' + esc(m.oku) + '</p>' : '') + '<p class="sozlu-sor">' + esc(m.sor) + '</p>' +
+          '<details><summary>Beklenen cevap</summary><p>' + esc(m.cevap) + '</p></details></li>').join('') + '</ol>' +
+        '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="sozlu">Yeni sorular</button><button type="button" class="btn btn-sun" data-act="close">Bitti</button></div>';
+    } else if (sheet.kind === 'iki-rehber') {
+      wide = true;
+      body = '<div class="sheet-head"><div><h2>İkinci aşama: veli rehberi</h2><p>2026-2027 MEB kılavuzuna göre</p></div>' + closeBtn + '</div>' +
+        '<div class="rehber"><h3>Ne olacak?</h3><ul><li>Çocuk, Rehberlik ve Araştırma Merkezi\'nde (RAM) bir uzmanla <b>bire bir</b> değerlendirilir. Mülakat değil, standart bir zekâ ölçeğidir; veli içeri girmez.</li>' +
+        '<li>Kılavuz ölçeğin adını vermez ("Bakanlıkça belirlenen test bataryaları"). 2025\'te Türk Ulusal Zekâ Ölçeği (TUZÖ) kullanıldığı açıklandı. <b>Soruları hiçbir yerde yayımlanmaz</b>; "çıkmış sorular" diye satılanlar gerçek değildir.</li></ul>' +
+        '<h3>Takvim</h3><ul><li>Ön değerlendirme sonucu: 5 Mart 2027</li><li>Randevu: 22 Mart - 2 Nisan · Giriş belgesi: 6 Nisan</li><li>Bireysel değerlendirme: 12 Nisan - 25 Haziran 2027</li><li>Sonuç: 9 Temmuz 2027</li></ul>' +
+        '<h3>Nasıl çalışmalı?</h3><ul><li>Günde 10-15 dakika yeter: buradan iki üç etkinlik, haftada iki kez sözlü prova.</li>' +
+        '<li>En büyük fark sözel tarafta olur ve bu ezberle gelmez: her gün birlikte kitap okuyun, okuduğunu anlattırın, "neden?", "nasıl benzer?" diye sorun.</li>' +
+        '<li>Kutu oyunları, yapboz, blok ve labirent; birkaç adımlı yönergeler ("önce şunu al, sonra şuraya koy").</li>' +
+        '<li>Aynı soruları tekrar tekrar çözdürmek işe yaramaz; amaç biçime alışmak ve sakin kalmaktır.</li></ul>' +
+        '<h3>O gün</h3><ul><li>Uyku ve kahvaltı. Belgedeki saatte orada olun; 15 dakikadan fazla gecikende değerlendirme yapılmaz.</li>' +
+        '<li>Çocukta telefon, akıllı saat ya da kayıt cihazı olmasın; başvuru geçersiz sayılır.</li>' +
+        '<li>Çocuğa şunu söyleyin: "Bir öğretmenle bazı oyunlar oynayacaksın. Bilmediğin sorular olacak, bu normal; elinden geleni yap."</li></ul></div>' +
+        '<div class="sheet-actions"><button type="button" class="btn btn-sun" data-act="close">Kapat</button></div>';
     } else if (sheet.kind === 'quit') {
       body = '<div class="sheet-head"><div><h2>Çıkmak istiyor musun?</h2><p>' +
-        (view === 'span' ? 'Oyundan çıkarsan bu oyun biter. Ulaştığın rekor kaydedildi.' : ses.mode === 'exam' ? 'Çıkarsan bu deneme yarım kalır ve sonucu verilmez. ' + (examAnswered() ? 'Şimdiye kadar cevapladığın ' + examAnswered() + ' soru konu istatistiklerine yazılır.' : 'Henüz cevapladığın soru yok.') : ses.mode === 'karisik' ? 'Şimdiye kadar çözdüğün sorular kaydedildi. Karışık Usta yarım kalırsa bu hafta yine önerilir.' : ses.mode === 'telafi' ? 'Şimdiye kadar çözdüğün sorular kaydedildi. Telafi Turu yarım kalırsa seni beklemeye devam eder.' : 'Şimdiye kadar çözdüğün sorular kaydedildi. Yıldız kazanmak için alıştırmayı bitirmelisin.') +
+        (view === 'hiz' ? 'Oyundan çıkarsan bu oyun sayılmaz.' : view === 'span' ? 'Oyundan çıkarsan bu oyun biter. Ulaştığın rekor kaydedildi.' : ses.mode === 'exam' ? 'Çıkarsan bu deneme yarım kalır ve sonucu verilmez. ' + (examAnswered() ? 'Şimdiye kadar cevapladığın ' + examAnswered() + ' soru konu istatistiklerine yazılır.' : 'Henüz cevapladığın soru yok.') : ses.mode === 'karisik' ? 'Şimdiye kadar çözdüğün sorular kaydedildi. Karışık Usta yarım kalırsa bu hafta yine önerilir.' : ses.mode === 'telafi' ? 'Şimdiye kadar çözdüğün sorular kaydedildi. Telafi Turu yarım kalırsa seni beklemeye devam eder.' : 'Şimdiye kadar çözdüğün sorular kaydedildi. Yıldız kazanmak için alıştırmayı bitirmelisin.') +
         '</p></div></div><div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="home">Çık</button><button type="button" class="btn btn-sun" data-act="close">Devam et</button></div>';
     } else if (sheet.kind === 'account') {
       const a = Store.data.profile && Store.data.profile.avatar;
@@ -1430,7 +1643,7 @@
         '<div class="sheet-actions"><button type="button" class="btn btn-ghost" data-act="close">Vazgeç</button><button type="submit" class="btn btn-bad">Sil</button></div></form>';
     } else if (sheet.kind === 'review') {
       wide = true;
-      const i = sheet.i, it = ses.items[i], q = it.q, cat = B.catById(q.type);
+      const i = sheet.i, it = ses.items[i], q = it.q, cat = B.turById(q.type);
       /* deneme bittikten sonra gözden geçirme: cevaplar burada açılır (deneme sürerken hiçbir yerde gösterilmez).
          Boş bırakılan soru yanlış sanılmasın diye ayrı etiketlenir; doğru şık yeşil, öbürleri soluk. */
       const st = it.chosen == null ? 'blank' : it.chosen === q.answer ? 'ok' : 'no';
@@ -1511,7 +1724,7 @@
     if (user === null) { app.innerHTML = S.defs() + loginView(); return; }
     /* deneme sırasında süssüz sınav görünümü (css: html.exam-on); sonuç ekranı normal temada */
     document.documentElement.classList.toggle('exam-on', view === 'quiz' && !!ses && ses.mode === 'exam');
-    const html = view === 'quiz' ? quizView() : view === 'result' ? resultView() : view === 'parent' ? parentView() : view === 'analiz' ? analizView() : view === 'span' ? spanView() : view === 'tamam' ? tamamView() : homeView();
+    const html = view === 'quiz' ? quizView() : view === 'result' ? resultView() : view === 'parent' ? parentView() : view === 'analiz' ? analizView() : view === 'span' ? spanView() : view === 'hiz' && hiz ? hizView() : view === 'tamam' ? tamamView() : homeView();
     app.innerHTML = S.defs() + html + sheetView();
     /* Pencere açıkken odak pencerede durur (ekran okuyucu ve klavye için); kapanınca açan düğmeye döner. */
     const box = app.querySelector('.sheet');
@@ -1522,8 +1735,24 @@
 
   /* ---------- olaylar ---------- */
   const actions = {
-    home() { abandonExam(); if (ses && !ses.result && view === 'quiz') { logTime(); Store.save(); } if (span && view === 'span') { spanSure(); Store.save(); } stopTimers(); ses = null; span = null; sheet = null; view = 'home'; homeBadges(); yenilikKontrol(); render(); window.scrollTo(0, 0); },
+    home() { abandonExam(); if (ses && !ses.result && view === 'quiz') { logTime(); Store.save(); } if (span && view === 'span') { spanSure(); Store.save(); } stopTimers(); ses = null; span = null; hiz = null; sheet = null; view = 'home'; homeBadges(); yenilikKontrol(); render(); window.scrollTo(0, 0); },
     badges() { sheet = { kind: 'badges' }; render(); },
+    iki(el) { const id = el.dataset.id; if (B.ikiById(id)) { sheet = { kind: 'iki', id: id }; render(); } },
+    'iki-start'(el) { startIki(el.dataset.id); },
+    sozlu() { sheet = { kind: 'sozlu', list: B.ikiSozlu(rng) }; render(); },
+    'iki-rehber'() { sheet = { kind: 'iki-rehber' }; render(); },
+    'dinle-bas'() {
+      const it = cur();
+      if (!it || view !== 'quiz' || !it.q.dinle || it.memoSeen || it.din !== 'bekle') return;
+      it.din = 'okunuyor';
+      render();
+      soyle(it.q.dinle.metin, it.q.dinle.ara || 350, (hata) => { if (hata) { if (cur() === it && !it.memoSeen) { it.din = 'yazi'; render(); } } else dinBitti(it); });
+    },
+    'dinle-yazi'() { const it = cur(); if (!it || view !== 'quiz' || !it.q.dinle || it.memoSeen) return; dinDur(); it.din = 'yazi'; render(); },
+    'dinle-tamam'() { const it = cur(); if (it && it.q.dinle && it.din === 'yazi') dinBitti(it); },
+    'hiz-bas': hizBas,
+    'hiz-tus'(el) { hizTus(Number(el.dataset.d)); },
+    'hiz-again'() { hizStart(); },
     surumler() { if (SURUM) { sheet = { kind: 'surumler' }; render(); } },
     'span-pick'() { sheet = { kind: 'span' }; render(); },
     'span-go'(el) { spanStart(el.dataset.mode); },
@@ -1595,6 +1824,7 @@
       sheet = { kind: 'review', i: i }; render();
     },
     again() {
+      if (ses.mode === 'iki') { startIki(ses.cat); return; }
       if (ses.mode === 'practice' && ses.kesif && !catOpen(ses.cat)) { sheet = { kind: 'kilit', id: ses.cat }; render(); return; }   // keşif turu tek sefer
       if (ses.mode === 'practice' && Store.gunIsi()) { sheet = { kind: 'once', id: ses.cat }; render(); return; }   // "Tekrar oyna" da yönlendirmeyi atlamaz
       /* bölüm tek tur: doğrudan yeniden başlar. Usta turu Usta olarak tekrarlanır: 3 yıldızla açılmışsa ya da Usta sırasından
@@ -1812,7 +2042,7 @@
   });
   /* başka bir cihazdan gelen ilerleme birleşti: soru ya da oyun sürmüyorsa ekranı yenile */
   window.addEventListener('bilsem:synced', () => {
-    if (user && view !== 'quiz' && view !== 'span' && !(sheet && sheet.kind === 'reset')) render();
+    if (user && view !== 'quiz' && view !== 'span' && view !== 'hiz' && !(sheet && sheet.kind === 'sozlu') && !(sheet && sheet.kind === 'reset')) render();
   });
   setTimeout(() => { if (user === undefined) { loadFailed = true; render(); } }, 12000);
 
@@ -1938,5 +2168,5 @@
   render();   // hesap durumu gelene kadar "Yükleniyor"; giriş yoksa giriş ekranı
 
   // otomatik denetimler için
-  window.BilsemApp = { startPractice: startPractice, startDaily: startDaily, startExam: startExam, startProva: startProva, startSpan: spanStart, state: () => ({ view: view, ses: ses, span: span, sheet: sheet }) };
+  window.BilsemApp = { startIki: startIki, startPractice: startPractice, startDaily: startDaily, startExam: startExam, startProva: startProva, startSpan: spanStart, state: () => ({ view: view, ses: ses, span: span, sheet: sheet }) };
 })();

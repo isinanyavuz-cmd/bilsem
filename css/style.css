@@ -38,6 +38,7 @@
   --a-dikkat: #2fb863;
   --a-sozel: #f0579a;
   --a-hafiza: #12b5ad;
+  --a-ikinci: #e0612f;
   --scrim: rgba(20, 30, 55, .55);
   --grain: url("../assets/kil/doku.webp");
   --cobalt: #304bb3;
@@ -1336,3 +1337,52 @@ td .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; b
 .result-actions .btn .tac { width: 22px; height: 22px; }
 @media (max-width: 560px) { .hero-deneme .deneme-git { justify-self: stretch; } }
 @media (max-width: 560px) { .hero-yol { background: linear-gradient(0deg, #1b2c7ef2 0%, #1b2c7ed9 70%, #1b2c7e99 100%), url("../assets/kil/sahne.webp") right top / cover, var(--cobalt); } }
+
+/* ---------- ikinci aşama bölümü (js/ikinci.js) ---------- */
+.iki-alan { padding: 16px; border-radius: 26px; background: color-mix(in srgb, var(--area) 9%, var(--surface)); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--area) 35%, transparent); }
+.iki-alan h2 { flex-wrap: wrap; }
+.iki-alan h2::before { display: none; }
+.iki-alan h2 small { font: 700 14px/1.2 var(--font-body, inherit); color: var(--ink-soft); }
+.iki-rozet { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--area); color: #fff; font: 800 19px/1 var(--font-display); transform: rotate(-6deg); }
+.iki-soz { margin: 6px 0 12px; font-size: 15.5px; color: var(--ink); max-width: 62ch; }
+.iki-ust { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.iki-grup { margin: 16px 0 8px; font: 800 16px/1.2 var(--font-display); color: var(--ink-soft); }
+.opt-text.opt-cumle { font-size: clamp(16px, 3.9vw, 20px); line-height: 1.25; text-align: center; }
+.opt-text.opt-soz { font-size: clamp(19px, 4.6vw, 26px); }
+.opt-svg.opt-sira { width: 100%; max-width: 300px; }
+.opt-svg.opt-sira-2 { max-width: 170px; }
+.opt-svg.opt-sira-3 { max-width: 230px; }
+.page.dinle, .page.hiz { align-items: center; text-align: center; }
+.dinle-kulak { width: 132px; height: 132px; margin: 18px auto 8px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--area) 14%, var(--surface)); color: var(--area); }
+.dinle-kulak svg { width: 78px; height: 78px; }
+.dinle-kulak .dalga { opacity: .25; }
+.dinle-kulak.on .dalga { animation: dalga 1.1s ease-in-out infinite; }
+.dinle-kulak.on .d2 { animation-delay: .25s; }
+@keyframes dalga { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+.dinle-soz { font: 800 26px/1.2 var(--font-display); margin: 6px 0 18px; }
+.dinle-bas { min-width: 220px; margin: 10px auto; }
+.dinle-bas svg { width: 24px; height: 24px; margin-right: 8px; vertical-align: -5px; }
+.dinle-not { margin: 10px auto; max-width: 44ch; }
+.dinle-metin { width: min(100%, 520px); margin: 12px auto; padding: 18px; border-radius: 18px; text-align: left; font-size: 19px; line-height: 1.5; }
+.hiz-anahtar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; width: min(100%, 520px); margin: 10px auto; padding: 10px; border-radius: 18px; }
+.hiz-cift { display: grid; justify-items: center; gap: 2px; }
+.hiz-cift i, .hiz-soru i { display: block; }
+.hiz-cift svg { width: 100%; max-width: 54px; height: auto; }
+.hiz-cift b { font: 800 22px/1 var(--font-display); }
+.hiz-soru { width: 150px; height: 150px; margin: 16px auto; display: grid; place-items: center; border-radius: 28px; background: var(--surface); box-shadow: inset 0 0 0 3px var(--line); }
+.hiz-soru.ok { box-shadow: inset 0 0 0 4px var(--good); }
+.hiz-soru.no { box-shadow: inset 0 0 0 4px var(--bad); }
+.hiz-soru svg { width: 112px; height: 112px; }
+.hiz-tuslar { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 8px; width: min(100%, 520px); margin: 0 auto; }
+.hiz-tuslar .serit-tus { min-height: 64px; font-size: 28px; }
+.hiz-sure { flex: 1; }
+.sozlu { margin: 12px 0; padding-left: 22px; display: grid; gap: 14px; }
+.sozlu li b { font-family: var(--font-display); }
+.sozlu-oku { margin: 4px 0; padding: 8px 12px; border-radius: 12px; background: var(--sun-soft); font-size: 17px; }
+.sozlu-sor { margin: 4px 0; font-size: 17px; font-weight: 700; }
+.sozlu details { font-size: 15px; color: var(--ink-soft); }
+.sozlu summary { cursor: pointer; padding: 6px 0; }
+.rehber h3 { margin: 14px 0 6px; font: 800 17px/1.2 var(--font-display); }
+.rehber ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 15.5px; }
+@media (prefers-reduced-motion: reduce) { .dinle-kulak.on .dalga { animation: none; opacity: .8; } }
+.page.dinle .quiz-top, .page.hiz .quiz-top { width: 100%; }

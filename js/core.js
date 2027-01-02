@@ -226,7 +226,7 @@
 
   /* Bir soru üretir; üretici nadiren tıkanırsa yeniden dener. */
   Bilsem.generate = function (type, level, rng, opt) {
-    const gen = Bilsem.GEN[type];
+    const gen = Bilsem.GEN[type] || (Bilsem.GEN2 && Bilsem.GEN2[type]);   // GEN2: ikinci aşama etkinlikleri (js/ikinci.js)
     if (!gen) throw new Error('bilinmeyen soru tipi: ' + type);
     let last;
     for (let i = 0; i < 80; i++) {
@@ -329,7 +329,8 @@
      dört şık yerine 0-9 rakam şeridiyle yazılır; şans başarısı %25'ten %10'un altına iner. Şıklar soruda durur
      (yazılan sayı bir şıkka denk geliyorsa o şık seçilmiş sayılır), ama ekranda gösterilmez. */
   Bilsem.SERIT_MAX = 3;   // en çok basamak (cevabın uzunluğunu ele vermesin diye hep aynı)
-  Bilsem.seritMi = (q) => !!(q && q.usta && q.options && q.options.length && q.options.every((o) => Number.isInteger(o.value) && o.value >= 0 && o.value < 1000));
+  /* q.seritN (ikinci aşama, Sesli Sayılar): Usta dışında da şerit; en çok seritN basamak yazılır. */
+  Bilsem.seritMi = (q) => !!(q && (q.seritN || (q.usta && q.options && q.options.length && q.options.every((o) => Number.isInteger(o.value) && o.value >= 0 && o.value < 1000))));
   Bilsem.seritCevap = (q, v) => q.options.findIndex((o) => o.value === v);
 
   /* Şartnamelerden soru listesi kurar. Aynı soru (qKey) turda iki kez çıkmaz; benzer soru (qSim) mümkün

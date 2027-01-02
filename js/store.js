@@ -18,8 +18,41 @@
   const spanBlank = () => ({ plays: 0, best: { 1: { both: 0, fwd: 0, bwd: 0 }, 2: { both: 0, fwd: 0, bwd: 0 }, 3: { both: 0, fwd: 0, bwd: 0 } } });
   /* settings.pin: eski veli şifresinin özeti. Veli paneli artık şifresiz; alan yalnızca eski kayıtlar ve
      cihazlar arası birleştirme bozulmasın diye durur, hiçbir yerde okunmaz. */
+  /* İkinci aşama etkinliklerinin kaydı (js/ikinci.js): birinci aşamanın tür kayıtlarından (cats) ayrı tutulur; bölüm sırası,
+     deneme, Günün Görevi, Usta ve seviye hesabı bunları görmez.
+     cats[id] = { seen, ok, ms, recent (son 20 cevap, 1/0), yz (0-3 yıldız), at (son cevap anı) };
+     hiz = { best (Hızlı Eşleme rekoru), n (oynanan oyun), son (son 10 puan) }. */
+  const ikiBlank = () => ({ cats: {}, hiz: { best: 0, n: 0, son: [] } });
+  const sayi0 = (v, ust) => Math.max(0, Math.min(ust == null ? Infinity : ust, Math.floor(Number(v) || 0)));
+  function normIki(k) {
+    const out = ikiBlank();
+    if (!k || typeof k !== 'object') return out;
+    const ids = (Bilsem.IKI || []).map((c) => c.id);
+    Object.keys(k.cats && typeof k.cats === 'object' ? k.cats : {}).forEach((id) => {
+      const c = k.cats[id];
+      if (ids.indexOf(id) < 0 || !c || typeof c !== 'object') return;
+      const seen = sayi0(c.seen);
+      out.cats[id] = { seen: seen, ok: sayi0(c.ok, seen), ms: sayi0(c.ms), recent: (Array.isArray(c.recent) ? c.recent : []).slice(-20).map((v) => (v ? 1 : 0)), yz: sayi0(c.yz, 3), at: sayi0(c.at) };
+    });
+    const h = k.hiz && typeof k.hiz === 'object' ? k.hiz : {};
+    out.hiz = { best: sayi0(h.best, 999), n: sayi0(h.n), son: (Array.isArray(h.son) ? h.son : []).slice(-10).map((v) => sayi0(v, 999)) };
+    return out;
+  }
+  /* İki cihaz: her etkinlikte çok cevaplı kayıt alınır, yıldız ve rekor en büyüğüdür. */
+  function ikiBirles(a, b) {
+    const out = normIki(a), o = normIki(b);
+    Object.keys(o.cats).forEach((id) => {
+      const x = o.cats[id], y = out.cats[id];
+      if (!y) { out.cats[id] = x; return; }
+      const yz = Math.max(x.yz, y.yz);
+      if (x.seen > y.seen || (x.seen === y.seen && x.at > y.at)) out.cats[id] = x;
+      out.cats[id].yz = yz;
+    });
+    out.hiz = { best: Math.max(out.hiz.best, o.hiz.best), n: Math.max(out.hiz.n, o.hiz.n), son: o.hiz.n > out.hiz.n ? o.hiz.son : out.hiz.son };
+    return out;
+  }
   function blank() {
-    return { v: 3, settings: { yonlendir: true, sinav: null, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: SIRA, tekrar: {}, donus: {}, tanit: {}, bilet: { n: 0, ids: [] }, olay: [], ts: 0, sts: 0, shash: '', epoch: 0 };
+    return { v: 3, settings: { yonlendir: true, sinav: null, sound: true, qn: Bilsem.ROUND_N || 5, spanStart: 3, spanLevel: 1, spanTypeTimed: true, pin: null }, cats: {}, days: {}, exams: [], span: spanBlank(), profile: { avatar: null }, badges: {}, zorTam: 0, eskiAcik: [], sira: SIRA, tekrar: {}, donus: {}, tanit: {}, bilet: { n: 0, ids: [] }, olay: [], iki: ikiBlank(), ts: 0, sts: 0, shash: '', epoch: 0 };
   }
 
   /* Sayı hafızası kaydını bugünkü biçime getirir: rekorlar düzeye göre tutulur ve en çok MAX basamaktır.
@@ -336,6 +369,7 @@
         out.donus = normDonus(out.donus);
         out.tanit = normTanit(out.tanit);
         out.olay = olayDuzen(out.olay);   // eski kayıtta yok: boş liste; bozuk girdiler atılır
+        out.iki = normIki(out.iki);       // ikinci aşama etkinlikleri (eski kayıtta yok: boş)
         ustaYarim(out);
         const bl = out.bilet && typeof out.bilet === 'object' ? out.bilet : {};
         out.bilet = { n: Math.max(0, Math.floor(Number(bl.n) || 0)), ids: (Array.isArray(bl.ids) ? bl.ids : []).filter((k, i, a) => Bilsem.catById(k) && a.indexOf(k) === i) };
@@ -465,6 +499,7 @@
     out.bilet = { n: Math.max(ob.n || 0, nb.n || 0), ids: (nb.ids || []).concat((ob.ids || []).filter((k) => (nb.ids || []).indexOf(k) < 0)) };
     // olaylar: iki cihazınkinin birleşimi, aynı olay (an + tür) bir kez; ardından 200 / 28 gün sınırı
     out.olay = olayDuzen((older.olay || []).concat(out.olay || []));
+    out.iki = ikiBirles(out.iki, older.iki);
     out.ts = Math.max(a.ts || 0, b.ts || 0);
     return out;
   }
@@ -598,6 +633,41 @@
       while (L.length && (L.length > OLAY_MAX || L[0][0] < esik)) L.shift();
       return true;
     },
+    /* ---------- ikinci aşama etkinlikleri (kayıt: data.iki, yukarıda normIki) ---------- */
+    ikiCat(id) {
+      const k = this.data.iki = this.data.iki || ikiBlank();
+      if (!k.cats[id]) k.cats[id] = { seen: 0, ok: 0, ms: 0, recent: [], yz: 0, at: 0 };
+      return k.cats[id];
+    },
+    /* Cevap yalnız etkinliğin kendi kaydına ve günün sayacına yazılır; seviye, tekrar, olay listesi etkilenmez. */
+    ikiCevap(id, ok, ms) {
+      if (!Bilsem.ikiById || !Bilsem.ikiById(id)) return false;
+      const c = this.ikiCat(id);
+      c.seen++;
+      if (ok) c.ok++;
+      c.ms += Math.round(Math.max(0, Math.min(ms || 0, 120000)));
+      c.recent.push(ok ? 1 : 0);
+      if (c.recent.length > 20) c.recent.shift();
+      c.at = Date.now();
+      const d = this.day();
+      d.n++;
+      if (ok) d.ok++;
+      return true;
+    },
+    ikiYildiz(id, stars) {
+      const c = this.ikiCat(id), old = c.yz || 0;
+      if (stars > old) { c.yz = Math.min(3, stars); return c.yz - old; }
+      return 0;
+    },
+    /* Hızlı Eşleme puanı: rekor kırıldıysa true */
+    ikiHiz(puan) {
+      const k = this.data.iki = this.data.iki || ikiBlank(), h = k.hiz, p = sayi0(puan, 999);
+      h.n++;
+      h.son.push(p);
+      if (h.son.length > 10) h.son.shift();
+      if (p > h.best) { h.best = p; return true; }
+      return false;
+    },
     /* En iyi yıldız saklanır; yeni kazanılan yıldız sayısını döndürür (rekor kırılmadıysa 0). */
     setStar(id, stars) {
       const c = this.cat(id), old = c.yz || 0;
@@ -633,6 +703,8 @@
       let n = 0;
       Object.keys(this.data.cats).forEach((k) => { n += catTotal(this.data.cats[k]); });
       Object.keys(this.data.days).forEach((k) => { n += this.data.days[k].stars || 0; });
+      const ik = (this.data.iki && this.data.iki.cats) || {};
+      Object.keys(ik).forEach((k) => { n += ik[k].yz || 0; });   // ikinci aşama etkinliklerinin yıldızları
       return n;
     },
     /* Günün görevi: o günün en iyi yıldızı toplama eklenir; yeni kazanılan yıldız sayısını döndürür. */
@@ -1161,7 +1233,7 @@
 
   Bilsem.Store = Store;
   Bilsem.Exam = { examLevel: examLevel, examCats: examCats };
-  Bilsem.StoreUtil = { GUN_DK: GUN_DK, YALNIZ_DENEME: true, TELAFI_MAX: TELAFI_MAX, TELAFI_TUR: TELAFI_TUR, telafiSpecs: telafiSpecs, TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, PROVA_N: PROVA_N, PROVA_ZAYIF: PROVA_ZAYIF, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge, OLAY_MAX: OLAY_MAX, OLAY_GUN: OLAY_GUN, olayDuzen: olayDuzen };
+  Bilsem.StoreUtil = { GUN_DK: GUN_DK, YALNIZ_DENEME: true, TELAFI_MAX: TELAFI_MAX, TELAFI_TUR: TELAFI_TUR, telafiSpecs: telafiSpecs, TEKRAR_GUN: TEKRAR_GUN, DONUS_ILK: DONUS_ILK, DONUS_SONRA: DONUS_SONRA, HAFTA_HEDEF: HAFTA_HEDEF, BILET_HER: BILET_HER, DENEME_ILK_GUN: DENEME_ILK_GUN, DENEME_ARA: DENEME_ARA, DENEME_UZAK: DENEME_UZAK, PROVA_GUN: PROVA_GUN, PROVA_N: PROVA_N, PROVA_ZAYIF: PROVA_ZAYIF, SON_GUN: SON_GUN, KARISIK_TAC: KARISIK_TAC, KARISIK_USTA: KARISIK_USTA, gunFark: gunFark, UZUN_GUN: UZUN_GUN, weekStart: weekStart, weekCount: weekCount, weeksMet: weeksMet, tekrarDue: tekrarDue, dayKey: dayKey, addDays: addDays, starsFor: starsFor, catTotal: catTotal, nextSkill: nextSkill, streak: streak, migrate: migrate, blank: blank, normalizeSpan: normalizeSpan, parse: parse, merge: merge, OLAY_MAX: OLAY_MAX, OLAY_GUN: OLAY_GUN, olayDuzen: olayDuzen, ikiBlank: ikiBlank, normIki: normIki, ikiBirles: ikiBirles };
 
   if (typeof module !== 'undefined') module.exports = Bilsem;
 })(typeof window !== 'undefined' ? window : globalThis);
