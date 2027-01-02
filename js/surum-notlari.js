@@ -20,6 +20,22 @@
 
   const NOTLAR = [
     {
+      no: '3.11', tarih: '2027-01-02', baslik: 'İkinci aşama bölümü', pr: [],
+      cocuk: [
+        'Yeni bölüm: İkinci Aşama. Ana sayfada, en üstte. Burada dinler, aklında tutar ve sözle düşünürsün.',
+        'Sesli Sayılar ve Dinle, Hatırla sesli okunur. Tabletin sesini aç, iyi dinle: yalnız bir kez söylenir.',
+        'Hızlı Eşleme: 60 saniyede kaç simgeyi sayısıyla eşlersin? Rekorunu kırmayı dene.'
+      ],
+      veli: [
+        'Ana sayfaya "İkinci Aşama" bölümü eklendi: bireysel değerlendirmeye (RAM\'da bire bir uygulanan zekâ ölçeği) hazırlık için 10 etkinlik. Kilidi ve günlük sırası yoktur, her zaman açıktır.',
+        'Dinle ve aklında tut: Sesli Sayılar (düz, tersten, küçükten büyüğe), Dinle Hatırla (kısa hikâye), Söyleneni Yap (sözlü yönerge). Metni tablet bir kez okur; ses yoksa yazıyla gösterilir.',
+        'Sözle düşün: Ortak Yön (benzerlik, farklı olan, benzetme), Kelime Bilgisi, Genel Bilgi, Olay Sırası. Gör ve planla: Çiftleri Hatırla, Labirent. Hız: Hızlı Eşleme (60 saniye).',
+        '"Sözlü prova": siz okursunuz, çocuk sesli cevaplar; değerlendirmedeki soru-cevap biçimine alışması içindir. "Veli rehberi" takvimi ve o gün yapılacakları özetler.',
+        'Bu etkinlikler birinci aşamanın seviye, deneme ve günlük program hesabına girmez; sonuçları veli panelinde ayrı bir kartta görünür.',
+        'Sorular çıkmış sınav sorusu değildir: MEB değerlendirme içeriğini yayımlamaz. Amaç alışkanlık kazandırmaktır, zekâ puanını yükseltmek değil.'
+      ]
+    },
+    {
       no: '3.10', tarih: '2026-12-27', baslik: 'Sınav Provası 60 soru', pr: [],
       cocuk: [
         'Sınav Provası artık 60 soru. Yine kolay başlar, kolay biter.'

@@ -47,11 +47,21 @@ JavaScript; derleme yok. Sorular havuzdan gelmez, tohumlu üreteçlerle üretili
 
 | | |
 |---|---|
-| Sürüm | **3.10 · kod `9c8f421`** (ana sayfanın altında yazar) |
-| `main` | Son kod değişikliği Sürüm 3.10 (Sınav Provası 60 soru) |
+| Sürüm | **3.11** (kod ana sayfanın altında yazar) |
+| `main` | Son kod değişikliği Sürüm 3.11 (İkinci aşama bölümü) |
 | Testler | 444 test: 441 geçti, 3 atlandı (atlananlar eskiden beri), 27 Aralık'ta çalıştırıldı |
 | Yayın | `main` için son "Testler" ve Pages çalışmaları başarılı. Canlı sayfa bulut ortamından açılamıyor, gözle bakılmadı |
 | Zamanlanmış iş | yok |
+
+**İkinci aşama bölümü (Sürüm 3.11, 2 Ocak 2027):** ana sayfada, günün işinin altında her zaman açık bir bölüm.
+Araştırma ve tasarım [docs/ikinci-asama.md](docs/ikinci-asama.md)'de.
+
+- 10 etkinlik `js/ikinci.js`'te (`Bilsem.IKI`, üreteçler `Bilsem.GEN2`), kelime ve bilgi havuzu `js/ikinci-veri.js`'te.
+  `B.CATS` ve `B.GEN`'e **girmez**; cevaplar `data.iki` altında ayrı tutulur (`Store.ikiCevap`, `ikiYildiz`, `ikiHiz`).
+  Seviye, deneme planı, planlı tekrar, bilet ve günün işi etkilenmez.
+- Dinleme etkinlikleri (`q.dinle`) metni tarayıcının sesli okumasıyla bir kez okur; ses yoksa yazıyla gösterir.
+  Gerçek tablette ses denenmedi (bulut ortamında ses yok).
+- Günün programı değişmedi: hâlâ 30 dakika deneme. İkinci aşamaya göre değiştirmek Sinan'ın kararı (soruldu).
 
 **Günün programı (22 Aralık'tan beri):** 30 dakika deneme → Telafi Turu → sırayla Usta turları.
 
